@@ -1,11 +1,12 @@
 import { Fragment } from 'react';
 import { PRIORITY_COLOR_VARS } from '@/components/ui/Badge';
+import { StationDot } from '@/components/ui/StationDot';
 import type { INavModule } from '@/features/nav/nav-tree';
-import { LESSON_STATUS_LABELS } from '@/lib/labels';
+import { describeEngagement } from '@/lib/labels';
 
 /**
  * 横向站点条：一个学科在当前轨道下的全部知识点，按模块分段。
- * 已完成 = 实心，学习中 = 描边加粗，未开始 = 浅色空心；模块之间留出间隔。
+ * 站点样式与目录树一致：浅色空心 = 还没看，饼图 = 浏览中，浅色实心 = 已读完，实心 = 已完成。
  */
 export function StationStrip({ modules }: { modules: readonly INavModule[] }) {
   return (
@@ -26,13 +27,12 @@ export function StationStrip({ modules }: { modules: readonly INavModule[] }) {
                       }}
                     />
                   )}
-                  <span
-                    title={`${item.lesson.title}（${LESSON_STATUS_LABELS[item.status]}）`}
-                    className="size-2.5 rounded-full border-2"
-                    style={{
-                      borderColor: item.status === 'not_started' ? 'var(--ca-line-strong)' : color,
-                      background: item.status === 'completed' ? color : 'var(--ca-surface)',
-                    }}
+                  <StationDot
+                    engagement={item.engagement}
+                    readPercent={item.readPercent}
+                    color={color}
+                    size={11}
+                    label={`${item.lesson.title}（${describeEngagement(item.engagement, item.readPercent)}）`}
                   />
                 </Fragment>
               );

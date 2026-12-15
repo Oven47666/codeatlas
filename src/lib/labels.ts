@@ -5,6 +5,7 @@ import type {
   ImportMode,
   KnowledgeStability,
   LearningDepth,
+  LessonEngagement,
   LessonStatus,
   Priority,
   ResourceLanguage,
@@ -75,6 +76,20 @@ export const LESSON_STATUS_LABELS: Record<LessonStatus, string> = {
   in_progress: '学习中',
   completed: '已完成',
 };
+
+export const LESSON_ENGAGEMENT_LABELS: Record<LessonEngagement, string> = {
+  unvisited: '还没看',
+  browsing: '浏览中',
+  read: '已读完',
+  completed: '已完成',
+};
+
+/** 站点的完整说明（悬停提示与读屏文字），例如“浏览中，读到 40%”。 */
+export function describeEngagement(engagement: LessonEngagement, readPercent: number): string {
+  if (engagement === 'browsing') return readPercent > 0 ? `浏览中，读到 ${readPercent}%` : '打开过，还没往下读';
+  if (engagement === 'read') return '已读完，还没标记完成';
+  return LESSON_ENGAGEMENT_LABELS[engagement];
+}
 
 export const BOOKMARK_KIND_LABELS: Record<BookmarkKind, string> = {
   lesson: '知识点',

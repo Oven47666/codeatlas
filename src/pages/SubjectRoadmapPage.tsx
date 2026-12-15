@@ -6,6 +6,8 @@ import { AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
 import { useUrlState } from '@/app/url-state';
 import { TrackSwitcher } from '@/components/layout/TrackSwitcher';
+import { describeProgress, ProgressMeter } from '@/components/progress/ProgressMeter';
+import { ResumeBanner } from '@/components/progress/ResumeBanner';
 import { Badge, DifficultyBadge, PRIORITY_COLOR_VARS, PriorityBadge, StabilityBadge, TrackBadge } from '@/components/ui/Badge';
 import { EmptyState, PageContainer, PageHeader, useDocumentTitle } from '@/components/ui/Page';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -13,9 +15,10 @@ import { StationDot } from '@/components/ui/StationDot';
 import { SubjectIcon } from '@/components/ui/SubjectIcon';
 import { computeTrackProgress } from '@/core/progress/stats';
 import { getTrackLessons, type ICatalogIndex } from '@/features/catalog/catalog-index';
-import { buildNavTree, type INavModule } from '@/features/nav/nav-tree';
+import { buildNavTree, countEngagement, type INavModule } from '@/features/nav/nav-tree';
+import { findResumePoint } from '@/features/nav/resume';
 import { cn } from '@/lib/cn';
-import { formatMinutes, formatPercent, LESSON_STATUS_LABELS } from '@/lib/labels';
+import { describeEngagement, formatMinutes, formatPercent } from '@/lib/labels';
 import { casePath, lessonPath, subjectPath } from '@/lib/routes';
 import type { RoadmapView, TrackId } from '@/types';
 import { NotFoundPage } from './NotFoundPage';
@@ -56,11 +59,14 @@ function RouteCards({
   subjectId,
   track,
   index,
+  resumeLessonId,
 }: {
   modules: readonly INavModule[];
   subjectId: string;
   track: TrackId;
   index: ICatalogIndex;
+  /** 上次学到的知识点，卡片上标出“上次在这里”。 */
+  resumeLessonId: string | null;
 }) {
   return (
     <ol className="space-y-10">
@@ -71,7 +77,7 @@ function RouteCards({
             <h2 className="text-[19px] font-semibold text-ink">{moduleItem.module.title}</h2>
             {moduleItem.module.track === 'full' && <TrackBadge track="full" />}
             <span className="text-[12.5px] text-ink-faint tabular-nums">
-              {moduleItem.completed}/{moduleItem.lessons.length} 已完成，约 {formatMinutes(moduleItem.totalMinutes)}
+              {describeProgress({ total: moduleItem.lessons.length, ...moduleItem })}，约 {formatMinutes(moduleItem.totalMinutes)}
             </span>
           </div>
           <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-ink-muted">{moduleItem.module.summary}</p>
@@ -87,9 +93,10 @@ function RouteCards({
 
           <ol className="mt-5">
             {moduleItem.lessons.map((item, lessonIndex) => {
-              const { lesson, status } = item;
+              const { lesson, status, engagement, readPercent } = item;
               const color = PRIORITY_COLOR_VARS[lesson.priority];
               const isLast = lessonIndex === moduleItem.lessons.length - 1;
+              const isResume = lesson.id === resumeLessonId;
               const isPublished = lesson.contentStatus === 'published';
               return (
                 <li key={lesson.id} className="relative pb-3 pl-9">
@@ -100,7 +107,13 @@ function RouteCards({
                       style={{ background: status === 'completed' ? color : 'var(--ca-line)' }}
                     />
                   )}
-                  <StationDot status={status} color={color} size={20} className="absolute top-3.5 left-0" />
+                  <StationDot
+                    engagement={engagement}
+                    readPercent={readPercent}
+                    color={color}
+                    size={20}
+                    className="absolute top-3.5 left-0"
+                  />
                   <AppLink
                     to={lessonPath(subjectId, lesson.slug)}
                     className={cn(
@@ -108,6 +121,7 @@ function RouteCards({
                       isPublished
                         ? 'border-line-strong/80 bg-surface shadow-2xs hover:border-accent'
                         : 'border-line/70 bg-surface/55 opacity-75 hover:border-line-strong hover:bg-surface hover:opacity-100',
+                      isResume && 'border-accent ring-2 ring-accent/15',
                     )}
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -129,7 +143,11 @@ function RouteCards({
                       {lesson.stability && lesson.stability !== 'evergreen' && (
                         <StabilityBadge stability={lesson.stability} />
                       )}
-                      <span className="ml-auto text-[12.5px] text-ink-faint tabular-nums">{formatMinutes(lesson.estimatedMinutes)}</span>
+                      <span className="ml-auto flex items-center gap-2 text-[12.5px] text-ink-faint tabular-nums">
+                        {isResume && <span className="font-medium text-accent">上次在这里</span>}
+                        {engagement !== 'unvisited' && <span>{describeEngagement(engagement, readPercent)}</span>}
+                        {formatMinutes(lesson.estimatedMinutes)}
+                      </span>
                     </div>
                     <p
                       className={cn(
@@ -176,7 +194,7 @@ function RouteTable({ modules, subjectId, index }: { modules: readonly INavModul
           {modules.flatMap((moduleItem) =>
             moduleItem.lessons.map((item) => {
               counter += 1;
-              const { lesson, status } = item;
+              const { lesson, engagement, readPercent } = item;
               const isPublished = lesson.contentStatus === 'published';
               return (
                 <tr
@@ -205,8 +223,13 @@ function RouteTable({ modules, subjectId, index }: { modules: readonly INavModul
                   <td className="px-3 py-2.5 text-right text-ink-muted tabular-nums">{lesson.estimatedMinutes} 分钟</td>
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-ink-muted">
-                      <StationDot status={status} color={PRIORITY_COLOR_VARS[lesson.priority]} size={12} />
-                      {LESSON_STATUS_LABELS[status]}
+                      <StationDot
+                        engagement={engagement}
+                        readPercent={readPercent}
+                        color={PRIORITY_COLOR_VARS[lesson.priority]}
+                        size={12}
+                      />
+                      {describeEngagement(engagement, readPercent)}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-[13px]">
@@ -251,9 +274,8 @@ export function SubjectRoadmapPage() {
     return allModules
       .map((mod) => {
         const lessons = mod.lessons.filter((item) => item.lesson.contentStatus === 'published');
-        const completed = lessons.filter((item) => item.status === 'completed').length;
         const totalMinutes = lessons.reduce((sum, item) => sum + item.lesson.estimatedMinutes, 0);
-        return { ...mod, lessons, completed, totalMinutes };
+        return { ...mod, lessons, totalMinutes, ...countEngagement(lessons) };
       })
       .filter((mod) => mod.lessons.length > 0);
   }, [allModules, publishedOnly]);
@@ -261,6 +283,7 @@ export function SubjectRoadmapPage() {
   if (!subject) return <NotFoundPage message={`没有找到学科「${subjectId}」。`} />;
 
   const stats = computeTrackProgress(state.track, getTrackLessons(index, subject.id, state.track), snapshot);
+  const resumePoint = navSubject ? findResumePoint(navSubject, snapshot) : null;
   const prereqSubjects = subject.recommendedPrereqSubjects
     .map((id) => index.subjectById.get(id))
     .filter((item) => item !== undefined);
@@ -273,8 +296,8 @@ export function SubjectRoadmapPage() {
             <SubjectIcon name={subject.icon} size={18} className="text-ink-muted" />
             <TrackBadge track={state.track} />
             <span className="text-[13px] text-ink-muted tabular-nums">
-              已完成 {stats.completed}/{stats.total}（{formatPercent(stats.completionRate)}），精讲就绪 {publishedCount} 篇，共{' '}
-              {formatMinutes(stats.totalMinutes)}
+              {describeProgress(stats)}（完成{' '}
+              {formatPercent(stats.completionRate)}），精讲就绪 {publishedCount} 篇，共 {formatMinutes(stats.totalMinutes)}
             </span>
           </>
         }
@@ -342,12 +365,14 @@ export function SubjectRoadmapPage() {
         }
       />
 
-      <div className="mb-6 h-1.5 overflow-hidden rounded-full bg-subtle" aria-hidden>
-        <div
-          className={cn('h-full rounded-full', state.track === 'mvp' ? 'bg-mvp' : 'bg-full')}
-          style={{ width: formatPercent(stats.completionRate) }}
-        />
+      <div className="mb-6">
+        <ProgressMeter {...stats} tone={state.track} />
+        <p className="mt-1.5 text-[12px] text-ink-faint">
+          进度条由浅到深：看过、读完、完成。往下读会自动记录浏览进度；做完自检清单或手动标记才算完成。
+        </p>
       </div>
+
+      {resumePoint && navSubject && <ResumeBanner point={resumePoint} stageTotal={navSubject.modules.length} />}
 
       {allModules.length === 0 ? (
         <p className="text-[14px] text-ink-muted">这个学科在当前路线下还没有知识点。</p>
@@ -360,7 +385,13 @@ export function SubjectRoadmapPage() {
       ) : state.view === 'table' ? (
         <RouteTable modules={modules} subjectId={subject.id} index={index} />
       ) : (
-        <RouteCards modules={modules} subjectId={subject.id} track={state.track} index={index} />
+        <RouteCards
+          modules={modules}
+          subjectId={subject.id}
+          track={state.track}
+          index={index}
+          resumeLessonId={resumePoint?.resumed ? resumePoint.station.lesson.id : null}
+        />
       )}
     </PageContainer>
   );

@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { useAdapters } from '@/app/adapters-context';
+import { useAdapters, useProgressSnapshot } from '@/app/adapters-context';
 import { AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
 import { usePublishOutline } from '@/app/outline-context';
@@ -9,6 +9,7 @@ import { useUrlState } from '@/app/url-state';
 import { MarkdownArticle } from '@/components/article/MarkdownArticle';
 import { CaseStudyView } from '@/components/case/CaseStudyView';
 import { CodeSnippetView } from '@/components/code/CodeSnippetView';
+import { LessonGuide } from '@/components/lesson/LessonGuide';
 import { LessonNotes } from '@/components/progress/LessonNotes';
 import {
   AiGuidanceCard,
@@ -33,6 +34,8 @@ import {
   lessonSlugKey,
 } from '@/features/catalog/catalog-index';
 import { buildLessonOutline, hasLessonPrimer, LESSON_SECTIONS, RESERVED_SECTION_IDS } from '@/features/lesson/lesson-outline';
+import { buildLessonGuide } from '@/features/nav/lesson-guide';
+import { useReadingTracker } from '@/hooks/use-reading-tracker';
 import { casePath, snippetAnchorId } from '@/lib/routes';
 import type { ILesson, IResourceLink, IResourceRef, LanguageFilter } from '@/types';
 import { NotFoundPage } from './NotFoundPage';
@@ -135,15 +138,19 @@ export function LessonPage() {
   const { subjectId = '', lessonSlug = '' } = useParams();
   const index = useCatalog();
   const { progress } = useAdapters();
+  const snapshot = useProgressSnapshot();
   const { state } = useUrlState();
   const lesson = index.lessonBySlug.get(lessonSlugKey(subjectId, lessonSlug));
   const article = useLessonArticle(lesson);
+  const articleRef = useRef<HTMLElement>(null);
   useDocumentTitle(lesson?.title ?? null);
 
   const lessonId = lesson?.id;
   useEffect(() => {
     if (lessonId) void progress.recordVisit(lessonId);
   }, [lessonId, progress]);
+  // 正文载入前页面高度还不是最终高度，这时测出的阅读位置不可信
+  useReadingTracker(lessonId, articleRef, article.status !== 'loading');
 
   const markdown = article.status === 'ready' ? article.markdown : null;
   const headings = useMemo(
@@ -165,12 +172,20 @@ export function LessonPage() {
       : undefined;
   const cases = lesson.caseIds.map((id) => index.caseById.get(id)).filter((item) => item !== undefined);
   const hasResources = lesson.videos.length + lesson.references.length > 0;
+  const guide = buildLessonGuide(index, lesson, pagerTrack, snapshot);
+  const nextStage =
+    guide?.next.kind === 'stage'
+      ? { number: guide.next.stageNumber, title: guide.next.module.title }
+      : guide?.next.kind === 'capstone' && guide.next.then
+        ? { number: guide.next.then.stageNumber, title: guide.next.then.module.title }
+        : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[72rem] gap-10 px-4 pt-8 pb-24 sm:px-8 lg:pt-10">
-      <article className="min-w-0 flex-1">
+      <article ref={articleRef} className="min-w-0 flex-1">
         <TrackMismatchNotice tracks={tracks} />
-        <LessonHeader lesson={lesson} tracks={tracks} />
+        {guide && <LessonGuide guide={guide} />}
+        <LessonHeader lesson={lesson} tracks={tracks} showBreadcrumb={!guide} />
 
         {hasLessonPrimer(lesson) && (
           <section aria-labelledby={LESSON_SECTIONS.primer.id} className="mb-14">
@@ -296,7 +311,7 @@ export function LessonPage() {
           <StageCapstoneCard module={module} caseStudy={capstone} stageNumber={getStageNumber(index, module)} />
         )}
 
-        <LessonPager previous={previous} next={next} />
+        <LessonPager previous={previous} next={next} nextStage={nextStage} />
       </article>
 
       <aside className="scrollbar-thin sticky top-[calc(var(--header-height)+2.5rem)] hidden max-h-[calc(100dvh-var(--header-height)-4rem)] w-52 shrink-0 self-start overflow-y-auto xl:block">

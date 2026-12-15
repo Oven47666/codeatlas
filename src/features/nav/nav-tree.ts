@@ -1,5 +1,5 @@
-import { getLessonStatus } from '@/core/progress/stats';
-import type { ILesson, IModule, IProgressSnapshot, ISubject, LessonStatus, TrackId } from '@/types';
+import { getLessonEngagement, getLessonStatus, getReadPercent } from '@/core/progress/stats';
+import type { ILesson, IModule, IProgressSnapshot, ISubject, LessonEngagement, LessonStatus, TrackId } from '@/types';
 import { getLessonTracks, getModuleLessons, type ICatalogIndex } from '../catalog/catalog-index';
 
 /**
@@ -10,20 +10,43 @@ export interface INavLesson {
   lesson: ILesson;
   tracks: readonly TrackId[];
   status: LessonStatus;
+  /** 浏览与完成合起来的投入程度（目录、路线图与首页的站点样式都看它）。 */
+  engagement: LessonEngagement;
+  /** 读到过的最远位置（0-100）。 */
+  readPercent: number;
 }
 
-export interface INavModule {
+/** 一组知识点的浏览 / 完成计数。 */
+export interface IEngagementCounts {
+  /** 打开过（含读完与完成）。 */
+  opened: number;
+  /** 读完或完成。 */
+  readThrough: number;
+  completed: number;
+}
+
+export function countEngagement(lessons: readonly Pick<INavLesson, 'engagement'>[]): IEngagementCounts {
+  let opened = 0;
+  let readThrough = 0;
+  let completed = 0;
+  for (const { engagement } of lessons) {
+    if (engagement !== 'unvisited') opened += 1;
+    if (engagement === 'read' || engagement === 'completed') readThrough += 1;
+    if (engagement === 'completed') completed += 1;
+  }
+  return { opened, readThrough, completed };
+}
+
+export interface INavModule extends IEngagementCounts {
   module: IModule;
   lessons: INavLesson[];
   totalMinutes: number;
-  completed: number;
 }
 
-export interface INavSubject {
+export interface INavSubject extends IEngagementCounts {
   subject: ISubject;
   modules: INavModule[];
   totalLessons: number;
-  completed: number;
 }
 
 export function buildNavTree(index: ICatalogIndex, track: TrackId, snapshot: IProgressSnapshot): INavSubject[] {
@@ -37,13 +60,15 @@ export function buildNavTree(index: ICatalogIndex, track: TrackId, snapshot: IPr
               lesson,
               tracks: getLessonTracks(index, lesson.id),
               status: getLessonStatus(snapshot, lesson.id),
+              engagement: getLessonEngagement(snapshot, lesson.id),
+              readPercent: getReadPercent(snapshot, lesson.id),
             }),
           );
           return {
             module,
             lessons,
             totalMinutes: lessons.reduce((sum, item) => sum + item.lesson.estimatedMinutes, 0),
-            completed: lessons.filter((item) => item.status === 'completed').length,
+            ...countEngagement(lessons),
           };
         })
         .filter((module) => module.lessons.length > 0);
@@ -51,7 +76,7 @@ export function buildNavTree(index: ICatalogIndex, track: TrackId, snapshot: IPr
         subject,
         modules,
         totalLessons: modules.reduce((sum, module) => sum + module.lessons.length, 0),
-        completed: modules.reduce((sum, module) => sum + module.completed, 0),
+        ...countEngagement(modules.flatMap((module) => module.lessons)),
       };
     });
 }

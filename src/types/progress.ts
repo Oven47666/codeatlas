@@ -15,6 +15,16 @@ export const IMPORT_MODES = ['replace', 'merge'] as const;
 export type ImportMode = (typeof IMPORT_MODES)[number];
 
 export const PROGRESS_SCHEMA_VERSION = 1;
+
+/** 阅读位置达到正文的这个百分比，视为“已读完”。 */
+export const READ_THROUGH_PERCENT = 90;
+
+/**
+ * 知识点的投入程度（由浏览记录与学习状态共同推出，用于目录、路线图与首页的统一展示）：
+ * unvisited = 没打开过；browsing = 打开过但没读完；read = 读到了 READ_THROUGH_PERCENT；completed = 标记完成或自检全部通过。
+ */
+export const LESSON_ENGAGEMENTS = ['unvisited', 'browsing', 'read', 'completed'] as const;
+export type LessonEngagement = (typeof LESSON_ENGAGEMENTS)[number];
 export const BACKUP_FORMAT = 'codeatlas-progress-backup';
 
 /**
@@ -59,6 +69,8 @@ export interface IProgressSnapshot {
   lessons: Record<LessonId, ILessonProgress>;
   /** 最近访问时间，独立于学习状态存储，合并时取较新值，避免“浏览”覆盖其他设备上的“完成”。 */
   visits: Record<LessonId, IsoDateTime>;
+  /** 浏览进度：每个知识点读到过的最远位置（0-100，按 10 取整）。只增不减，合并时取较大值。 */
+  reading: Record<LessonId, number>;
   bookmarks: Record<string, IBookmark>;
   notes: Record<LessonId, INote>;
   updatedAt: IsoDateTime;
@@ -86,6 +98,7 @@ export interface IImportReport {
   mode: ImportMode;
   lessons: IMergeCounter;
   visits: IMergeCounter;
+  reading: IMergeCounter;
   bookmarks: IMergeCounter;
   notes: IMergeCounter;
 }
@@ -97,6 +110,10 @@ export interface ITrackProgressStats {
   completed: number;
   inProgress: number;
   notStarted: number;
+  /** 打开过的知识点数（包括已读完与已完成）。 */
+  opened: number;
+  /** 已读完或已完成的知识点数。 */
+  readThrough: number;
   /** 0-1 之间，total 为 0 时为 0。 */
   completionRate: number;
   totalMinutes: number;

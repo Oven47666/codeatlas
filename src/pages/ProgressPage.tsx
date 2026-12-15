@@ -4,6 +4,7 @@ import { AdapterError, backupFileName, parseBackup, serializeBackup } from '@/ad
 import { useAdapters, useProgressSnapshot } from '@/app/adapters-context';
 import { AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
+import { describeProgress, ProgressMeter } from '@/components/progress/ProgressMeter';
 import { Badge, PRIORITY_COLOR_VARS } from '@/components/ui/Badge';
 import { PageContainer, PageHeader, useDocumentTitle } from '@/components/ui/Page';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -22,6 +23,7 @@ import {
 import { cn } from '@/lib/cn';
 import {
   BOOKMARK_KIND_LABELS,
+  describeEngagement,
   formatDateTime,
   formatMinutes,
   formatPercent,
@@ -79,14 +81,14 @@ function SubjectProgressCard({ item }: { item: ISubjectProgress }) {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent}
-                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-subtle"
+                aria-valuetext={`${describeProgress(stats)}，完成 ${percent}%`}
+                className="mt-1.5"
               >
-                <div
-                  className={cn('h-full rounded-full', stats.track === 'mvp' ? 'bg-mvp' : 'bg-full')}
-                  style={{ width: `${percent}%` }}
-                />
+                <ProgressMeter {...stats} tone={stats.track} />
               </div>
               <p className="mt-1.5 flex flex-wrap gap-x-4 text-[12.5px] text-ink-muted">
+                <span>看过 {stats.opened} 个</span>
+                <span>读完 {stats.readThrough} 个</span>
                 <span>学习中 {stats.inProgress} 个</span>
                 <span>{remaining > 0 ? `剩余约 ${formatMinutes(remaining)}` : '这条路线已全部完成'}</span>
               </p>
@@ -104,6 +106,7 @@ function SummaryList({ summary }: { summary: ISnapshotSummary }) {
     { label: '收藏', value: `${summary.bookmarks} 个` },
     { label: '笔记', value: `${summary.notes} 篇` },
     { label: '访问记录', value: `${summary.visits} 条` },
+    { label: '浏览进度', value: `${summary.reading} 条` },
   ];
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
@@ -185,6 +188,7 @@ const REPORT_ROWS: readonly { key: keyof Omit<IImportReport, 'mode'>; label: str
   { key: 'bookmarks', label: '收藏' },
   { key: 'notes', label: '笔记' },
   { key: 'visits', label: '访问记录' },
+  { key: 'reading', label: '浏览进度' },
 ];
 
 function ImportReportTable({ report }: { report: IImportReport }) {
@@ -463,9 +467,14 @@ export function ProgressPage() {
               <p className="text-[13.5px] text-ink-muted">还没有打开过任何知识点。</p>
             ) : (
               <ul className="divide-y divide-line border-y border-line">
-                {recent.map(({ lesson, visitedAt, status }) => (
+                {recent.map(({ lesson, visitedAt, engagement, readPercent }) => (
                   <li key={lesson.id} className="flex items-center gap-3 py-2.5">
-                    <StationDot status={status} color={PRIORITY_COLOR_VARS[lesson.priority]} size={13} />
+                    <StationDot
+                      engagement={engagement}
+                      readPercent={readPercent}
+                      color={PRIORITY_COLOR_VARS[lesson.priority]}
+                      size={13}
+                    />
                     <div className="min-w-0 flex-1">
                       <AppLink
                         to={lessonPath(lesson.subjectId, lesson.slug)}
@@ -473,7 +482,9 @@ export function ProgressPage() {
                       >
                         {lesson.title}
                       </AppLink>
-                      <p className="text-[12px] text-ink-faint">{index.subjectById.get(lesson.subjectId)?.name}</p>
+                      <p className="text-[12px] text-ink-faint">
+                        {index.subjectById.get(lesson.subjectId)?.name} · {describeEngagement(engagement, readPercent)}
+                      </p>
                     </div>
                     <time dateTime={visitedAt} className="shrink-0 text-[12px] text-ink-faint tabular-nums">
                       {formatDateTime(visitedAt)}

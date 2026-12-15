@@ -61,6 +61,8 @@ export const progressSnapshotSchema = z
     schemaVersion: z.literal(PROGRESS_SCHEMA_VERSION),
     lessons: z.record(z.string(), lessonProgressSchema),
     visits: z.record(z.string(), isoDateTimeSchema),
+    // 旧版本的快照与备份没有这个字段，读取时视为空
+    reading: z.record(z.string(), z.number().int().min(0).max(100)).default({}),
     bookmarks: z.record(z.string(), bookmarkSchema),
     notes: z.record(z.string(), noteSchema),
     updatedAt: isoDateTimeSchema,

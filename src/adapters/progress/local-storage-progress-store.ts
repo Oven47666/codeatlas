@@ -153,6 +153,7 @@ export class LocalStorageProgressStore extends BaseProgressStore {
       schemaVersion: this.snapshot.schemaVersion,
       lessons: {},
       visits: {},
+      reading: {},
       bookmarks: {},
       notes: {},
       updatedAt: this.nowIso(),

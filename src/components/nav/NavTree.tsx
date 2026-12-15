@@ -7,6 +7,7 @@ import { useCatalog } from '@/app/catalog-context';
 import { useActiveOutline } from '@/app/outline-context';
 import { useUrlState } from '@/app/url-state';
 import { PRIORITY_COLOR_VARS, PRIORITY_TONES } from '@/components/ui/Badge';
+import { describeProgress, ProgressMeter } from '@/components/progress/ProgressMeter';
 import { StationDot } from '@/components/ui/StationDot';
 import { SubjectIcon } from '@/components/ui/SubjectIcon';
 import { buildNavTree, type INavLesson, type INavModule, type INavSubject } from '@/features/nav/nav-tree';
@@ -110,10 +111,14 @@ function SubjectNode({
         >
           <SubjectIcon name={subject.icon} size={16} className="shrink-0 text-ink-muted" />
           <span className="truncate">{subject.name}</span>
-          <span className="ml-auto text-xs font-normal text-ink-faint tabular-nums">
+          <span className="ml-auto text-xs font-normal text-ink-faint tabular-nums" title="已完成 / 本路线知识点数">
             {item.completed}/{item.totalLessons}
           </span>
         </AppLink>
+      </div>
+      <div className="mt-0.5 mb-1 ml-8 flex items-center gap-2 pr-2" title={describeProgress({ total: item.totalLessons, ...item })}>
+        <ProgressMeter total={item.totalLessons} opened={item.opened} readThrough={item.readThrough} completed={item.completed} className="h-1 flex-1" />
+        <span className="shrink-0 text-[11px] text-ink-faint tabular-nums">看过 {item.opened}</span>
       </div>
       {expanded && (
         <ul className="mt-1 mb-3 space-y-3 pl-3">
@@ -152,6 +157,7 @@ function ModuleNode({
   activeSlug: string | null;
   onNavigate: (() => void) | undefined;
 }) {
+  const containsActive = activeSlug !== null && item.lessons.some((lessonItem) => lessonItem.lesson.slug === activeSlug);
   return (
     <li>
       <button
@@ -167,11 +173,17 @@ function ModuleNode({
         />
         <span
           title={item.module.title}
-          className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink-muted group-hover:text-ink"
+          className={cn(
+            'min-w-0 flex-1 truncate text-[12.5px] group-hover:text-ink',
+            containsActive ? 'font-semibold text-ink' : 'font-medium text-ink-muted',
+          )}
         >
           {item.module.title}
         </span>
-        <span className="shrink-0 text-[11px] text-ink-faint tabular-nums">
+        <span
+          className="shrink-0 text-[11px] text-ink-faint tabular-nums"
+          title={describeProgress({ total: item.lessons.length, ...item })}
+        >
           {item.completed}/{item.lessons.length}
         </span>
       </button>
@@ -218,7 +230,7 @@ function LessonNode({
   active: boolean;
   onNavigate: (() => void) | undefined;
 }) {
-  const { lesson, status } = item;
+  const { lesson, status, engagement, readPercent } = item;
   const color = PRIORITY_COLOR_VARS[lesson.priority];
   const showCompactTag = track === 'full' && !item.tracks.includes('mvp');
 
@@ -232,7 +244,7 @@ function LessonNode({
           style={{ background: status === 'completed' ? color : 'var(--ca-line)' }}
         />
       )}
-      <StationDot status={status} color={color} size={14} className="absolute top-[7px] left-0" />
+      <StationDot engagement={engagement} readPercent={readPercent} color={color} size={14} className="absolute top-[7px] left-0" />
       <AppLink
         to={lessonPath(subjectId, lesson.slug)}
         onClick={onNavigate}

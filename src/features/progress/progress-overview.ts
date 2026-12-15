@@ -1,5 +1,5 @@
 import { isActiveBookmark, isActiveNote } from '@/core/progress/reducers';
-import { computeTrackProgress, getLessonStatus } from '@/core/progress/stats';
+import { computeTrackProgress, getLessonEngagement, getLessonStatus, getReadPercent } from '@/core/progress/stats';
 import { getTrackLessons, type ICatalogIndex } from '@/features/catalog/catalog-index';
 import {
   casePath,
@@ -18,6 +18,7 @@ import {
   type ISubject,
   type ITrackProgressStats,
   type IsoDateTime,
+  type LessonEngagement,
   type LessonId,
   type LessonStatus,
 } from '@/types';
@@ -49,6 +50,8 @@ export interface IRecentLesson {
   lesson: ILesson;
   visitedAt: IsoDateTime;
   status: LessonStatus;
+  engagement: LessonEngagement;
+  readPercent: number;
 }
 
 /** 最近访问的知识点，按访问时间倒序。 */
@@ -56,7 +59,17 @@ export function listRecentLessons(index: ICatalogIndex, snapshot: IProgressSnaps
   return Object.entries(snapshot.visits)
     .flatMap(([lessonId, visitedAt]) => {
       const lesson = index.lessonById.get(lessonId);
-      return lesson ? [{ lesson, visitedAt, status: getLessonStatus(snapshot, lessonId) }] : [];
+      return lesson
+        ? [
+            {
+              lesson,
+              visitedAt,
+              status: getLessonStatus(snapshot, lessonId),
+              engagement: getLessonEngagement(snapshot, lessonId),
+              readPercent: getReadPercent(snapshot, lessonId),
+            },
+          ]
+        : [];
     })
     .sort((a, b) => b.visitedAt.localeCompare(a.visitedAt))
     .slice(0, limit);
@@ -189,6 +202,8 @@ export interface ISnapshotSummary {
   bookmarks: number;
   notes: number;
   visits: number;
+  /** 有浏览进度（读到过某个位置）的知识点数。 */
+  reading: number;
 }
 
 /** 快照中各类记录的数量：用于导出说明与导入前的预览。 */
@@ -201,6 +216,7 @@ export function summarizeSnapshot(snapshot: IProgressSnapshot): ISnapshotSummary
     bookmarks: Object.values(snapshot.bookmarks).filter(isActiveBookmark).length,
     notes: Object.values(snapshot.notes).filter(isActiveNote).length,
     visits: Object.keys(snapshot.visits).length,
+    reading: Object.values(snapshot.reading).filter((percent) => percent > 0).length,
   };
 }
 

@@ -10,13 +10,13 @@ import { BookmarkButton } from '@/components/progress/BookmarkButton';
 import { Badge, DifficultyBadge, PriorityBadge, StabilityBadge, TrackBadge } from '@/components/ui/Badge';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { getLessonStatus } from '@/core/progress/stats';
-import type { IOutlineItem } from '@/features/lesson/lesson-outline';
+import { getLessonStatus, getReadPercent } from '@/core/progress/stats';
+import { LESSON_SECTIONS, type IOutlineItem } from '@/features/lesson/lesson-outline';
 import { useActiveHeading } from '@/hooks/use-active-heading';
 import { cn } from '@/lib/cn';
 import { formatMinutes, TRACK_LABELS } from '@/lib/labels';
 import { lessonPath, subjectPath } from '@/lib/routes';
-import type { IAiGuidance, IDebugChallenge, ILesson, IPitfall, LessonStatus, TrackId } from '@/types';
+import { READ_THROUGH_PERCENT, type IAiGuidance, type IDebugChallenge, type ILesson, type IPitfall, type LessonStatus, type TrackId } from '@/types';
 
 export function SectionHeading({ id, children, aside }: { id: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -30,11 +30,21 @@ export function SectionHeading({ id, children, aside }: { id: string; children: 
 }
 
 /** 页头：路径、徽章、标题、一句话结论、前置知识与学习状态。 */
-export function LessonHeader({ lesson, tracks }: { lesson: ILesson; tracks: readonly TrackId[] }) {
+export function LessonHeader({
+  lesson,
+  tracks,
+  showBreadcrumb = true,
+}: {
+  lesson: ILesson;
+  tracks: readonly TrackId[];
+  /** 页面顶部已有“你在这里”线路图时不再重复显示面包屑。 */
+  showBreadcrumb?: boolean;
+}) {
   const index = useCatalog();
   const { progress } = useAdapters();
   const snapshot = useProgressSnapshot();
   const status = getLessonStatus(snapshot, lesson.id);
+  const readPercent = getReadPercent(snapshot, lesson.id);
   const subject = index.subjectById.get(lesson.subjectId);
   const module = index.moduleById.get(lesson.moduleId);
   const prerequisites = lesson.prerequisites
@@ -43,15 +53,17 @@ export function LessonHeader({ lesson, tracks }: { lesson: ILesson; tracks: read
 
   return (
     <header className="mb-10">
-      <nav aria-label="位置" className="mb-4 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-muted">
-        {subject && (
-          <AppLink to={subjectPath(subject.id)} className="hover:text-ink">
-            {subject.name}
-          </AppLink>
-        )}
-        <span className="text-ink-faint">/</span>
-        <span>{module?.title}</span>
-      </nav>
+      {showBreadcrumb && (
+        <nav aria-label="位置" className="mb-4 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-muted">
+          {subject && (
+            <AppLink to={subjectPath(subject.id)} className="hover:text-ink">
+              {subject.name}
+            </AppLink>
+          )}
+          <span className="text-ink-faint">/</span>
+          <span>{module?.title}</span>
+        </nav>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {tracks.includes('mvp') ? <TrackBadge track="mvp" /> : <TrackBadge track="full" />}
@@ -106,6 +118,7 @@ export function LessonHeader({ lesson, tracks }: { lesson: ILesson; tracks: read
           />
         </div>
       </div>
+      <ReadingHint status={status} readPercent={readPercent} />
     </header>
   );
 }
@@ -326,7 +339,38 @@ export function LessonChecklist({ lesson }: { lesson: ILesson }) {
   );
 }
 
-export function LessonPager({ previous, next }: { previous: ILesson | null; next: ILesson | null }) {
+/** 状态控件下方的说明：浏览进度会自动记录，但“完成”要靠自检或手动标记。 */
+function ReadingHint({ status, readPercent }: { status: LessonStatus; readPercent: number }) {
+  if (status === 'completed') return null;
+  return (
+    <p className="mt-2 text-[12px] leading-relaxed text-ink-faint sm:text-right">
+      {readPercent >= READ_THROUGH_PERCENT ? (
+        <>
+          已读完这一站。做完
+          <AnchorLink id={LESSON_SECTIONS.checklist.id} className="mx-0.5 text-accent hover:underline">
+            {LESSON_SECTIONS.checklist.title}
+          </AnchorLink>
+          或点“已完成”，才算真正学会。
+        </>
+      ) : readPercent > 0 ? (
+        `浏览进度自动记录：已读到 ${readPercent}%，读到 ${READ_THROUGH_PERCENT}% 算读完`
+      ) : (
+        `往下读时会自动记录浏览进度，读到 ${READ_THROUGH_PERCENT}% 算读完`
+      )}
+    </p>
+  );
+}
+
+export function LessonPager({
+  previous,
+  next,
+  nextStage = null,
+}: {
+  previous: ILesson | null;
+  next: ILesson | null;
+  /** 下一篇属于下一阶段时给出阶段信息，提醒读者要换阶段了。 */
+  nextStage?: { number: number; title: string } | null;
+}) {
   if (!previous && !next) return null;
   return (
     <nav aria-label="上一篇与下一篇" className="mt-14 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
@@ -350,7 +394,7 @@ export function LessonPager({ previous, next }: { previous: ILesson | null; next
           className="group rounded-lg border border-line px-4 py-3 text-right hover:border-line-strong"
         >
           <span className="flex items-center justify-end gap-1 text-[12.5px] text-ink-faint">
-            下一篇
+            {nextStage ? `下一篇 · 进入阶段 ${nextStage.number}：${nextStage.title}` : '下一篇'}
             <ArrowRight size={13} aria-hidden />
           </span>
           <span className="mt-1 block text-[14.5px] font-medium text-ink group-hover:text-accent">{next.title}</span>

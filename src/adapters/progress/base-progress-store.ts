@@ -5,6 +5,7 @@ import {
   applyLessonStatus,
   applyNoteDelete,
   applyNoteSave,
+  applyReading,
   applyVisit,
   bookmarkKey,
   createEmptySnapshot,
@@ -84,6 +85,10 @@ export abstract class BaseProgressStore implements IProgressStore {
 
   async recordVisit(lessonId: LessonId): Promise<void> {
     await this.apply((snapshot, now) => applyVisit(snapshot, lessonId, now));
+  }
+
+  async recordReading(lessonId: LessonId, percent: number): Promise<void> {
+    await this.apply((snapshot, now) => applyReading(snapshot, lessonId, percent, now));
   }
 
   isBookmarked(kind: BookmarkKind, targetId: string): boolean {

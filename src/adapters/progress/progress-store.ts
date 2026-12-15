@@ -45,6 +45,8 @@ export interface IProgressStore {
   /** 勾选 / 取消自检项，全部勾选时自动完成。 */
   toggleChecklistItem(toggle: IChecklistToggle): Promise<ILessonProgress | undefined>;
   recordVisit(lessonId: LessonId): Promise<void>;
+  /** 记录浏览进度（读到正文的百分之几，只增不减）。 */
+  recordReading(lessonId: LessonId, percent: number): Promise<void>;
 
   isBookmarked(kind: BookmarkKind, targetId: string): boolean;
   /** 有效收藏（不含已删除），按收藏时间倒序。 */

@@ -19,7 +19,7 @@ const index = buildCatalogIndex(assembleCatalog([pythonPackage, sqlPackage]));
 const T0 = '2026-12-14T08:00:00.000Z';
 
 function snapshot(partial: Partial<IProgressSnapshot> = {}): IProgressSnapshot {
-  return { schemaVersion: 1, lessons: {}, visits: {}, bookmarks: {}, notes: {}, updatedAt: T0, ...partial };
+  return { schemaVersion: 1, lessons: {}, visits: {}, reading: {}, bookmarks: {}, notes: {}, updatedAt: T0, ...partial };
 }
 
 function done(lessonId: string): ILessonProgress {
@@ -144,6 +144,7 @@ describe('导出 → 导入闭环', () => {
     await deviceA.setBookmark('lesson', 'py-dict-set', true);
     await deviceA.saveNote('py-dict-set', '集合判断成员是 O(1)');
     await deviceA.recordVisit('sql-group-by');
+    await deviceA.recordReading('sql-group-by', 70);
     const json = serializeBackup(deviceA.exportBackup());
 
     const deviceB = new MemoryProgressStore();
@@ -154,7 +155,16 @@ describe('导出 → 导入闭环', () => {
     const a = deviceA.getSnapshot();
     const b = deviceB.getSnapshot();
     expect(summarizeSnapshot(b)).toEqual(summarizeSnapshot(a));
-    expect(summarizeSnapshot(b)).toEqual({ lessonRecords: 2, completed: 1, inProgress: 1, bookmarks: 1, notes: 1, visits: 1 });
+    expect(summarizeSnapshot(b)).toEqual({
+      lessonRecords: 2,
+      completed: 1,
+      inProgress: 1,
+      bookmarks: 1,
+      notes: 1,
+      visits: 1,
+      reading: 1,
+    });
+    expect(b.reading).toEqual({ 'sql-group-by': 70 });
     expect(buildSubjectProgress(index, b)).toEqual(buildSubjectProgress(index, a));
     expect(listNoteEntries(index, b)).toEqual(listNoteEntries(index, a));
   });

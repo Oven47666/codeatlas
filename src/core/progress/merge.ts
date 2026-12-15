@@ -76,6 +76,7 @@ export interface IMergeResult {
  * 合并两个进度快照（JSON 导入与云同步共用）。
  * - lessons / bookmarks / notes：按记录 updatedAt 后写优先（墓碑同样参与比较，删除可以传播）；
  * - visits：取较新的访问时间；
+ * - reading：取读得更远的进度；
  * - 无任何变化时返回 base 原引用。
  */
 export function mergeProgressSnapshots(
@@ -87,16 +88,18 @@ export function mergeProgressSnapshots(
   if (mode === 'replace') {
     const lessons = replaceCollection(base.lessons, incoming.lessons);
     const visits = replaceCollection(base.visits, incoming.visits);
+    const reading = replaceCollection(base.reading, incoming.reading);
     const bookmarks = replaceCollection(base.bookmarks, incoming.bookmarks);
     const notes = replaceCollection(base.notes, incoming.notes);
     const report: IImportReport = {
       mode,
       lessons: lessons.counter,
       visits: visits.counter,
+      reading: reading.counter,
       bookmarks: bookmarks.counter,
       notes: notes.counter,
     };
-    const unchanged = [lessons, visits, bookmarks, notes].every(
+    const unchanged = [lessons, visits, reading, bookmarks, notes].every(
       ({ counter }) => counter.added === 0 && counter.updated === 0 && counter.removed === 0,
     );
     if (unchanged) return { snapshot: base, report };
@@ -105,6 +108,7 @@ export function mergeProgressSnapshots(
         schemaVersion: base.schemaVersion,
         lessons: lessons.result,
         visits: visits.result,
+        reading: reading.result,
         bookmarks: bookmarks.result,
         notes: notes.result,
         updatedAt: now,
@@ -115,22 +119,25 @@ export function mergeProgressSnapshots(
 
   const lessons = mergeCollection(base.lessons, incoming.lessons, (record) => time(record.updatedAt));
   const visits = mergeCollection(base.visits, incoming.visits, (visitedAt) => time(visitedAt));
+  const reading = mergeCollection(base.reading, incoming.reading, (percent) => percent);
   const bookmarks = mergeCollection(base.bookmarks, incoming.bookmarks, (record) => time(record.updatedAt));
   const notes = mergeCollection(base.notes, incoming.notes, (record) => time(record.updatedAt));
   const report: IImportReport = {
     mode,
     lessons: lessons.counter,
     visits: visits.counter,
+    reading: reading.counter,
     bookmarks: bookmarks.counter,
     notes: notes.counter,
   };
-  const changed = lessons.changed || visits.changed || bookmarks.changed || notes.changed;
+  const changed = lessons.changed || visits.changed || reading.changed || bookmarks.changed || notes.changed;
   if (!changed) return { snapshot: base, report };
   return {
     snapshot: {
       schemaVersion: base.schemaVersion,
       lessons: lessons.result,
       visits: visits.result,
+      reading: reading.result,
       bookmarks: bookmarks.result,
       notes: notes.result,
       updatedAt: now,

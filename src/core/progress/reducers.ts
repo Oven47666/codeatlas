@@ -20,6 +20,7 @@ export function createEmptySnapshot(now: IsoDateTime): IProgressSnapshot {
     schemaVersion: PROGRESS_SCHEMA_VERSION,
     lessons: {},
     visits: {},
+    reading: {},
     bookmarks: {},
     notes: {},
     updatedAt: now,
@@ -169,6 +170,13 @@ export function applyChecklistToggle(
 export function applyVisit(snapshot: IProgressSnapshot, lessonId: LessonId, now: IsoDateTime): IProgressSnapshot {
   if (snapshot.visits[lessonId] === now) return snapshot;
   return { ...snapshot, visits: { ...snapshot.visits, [lessonId]: now }, updatedAt: now };
+}
+
+/** 记录浏览进度：按 10 取整，只在读得更远时写入（不改变学习状态）。 */
+export function applyReading(snapshot: IProgressSnapshot, lessonId: LessonId, percent: number, now: IsoDateTime): IProgressSnapshot {
+  const rounded = Math.min(100, Math.max(0, Math.floor(percent / 10) * 10));
+  if (rounded <= (snapshot.reading[lessonId] ?? 0)) return snapshot;
+  return { ...snapshot, reading: { ...snapshot.reading, [lessonId]: rounded }, updatedAt: now };
 }
 
 /** 收藏 / 取消收藏（取消采用墓碑，便于同步传播删除）。 */
