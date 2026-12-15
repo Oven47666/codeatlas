@@ -6,6 +6,7 @@
 - **四维索引**：可折叠的多级目录、`Ctrl/Cmd + K` 离线搜索、学科路线页（卡片 / 表格视图），以及速查表、实战项目、资源中心三个聚合页。
 - **离线可用**：构建产物不依赖任何外部 CDN；视频默认显示为信息卡片，只在点击后才加载外部播放器。
 - **内容可扩展**：一个学科就是 `content/` 下的一个目录，新增学科不需要修改任何页面组件。
+
 -** 在线 ** ：  https://oven47666.github.io/codeatlas/
 技术栈：Vite + React 19 + TypeScript（strict）+ Tailwind CSS 4 + Zod + Fuse.js + Shiki + lucide-react。
 
