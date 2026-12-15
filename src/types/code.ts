@@ -1,0 +1,66 @@
+import type { CodeLanguage, SnippetId } from './common';
+
+/** 代码变体类型：neutral = 普通示例；bad / good = 错误写法与推荐写法；dialect = 多数据库方言等平行写法。 */
+export const CODE_VARIANT_KINDS = ['neutral', 'bad', 'good', 'dialect'] as const;
+export type CodeVariantKind = (typeof CODE_VARIANT_KINDS)[number];
+
+/** 代码区布局：single = 单块；tabs = 多标签页；split = 左右分栏（正反对比）。 */
+export const SNIPPET_LAYOUTS = ['single', 'tabs', 'split'] as const;
+export type SnippetLayout = (typeof SNIPPET_LAYOUTS)[number];
+
+/** 预设输出的结果状态（用于演示“错误写法会报什么错”）。 */
+export const PRESET_OUTPUT_STATUSES = ['success', 'error'] as const;
+export type PresetOutputStatus = (typeof PRESET_OUTPUT_STATUSES)[number];
+
+export type ResultCell = string | number | boolean | null;
+
+/** 表格型输出（SQL 查询结果、DataFrame 预览）。每行长度必须等于列数。 */
+export interface IResultTable {
+  columns: string[];
+  rows: ResultCell[][];
+}
+
+/**
+ * 预设运行输出：MockCodeRunner 回放的数据。
+ * 至少提供 stdout / stderr / table 之一；status 为 error 时必须提供 stderr。
+ */
+export interface IPresetOutput {
+  status: PresetOutputStatus;
+  stdout?: string;
+  stderr?: string;
+  table?: IResultTable;
+}
+
+/** 一段完整代码文件（案例 starter / solution / setup 使用）。 */
+export interface ICodeFile {
+  language: CodeLanguage;
+  code: string;
+  /** 展示在代码块标题栏的文件名，例如 `clean_orders.py`。 */
+  filename?: string;
+}
+
+/** 代码片段中的一个变体（一个标签页或分栏的一侧）。 */
+export interface ICodeVariant extends ICodeFile {
+  /** 片段内唯一，用于标签页 key 与 Mock 输出键 `${snippetId}#${variantId}`。 */
+  id: string;
+  /** 标签页标题，例如“错误写法”“推荐写法”“PostgreSQL”。 */
+  label: string;
+  kind: CodeVariantKind;
+  /** 需要高亮的行号（从 1 开始）。 */
+  highlightLines?: number[];
+  /** 变体下方的要点解析。 */
+  explanation?: string;
+  /** 存在时代码区显示“模拟运行”按钮。 */
+  preset?: IPresetOutput;
+}
+
+/** 可复制代码片段：知识点代码区与速查表共用的结构。 */
+export interface ICodeSnippet {
+  /** 全站唯一。 */
+  id: SnippetId;
+  title: string;
+  description?: string;
+  layout: SnippetLayout;
+  variants: ICodeVariant[];
+  tags: string[];
+}

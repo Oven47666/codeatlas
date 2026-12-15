@@ -1,0 +1,3 @@
+# 统一使用 LF 换行：学科脚手架（npm run new:subject）按行匹配模板文件，
+# Windows 上检出为 CRLF 会导致匹配失败；同时避免跨平台协作时出现整文件的换行差异。
+* text=auto eol=lf

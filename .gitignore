@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.local
+.env
+.env.*
+!.env.example
+
+# 本地离线视频文件体积大且有版权约束，默认不入库（见 IResourceLink.localVideoPath）
+public/videos/**
+!public/videos/.gitkeep
+
+.DS_Store
+Thumbs.db

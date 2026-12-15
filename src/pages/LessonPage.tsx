@@ -1,0 +1,248 @@
+import { ArrowUpRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router';
+import { useAdapters } from '@/app/adapters-context';
+import { AppLink } from '@/app/AppLink';
+import { useCatalog } from '@/app/catalog-context';
+import { usePublishOutline } from '@/app/outline-context';
+import { useUrlState } from '@/app/url-state';
+import { MarkdownArticle } from '@/components/article/MarkdownArticle';
+import { CaseStudyView } from '@/components/case/CaseStudyView';
+import { CodeSnippetView } from '@/components/code/CodeSnippetView';
+import { LessonNotes } from '@/components/progress/LessonNotes';
+import {
+  LessonChecklist,
+  LessonHeader,
+  LessonPager,
+  LessonToc,
+  PitfallList,
+  SectionHeading,
+  TrackMismatchNotice,
+} from '@/components/lesson/LessonParts';
+import { ResourceCard } from '@/components/resource/ResourceCard';
+import { EmptyState, useDocumentTitle } from '@/components/ui/Page';
+import { extractHeadings } from '@/features/article/headings';
+import { getAdjacentLessons, getLessonTracks, lessonSlugKey } from '@/features/catalog/catalog-index';
+import { buildLessonOutline, LESSON_SECTIONS, RESERVED_SECTION_IDS } from '@/features/lesson/lesson-outline';
+import { casePath, snippetAnchorId } from '@/lib/routes';
+import type { ILesson, IResourceLink, IResourceRef, LanguageFilter } from '@/types';
+import { NotFoundPage } from './NotFoundPage';
+
+type ArticleState =
+  | { status: 'loading' }
+  | { status: 'ready'; markdown: string }
+  | { status: 'planned' }
+  | { status: 'error'; message: string };
+
+function useLessonArticle(lesson: ILesson | undefined): ArticleState {
+  const { content } = useAdapters();
+  const [state, setState] = useState<{ lessonId: string; value: ArticleState } | null>(null);
+  const lessonId = lesson?.id;
+
+  useEffect(() => {
+    if (!lessonId) return undefined;
+    let cancelled = false;
+    content
+      .loadArticle(lessonId)
+      .then((article) => {
+        if (cancelled) return;
+        setState({
+          lessonId,
+          value: article ? { status: 'ready', markdown: article.markdown } : { status: 'planned' },
+        });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setState({ lessonId, value: { status: 'error', message: error instanceof Error ? error.message : String(error) } });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [content, lessonId]);
+
+  return state && state.lessonId === lessonId ? state.value : { status: 'loading' };
+}
+
+interface IResolvedRef {
+  resource: IResourceLink;
+  focus: string | undefined;
+}
+
+function resolveRefs(refs: readonly IResourceRef[], byId: ReadonlyMap<string, IResourceLink>): IResolvedRef[] {
+  return refs.flatMap((ref) => {
+    const resource = byId.get(ref.resourceId);
+    return resource ? [{ resource, focus: ref.focus }] : [];
+  });
+}
+
+function matchesLanguage(resource: IResourceLink, lang: LanguageFilter): boolean {
+  return lang === 'all' || resource.language === lang;
+}
+
+function ResourcesSection({ lesson }: { lesson: ILesson }) {
+  const index = useCatalog();
+  const { state, setUrlState } = useUrlState();
+  const videos = resolveRefs(lesson.videos, index.resourceById);
+  const references = resolveRefs(lesson.references, index.resourceById);
+  const visibleVideos = videos.filter((item) => matchesLanguage(item.resource, state.lang));
+  const visibleReferences = references.filter((item) => matchesLanguage(item.resource, state.lang));
+  const hidden = videos.length + references.length - visibleVideos.length - visibleReferences.length;
+
+  return (
+    <>
+      {hidden > 0 && (
+        <p className="mb-4 text-[13px] text-ink-muted">
+          已按{state.lang === 'zh' ? '中文' : '英文'}资料筛选，隐藏了 {hidden} 条。
+          <button type="button" onClick={() => setUrlState({ lang: 'all' }, { replace: true })} className="ml-1 text-accent hover:underline">
+            显示全部语言
+          </button>
+        </p>
+      )}
+      {visibleVideos.length > 0 && (
+        <div>
+          <h3 className="mb-3 text-[15px] font-semibold text-ink">精选视频</h3>
+          <div className="grid gap-3">
+            {visibleVideos.map(({ resource, focus }) => (
+              <ResourceCard key={resource.id} resource={resource} focus={focus} />
+            ))}
+          </div>
+        </div>
+      )}
+      {visibleReferences.length > 0 && (
+        <div className={visibleVideos.length > 0 ? 'mt-8' : ''}>
+          <h3 className="mb-3 text-[15px] font-semibold text-ink">文档与教程</h3>
+          <div className="grid gap-3 md:grid-cols-2">
+            {visibleReferences.map(({ resource, focus }) => (
+              <ResourceCard key={resource.id} resource={resource} focus={focus} compact />
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function LessonPage() {
+  const { subjectId = '', lessonSlug = '' } = useParams();
+  const index = useCatalog();
+  const { progress } = useAdapters();
+  const { state } = useUrlState();
+  const lesson = index.lessonBySlug.get(lessonSlugKey(subjectId, lessonSlug));
+  const article = useLessonArticle(lesson);
+  useDocumentTitle(lesson?.title ?? null);
+
+  const lessonId = lesson?.id;
+  useEffect(() => {
+    if (lessonId) void progress.recordVisit(lessonId);
+  }, [lessonId, progress]);
+
+  const markdown = article.status === 'ready' ? article.markdown : null;
+  const headings = useMemo(
+    () => (markdown ? extractHeadings(markdown, { reservedIds: RESERVED_SECTION_IDS }) : []),
+    [markdown],
+  );
+  const outline = useMemo(() => (lesson ? buildLessonOutline(lesson, headings) : []), [lesson, headings]);
+  usePublishOutline(lessonId ?? '', outline);
+
+  if (!lesson) return <NotFoundPage message={`没有找到知识点「${lessonSlug}」。`} />;
+
+  const tracks = getLessonTracks(index, lesson.id);
+  const { previous, next } = getAdjacentLessons(index, lesson, tracks.includes(state.track) ? state.track : 'full');
+  const cases = lesson.caseIds.map((id) => index.caseById.get(id)).filter((item) => item !== undefined);
+  const hasResources = lesson.videos.length + lesson.references.length > 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-[72rem] gap-10 px-4 pt-8 pb-24 sm:px-8 lg:pt-10">
+      <article className="min-w-0 flex-1">
+        <TrackMismatchNotice tracks={tracks} />
+        <LessonHeader lesson={lesson} tracks={tracks} />
+
+        <section aria-labelledby={LESSON_SECTIONS.explain.id}>
+          <SectionHeading id={LESSON_SECTIONS.explain.id}>{LESSON_SECTIONS.explain.title}</SectionHeading>
+          {article.status === 'loading' && (
+            <div className="space-y-3" aria-busy="true" aria-label="正在载入正文">
+              <div className="h-4 w-3/4 animate-pulse rounded bg-subtle" />
+              <div className="h-4 w-full animate-pulse rounded bg-subtle" />
+              <div className="h-4 w-5/6 animate-pulse rounded bg-subtle" />
+            </div>
+          )}
+          {article.status === 'ready' && (
+            <MarkdownArticle markdown={article.markdown} reservedIds={RESERVED_SECTION_IDS} track={state.track} />
+          )}
+          {article.status === 'planned' && (
+            <EmptyState title="图文讲解正在撰写">
+              下方的误区、代码示例、参考资料与自检清单已经可以使用；正文发布后会出现在这里。
+            </EmptyState>
+          )}
+          {article.status === 'error' && (
+            <EmptyState title="正文载入失败">
+              {article.message}。刷新页面重试；如果是本地运行，确认 content 目录中的正文文件存在。
+            </EmptyState>
+          )}
+        </section>
+
+        <section aria-labelledby={LESSON_SECTIONS.pitfalls.id} className="mt-14">
+          <SectionHeading id={LESSON_SECTIONS.pitfalls.id}>{LESSON_SECTIONS.pitfalls.title}</SectionHeading>
+          <PitfallList pitfalls={lesson.pitfalls} />
+        </section>
+
+        <section aria-labelledby={LESSON_SECTIONS.code.id} className="mt-14">
+          <SectionHeading
+            id={LESSON_SECTIONS.code.id}
+            aside={<span className="text-[12.5px] text-ink-faint">离线模式下“模拟运行”回放预先写好的真实输出</span>}
+          >
+            {LESSON_SECTIONS.code.title}
+          </SectionHeading>
+          <div className="space-y-10">
+            {lesson.codeSnippets.map((snippet) => (
+              <CodeSnippetView key={snippet.id} snippet={snippet} id={snippetAnchorId(snippet.id)} />
+            ))}
+          </div>
+        </section>
+
+        {hasResources && (
+          <section aria-labelledby={LESSON_SECTIONS.resources.id} className="mt-14">
+            <SectionHeading id={LESSON_SECTIONS.resources.id}>{LESSON_SECTIONS.resources.title}</SectionHeading>
+            <ResourcesSection lesson={lesson} />
+          </section>
+        )}
+
+        {cases.length > 0 && (
+          <section aria-labelledby={LESSON_SECTIONS.cases.id} className="mt-14">
+            <SectionHeading id={LESSON_SECTIONS.cases.id}>{LESSON_SECTIONS.cases.title}</SectionHeading>
+            <div className="space-y-10">
+              {cases.map((caseStudy) => (
+                <div key={caseStudy.id}>
+                  <CaseStudyView caseStudy={caseStudy} />
+                  <AppLink
+                    to={casePath(caseStudy.id)}
+                    className="mt-4 inline-flex items-center gap-1 text-[13px] text-accent hover:underline"
+                  >
+                    在实战项目页单独打开
+                    <ArrowUpRight size={13} aria-hidden />
+                  </AppLink>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section aria-labelledby={LESSON_SECTIONS.checklist.id} className="mt-14">
+          <SectionHeading id={LESSON_SECTIONS.checklist.id}>{LESSON_SECTIONS.checklist.title}</SectionHeading>
+          <LessonChecklist lesson={lesson} />
+        </section>
+
+        <section aria-labelledby={LESSON_SECTIONS.notes.id} className="mt-14">
+          <SectionHeading id={LESSON_SECTIONS.notes.id}>{LESSON_SECTIONS.notes.title}</SectionHeading>
+          <LessonNotes key={lesson.id} lessonId={lesson.id} />
+        </section>
+
+        <LessonPager previous={previous} next={next} />
+      </article>
+
+      <aside className="scrollbar-thin sticky top-[calc(var(--header-height)+2.5rem)] hidden max-h-[calc(100dvh-var(--header-height)-4rem)] w-52 shrink-0 self-start overflow-y-auto xl:block">
+        <LessonToc items={outline} />
+      </aside>
+    </div>
+  );
+}

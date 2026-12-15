@@ -1,0 +1,123 @@
+import type { IModule, ISubject } from '@/types';
+
+export const subject: ISubject = {
+  id: 'python',
+  name: 'Python',
+  icon: 'SquareTerminal',
+  description: '从环境搭建、语法基础到数据处理、网络自动化与 Web 服务的 Python 实战路线。',
+  supportedTracks: ['mvp', 'full'],
+  version: '1.0.0',
+  recommendedPrereqSubjects: [],
+  order: 1,
+  primaryLanguage: 'python',
+  trackGoals: {
+    mvp: '两到三周内能独立写脚本处理文件、调用接口，并用 pandas 完成基础的数据清洗与汇总。',
+    full: '理解语言机制与运行时原理，掌握工程化工具链，以及数据分析、爬虫自动化与 Web 服务三大生态。',
+  },
+};
+
+/**
+ * 模块编排：前 8 个模块是最小要求路线（mvp），其中的 advanced / ecosystem 知识点只在全知识轨道出现；
+ * 后 3 个模块只属于全知识轨道。
+ */
+export const modules: IModule[] = [
+  {
+    id: 'py-mod-setup',
+    subjectId: 'python',
+    order: 1,
+    title: '环境与工具链',
+    summary: '安装 Python，为每个项目创建隔离的虚拟环境，学会运行脚本、使用交互式解释器和编辑器调试。',
+    track: 'mvp',
+    outcomes: ['能用 uv 从零创建项目并安装依赖', '能在终端、REPL 与编辑器中运行和调试脚本'],
+  },
+  {
+    id: 'py-mod-basics',
+    subjectId: 'python',
+    order: 2,
+    title: '语法基础',
+    summary: '变量与类型、字符串处理、条件分支与循环：写出第一段有逻辑的程序。',
+    track: 'mvp',
+    outcomes: ['能正确处理字符串与数字之间的转换', '能用条件与循环完成数据的筛选和统计'],
+  },
+  {
+    id: 'py-mod-collections',
+    subjectId: 'python',
+    order: 3,
+    title: '内置数据结构',
+    summary: '列表、元组、字典与集合是 Python 处理数据的四件基本工具，推导式让它们的变换写得又短又清楚。',
+    track: 'mvp',
+    outcomes: ['能根据场景在列表、元组、字典、集合之间做出选择', '能用推导式完成过滤与转换'],
+  },
+  {
+    id: 'py-mod-functions',
+    subjectId: 'python',
+    order: 4,
+    title: '函数与模块化',
+    summary: '把重复的逻辑封装成函数，再把函数组织成模块和包，让脚本成长为可维护的项目。',
+    track: 'mvp',
+    outcomes: ['能设计参数清晰、只做一件事的函数', '能把代码拆分为多个模块并正确导入'],
+  },
+  {
+    id: 'py-mod-files',
+    subjectId: 'python',
+    order: 5,
+    title: '文件与异常',
+    summary: '用 pathlib 处理路径，读写文本、CSV 与 JSON，并用异常处理让脚本在出错时给出清晰的反馈。',
+    track: 'mvp',
+    outcomes: ['能跨平台地读写文件与遍历目录', '能捕获具体异常并给出可操作的错误信息'],
+  },
+  {
+    id: 'py-mod-oop',
+    subjectId: 'python',
+    order: 6,
+    title: '面向对象',
+    summary: '用类把数据和操作数据的方法放在一起；用 dataclass 快速定义数据结构。',
+    track: 'mvp',
+    outcomes: ['能定义带属性与方法的类并创建实例', '能用 dataclass 表示业务记录'],
+  },
+  {
+    id: 'py-mod-network',
+    subjectId: 'python',
+    order: 7,
+    title: '网络请求与自动化',
+    summary: '用 requests 调用 HTTP 接口获取数据；全知识轨道继续学习异步请求、网页解析与浏览器自动化。',
+    track: 'mvp',
+    outcomes: ['能调用 JSON 接口并正确处理超时与错误状态码', '能从网页中提取结构化数据'],
+  },
+  {
+    id: 'py-mod-data',
+    subjectId: 'python',
+    order: 8,
+    title: '数据处理与可视化',
+    summary: '用 pandas 读取、清洗与汇总表格数据；全知识轨道补充多表合并、NumPy、Excel 报表与图表。',
+    track: 'mvp',
+    outcomes: ['能用 pandas 完成数据清洗与分组汇总', '能把分析结果导出为报表或图表'],
+  },
+  {
+    id: 'py-mod-advanced',
+    subjectId: 'python',
+    order: 9,
+    title: '语言机制与运行时',
+    summary: '迭代器、生成器、装饰器、上下文管理器、类型标注、异步编程，以及内存管理与 GIL。',
+    track: 'full',
+    outcomes: ['能读懂主流框架中的装饰器、上下文管理器与类型标注', '能判断 I/O 密集与 CPU 密集任务该用哪种并发方式'],
+  },
+  {
+    id: 'py-mod-engineering',
+    subjectId: 'python',
+    order: 10,
+    title: '工程化',
+    summary: '依赖管理、密钥与配置、单元测试、代码规范与日志：让个人脚本达到团队协作的标准。',
+    track: 'full',
+    outcomes: ['能为项目配置可复现的依赖、测试与代码检查', '能在不泄露密钥的前提下管理配置'],
+  },
+  {
+    id: 'py-mod-web',
+    subjectId: 'python',
+    order: 11,
+    title: 'Web 服务与数据应用',
+    summary: '用 Pydantic 校验数据、FastAPI 编写接口、SQLAlchemy 访问数据库、Streamlit 快速搭建数据应用。',
+    track: 'full',
+    outcomes: ['能写出带请求校验与持久化的 REST API', '能把数据分析结果做成可交互的网页'],
+  },
+];

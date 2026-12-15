@@ -1,0 +1,65 @@
+# 推送到 main 分支后：测试 → 严格内容校验 → 构建 → 发布到 GitHub Pages。
+# 首次使用前，在仓库 Settings → Pages 中把 Source 设为 “GitHub Actions”。
+# 站点使用 Hash 路由与相对路径，部署在 https://<用户名>.github.io/<仓库名>/ 子路径下无需任何额外配置。
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只运行一次部署；新的推送不会中断正在进行的发布。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      # --strict：警告也视为失败，例如学科中仍有未替换的“【模板】”示例文本。
+      - name: Validate content (strict)
+        run: npm run validate -- --strict
+
+      # build 会再次执行校验（只拦截错误）与类型检查，然后输出 dist/。
+      - name: Build
+        run: npm run build
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
