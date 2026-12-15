@@ -2,7 +2,7 @@
 
 上一节的类既有数据又有规则。但项目里还有大量的类**主要就是用来装数据的**：一条订单、一件商品、一行配置。为它们手写 `__init__`，要把每个字段名写三遍（参数、`self.x`、等号右边）；这还不够，打印出来是 `<__main__.Order object at 0x...>`，看不到内容；两个字段完全相同的实例用 `==` 比较，结果却是 `False`。
 
-“代码示例”区的 [定义订单记录](#snippet-py-dataclass-order) 把手写版本和 `@dataclass` 版本放在一起对比。`dataclass` 根据你写的**:term[类型标注]{id=py-term-type-hint}**，自动生成这些方法：
+“代码示例”区的 [定义订单记录](#snippet-py-dataclass-order) 把手写版本和 `@dataclass` 版本放在一起对比。`dataclass` 根据你写的:term[类型标注]{id=py-term-type-hint}，自动生成这些方法：
 
 | 自动生成 | 作用 | 手写类的默认行为 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ True 0
 Product(sku='K-01', name='静音键盘', price=199.0, stock=5)
 ```
 
-`@dataclass` 是一个**:term[装饰器]{id=py-term-decorator}**：写在 `class` 或 `def` 上方、以 `@` 开头，作用是对下面定义的东西进行加工，这里是给类添上自动生成的方法。dataclass 生成的仍然是普通的类，你可以照常给它添加方法和 `@property`。
+`@dataclass` 是一个:term[装饰器]{id=py-term-decorator}：写在 `class` 或 `def` 上方、以 `@` 开头，作用是对下面定义的东西进行加工，这里是给类添上自动生成的方法。dataclass 生成的仍然是普通的类，你可以照常给它添加方法和 `@property`。
 
 两条书写规则：
 

@@ -67,6 +67,33 @@ def add_tag(tag, tags=None):
 | `[]`、`{}`、`set()` | 危险 | 可变对象，在多次调用之间共享 |
 | `datetime.now()`、`time.time()` | 危险 | 只在定义时计算一次，之后永远是程序启动那一刻的时间 |
 
+第三行的坑同样可以亲眼看到。`time.time()` 返回“现在”的时间戳（从 1970 年起过了多少秒），`time.sleep(0.1)` 让程序暂停 0.1 秒：
+
+```python
+import time
+
+def make_log(msg, at=time.time()):        # 错误：默认值只在 def 时算一次
+    return at
+
+def make_log_ok(msg, at=None):            # 正确：每次调用时再取当前时间
+    if at is None:
+        at = time.time()
+    return at
+
+first = make_log("开始")
+first_ok = make_log_ok("开始")
+time.sleep(0.1)
+print(make_log("0.1 秒后") == first)
+print(make_log_ok("0.1 秒后") == first_ok)
+```
+
+```text
+True
+False
+```
+
+隔了 0.1 秒，错误写法拿到的时间却和第一次一模一样，因为它用的一直是 `def` 那一刻算好的值；改用 `None` 哨兵后，每次调用都重新取当前时间。
+
 ## 关键字参数与仅限关键字参数
 
 调用时写成 `名字=值` 的参数叫**关键字参数**。在定义处的参数列表里放一个单独的 `*`，它后面的参数就**只能**用关键字传入：
@@ -169,7 +196,27 @@ A6 发往 杭州，加急：True
 
 默认值保存在函数对象上：普通参数的默认值在元组 `f.__defaults__` 里，仅限关键字参数的默认值在字典 `f.__kwdefaults__` 里。它们在 `def` 语句执行时求值一次，之后每次调用都直接取用，这正是可变默认值会被“记住”的根本原因。
 
-需要在程序里查看一个函数的完整签名时，可以用标准库 `inspect`：`inspect.signature(export_report)` 会显示 `(path, *, overwrite=False, encoding='utf-8')`。很多框架（例如 [FastAPI](/learn/python/fastapi)）正是靠读取函数签名，自动把网络请求里的参数填进你的函数。
+需要在程序里查看一个函数的完整签名时，可以用标准库 `inspect`：
+
+```python
+import inspect
+
+def export_report(path, *, overwrite=False, encoding="utf-8"):
+    return path
+
+def add_tag(tag, tags=None):
+    return tags
+
+print(inspect.signature(export_report))
+print(add_tag.__defaults__, export_report.__kwdefaults__)
+```
+
+```text
+(path, *, overwrite=False, encoding='utf-8')
+(None,) {'overwrite': False, 'encoding': 'utf-8'}
+```
+
+很多框架（例如 [FastAPI](/learn/python/fastapi)）正是靠读取函数签名，自动把网络请求里的参数填进你的函数。
 :::
 
 ## 在实战中练习

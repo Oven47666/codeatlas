@@ -17,7 +17,7 @@
 - **列（Column / 字段）**：规定每一项属性叫什么名字、存什么数据类型（例如 `amount NUMERIC(10, 2)`，详见 [常用数据类型与 NULL](/learn/sql/data-types)）；
 - **行（Row / 记录）**：具体的一条业务实例。
 
-写任何 SQL 之前，先问自己一个最核心的问题：**“这张表的一行到底代表什么？”**——这在数据工程中叫做**表:term[粒度]{id=sql-term-grain}（Table Grain）**。以本课程在 [搭建练习环境并加载示例数据](/learn/sql/practice-env) 中使用的 `shop` 电商库为例：
+写任何 SQL 之前，先问自己一个最核心的问题：“**这张表的一行到底代表什么？**”——这在数据工程中叫做**表:term[粒度]{id=sql-term-grain}（Table Grain）**。以本课程在 [搭建练习环境并加载示例数据](/learn/sql/practice-env) 中使用的 `shop` 电商库为例：
 
 | 表名 | 表粒度（一行代表什么） | 主键 | 外键引用 |
 | --- | --- | --- | --- |
@@ -101,11 +101,60 @@ PostgreSQL 与 MySQL（InnoDB）默认强制执行外键:term[约束]{id=sql-ter
    - `SET NULL`：父记录删除后，子表外键自动置为 `NULL`（前提是外键列允许为 `NULL`，例如“推荐人注销后，被推荐人的 `referrer_id` 置空”）。
 3. **域完整性（数据类型、`NOT NULL`、`CHECK`、`DEFAULT`）**：把字段取值锁死在合法集合内，例如 `CHECK (status IN ('paid', 'cancelled', 'refunded'))`；
 4. **用户定义唯一性（`UNIQUE`）**：代理主键之外的业务唯一键（例如 `email UNIQUE` 或订单评价表中的 `UNIQUE (order_id, product_id)`，实战用法见高阶综合案例 [商品评价：表结构设计与慢查询优化](/projects/sql-case-schema-tuning)）。
+
+`RESTRICT` 拦截删除的效果，前面的外键示例已经演示过。下面用“文章与评论”看 `CASCADE`：删掉 1 号文章，它的两条评论跟着消失，只剩 2 号文章的评论：
+
+```sql
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT NOT NULL);
+CREATE TABLE comments (
+    id      INTEGER PRIMARY KEY,
+    post_id INTEGER NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+    body    TEXT NOT NULL
+);
+
+INSERT INTO posts (id, title) VALUES (1, '开箱'), (2, '测评');
+INSERT INTO comments (id, post_id, body) VALUES (1, 1, '好看'), (2, 1, '求链接'), (3, 2, '很详细');
+
+DELETE FROM posts WHERE id = 1;
+
+SELECT id, post_id, body
+FROM comments;
+```
+
+| id | post_id | body |
+| --- | --- | --- |
+| 3 | 2 | 很详细 |
+
+`SET NULL` 则保留子记录，只把外键清空。推荐人张三注销后，被他推荐的客户还在，`referrer_id` 变成 `NULL`：
+
+```sql
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE members (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,
+    referrer_id INTEGER REFERENCES members (id) ON DELETE SET NULL
+);
+
+INSERT INTO members (id, name, referrer_id) VALUES (1, '张三', NULL), (2, '李四', 1), (3, '王五', 1);
+
+DELETE FROM members WHERE id = 1;
+
+SELECT id, name, referrer_id
+FROM members;
+```
+
+| id | name | referrer_id |
+| --- | --- | --- |
+| 2 | 李四 | NULL |
+| 3 | 王五 | NULL |
 :::
 
 ## 动手小练习
 
-你可以直接点击本页任意 SQL 代码块右上角的**“编辑试跑”**，在浏览器内置的本地隔离内存沙盒中动手实验：
+你可以在页面下方的“代码示例”区任选一个 SQL 示例，点右上角的“**编辑试跑**”，在浏览器内置的本地隔离内存沙盒中动手实验：
 
 1. 为“图书借阅”场景写出两张表 `books`（书号主键、书名、库存非负约束）和 `borrow_records`（借阅流水主键、指向 `books` 的外键 `book_id`、借阅人姓名）；
 2. 插入 1 本书和 1 条合法借阅记录并 `SELECT` 查看；

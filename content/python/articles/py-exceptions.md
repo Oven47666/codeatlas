@@ -1,6 +1,6 @@
 ## 异常是什么
 
-程序运行中遇到无法继续的情况，例如除以零、打开不存在的文件、把 `"12a"` 转换成整数，Python 会创建一个**:term[异常]{id=py-term-exception}对象**并把它“抛出”。异常沿着:term[函数]{id=py-term-function}调用链逐层向上传递：途中如果有代码捕获了它，程序按捕获处的逻辑继续运行；一直没有被捕获，程序就会终止，并打印一段 :term[Traceback]{id=py-term-traceback}（回溯信息）。
+程序运行中遇到无法继续的情况，例如除以零、打开不存在的文件、把 `"12a"` 转换成整数，Python 会创建一个:term[异常]{id=py-term-exception}对象，并把它“抛出”。异常沿着:term[函数]{id=py-term-function}调用链逐层向上传递：途中如果有代码捕获了它，程序按捕获处的逻辑继续运行；一直没有被捕获，程序就会终止，并打印一段 :term[Traceback]{id=py-term-traceback}（回溯信息）。
 
 ### 读懂 Traceback
 
@@ -53,6 +53,41 @@ ZeroDivisionError: division by zero
 | `FileNotFoundError` | 文件或目录不存在 | `open("missing.txt")` |
 | `ZeroDivisionError` | 除数为零 | `1 / 0` |
 | `UnicodeDecodeError` | 用错误的编码读取文件 | 用 UTF-8 读取 GBK 编码的文件 |
+
+把表里的八个例子逐个触发一遍，看看每种异常的类型名和说明文字到底长什么样。每个例子写成一个 `lambda`（列表与元组一课讲过的一行小函数），放进列表里，循环中逐个调用；`except Exception as error` 能接住所有常见异常，`type(error).__name__` 取出异常类型的名字：
+
+```python
+errors = [
+    lambda: int("12a"),
+    lambda: "总数：" + 3,
+    lambda: {"host": "localhost"}["port"],
+    lambda: [][0],
+    lambda: None.strip(),
+    lambda: open("missing.txt"),
+    lambda: 1 / 0,
+    lambda: "中文".encode("gbk").decode("utf-8"),
+]
+for make_error in errors:
+    try:
+        make_error()
+    except Exception as error:
+        print(type(error).__name__, "|", error)
+```
+
+```text
+ValueError | invalid literal for int() with base 10: '12a'
+TypeError | can only concatenate str (not "int") to str
+KeyError | 'port'
+IndexError | list index out of range
+AttributeError | 'NoneType' object has no attribute 'strip'
+FileNotFoundError | [Errno 2] No such file or directory: 'missing.txt'
+ZeroDivisionError | division by zero
+UnicodeDecodeError | 'utf-8' codec can't decode byte 0xd6 in position 0: invalid continuation byte
+```
+
+逐行翻译：`'12a'` 不是合法的十进制整数；字符串只能和字符串拼接；字典里没有键 `'port'`；空列表没有下标 0；`None` 这个值没有 `strip` 方法（通常是某个函数意外返回了 `None`）；找不到文件；除数为零；字节 `0xd6` 不是合法的 UTF-8（这串字节其实是 GBK 编码的“中”）。
+
+`except Exception` 在这里只是为了一次演示八种异常。实际代码里应该写出具体的异常类型，原因见本节“常见坑”。
 
 ## try / except / else / finally
 
@@ -115,8 +150,24 @@ broken.json 第 1 行格式错误：Illegal trailing comma before end of object
 几个细节：
 
 - `except 类型 as error` 把异常对象赋给 `error`，可以读取它的属性（这里的 `lineno`、`msg`）。
-- 同样处理的几种异常可以写在一个元组里：`except (ValueError, TypeError):`。
+- 同样处理的几种异常可以写在一个元组里：`except (ValueError, TypeError):`，见下面的例子。
 - Python 从上到下匹配 `except` 分支，**第一个匹配的分支执行后就不再看后面的分支**。子类必须写在父类前面：如果先写 `except OSError`，后面的 `except FileNotFoundError` 永远不会执行，因为 `FileNotFoundError` 是 `OSError` 的子类。
+
+把任意输入转成金额时，文本不合法（`ValueError`）和传进来的是 `None`（`TypeError`）都应该返回 `None`，两种异常写进同一个元组即可：
+
+```python
+def to_amount(raw):
+    try:
+        return float(raw)
+    except (ValueError, TypeError):
+        return None
+
+print(to_amount("12.5"), to_amount("十二"), to_amount(None))
+```
+
+```text
+12.5 None None
+```
 
 ## raise：主动报告错误
 
@@ -158,7 +209,33 @@ except ValueError as error:
 
 上一节的 `load_settings` 用 `from error` 保留了 JSON 解析的原始异常，因为它包含列号等额外信息；“代码示例”区的 [把文本解析成金额](#snippet-py-except-specific) 用了 `from None`，因为 `float("十二")` 的原始报错已经被新信息完整覆盖。
 
-Python 3.11 起，还可以用 `error.add_note("...")` 给异常追加说明，而不改变异常类型。例如批量处理文件时追加“正在处理 a.csv 第 3 行”，Traceback 的最后会显示这行说明。
+Python 3.11 起，还可以用 `error.add_note("...")` 给异常追加说明，而不改变异常类型。例如批量处理文件时追加“正在处理哪个文件第几行”，Traceback 的最后会显示这行说明：
+
+```python
+def parse_amount(raw):
+    return float(raw)
+
+rows = ["12.5", "abc"]
+for no, raw in enumerate(rows, start=1):
+    try:
+        parse_amount(raw)
+    except ValueError as error:
+        error.add_note(f"正在处理 orders.csv 第 {no} 行")
+        raise
+```
+
+```text
+Traceback (most recent call last):
+  File "report.py", line 7, in <module>
+    parse_amount(raw)
+    ~~~~~~~~~~~~^^^^^
+  File "report.py", line 2, in parse_amount
+    return float(raw)
+ValueError: could not convert string to float: 'abc'
+正在处理 orders.csv 第 2 行
+```
+
+`except` 里单独写一个 `raise`，表示“把刚才接住的这个异常原样再抛出去”：异常类型和原始说明都不变，只是多了最后一行备注，一眼就能定位到具体是哪一行数据出的问题。
 
 ### 自定义异常
 

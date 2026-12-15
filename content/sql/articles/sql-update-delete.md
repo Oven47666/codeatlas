@@ -75,7 +75,7 @@ ORDER BY status;
 
 ## DELETE：删除行
 
-`DELETE FROM 表 WHERE 条件` 删除满足条件的行，同样遵循“先查、在事务里删、核对后提交”的三步法。删除时最常遇到的阻碍是**:term[外键]{id=sql-term-foreign-key}**：还有别的数据在引用这一行时，数据库会拒绝删除。
+`DELETE FROM 表 WHERE 条件` 删除满足条件的行，同样遵循“先查、在事务里删、核对后提交”的三步法。删除时最常遇到的阻碍是:term[外键]{id=sql-term-foreign-key}：还有别的数据在引用这一行时，数据库会拒绝删除。
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -110,7 +110,7 @@ FROM orders;
 
 ### 真的要删除吗
 
-很多业务数据其实不应该被物理删除：订单要留着对账，商品下架后历史订单还要显示它的名字，用户注销后还要保留一段时间以便申诉。常见的做法是**:term[软删除]{id=sql-term-soft-delete}**：
+很多业务数据其实不应该被物理删除：订单要留着对账，商品下架后历史订单还要显示它的名字，用户注销后还要保留一段时间以便申诉。常见的做法是:term[软删除]{id=sql-term-soft-delete}：
 
 | 方式 | 做法 | 优点 | 代价 |
 | --- | --- | --- | --- |
@@ -124,6 +124,33 @@ FROM orders;
 | `DELETE FROM t WHERE ...` | 满足条件的行 | 能 | 逐行删除，大表很慢 | 保留 |
 | `TRUNCATE TABLE t` | 全部行 | 不能 | 很快，直接释放数据页 | 保留 |
 | `DROP TABLE t` | 整张表，包括结构 | 不能 | 很快 | 删除 |
+
+先看前后两种在示例库里的效果。`DELETE` 带条件，只删 101 号订单的 2 行明细，表还在：
+
+```sql
+DELETE FROM order_items WHERE order_id = 101;
+
+SELECT COUNT(*) AS remaining_rows
+FROM order_items;
+```
+
+| remaining_rows |
+| --- |
+| 11 |
+
+原来 13 行明细，删掉 2 行剩 11 行。`DROP TABLE` 则连表一起删掉，之后再查询会直接报错：
+
+```sql
+DROP TABLE order_items;
+
+SELECT COUNT(*) FROM order_items;
+```
+
+```text
+no such table: order_items
+```
+
+`TRUNCATE TABLE order_items` 介于两者之间：清空全部行，但表结构保留，之后还能继续插入。PostgreSQL 和 MySQL 支持它，SQLite 没有这个语句。
 
 清空一张千万行的表用 `TRUNCATE`（SQLite 没有这个语句，`DELETE FROM t` 不带条件时会自动做类似的优化）；只删除部分数据时，大表要按主键范围**分批**删除，避免一条语句长时间锁表、产生大量日志。
 

@@ -11,6 +11,120 @@
 
 在本地 SQL 沙盒中运行“代码示例”区的 [北京、深圳两地 100～200 元的订单](#snippet-sql-where-in-between)，可以看到编号 5（北京 199.00）和编号 7（深圳 150.00）两行精准命中，而恰好超过 200 的编号 4（深圳 230.00）被排除。
 
+## 逐个看：每个运算符配一条查询
+
+下面每条查询后面的表格，就是它在示例库中的真实运行结果。想改一改条件自己试，可以到页面下方的“代码示例”区，在任意一个 SQL 示例右上角点“编辑试跑”，把查询粘进去运行。
+
+### IN 与 NOT IN：属于（不属于）列表中的某一项
+
+```sql
+SELECT id, city, amount
+FROM orders
+WHERE city IN ('北京', '深圳')
+ORDER BY id;
+```
+
+| id | city | amount |
+| --- | --- | --- |
+| 2 | 北京 | 85.50 |
+| 4 | 深圳 | 230.00 |
+| 5 | 北京 | 199.00 |
+| 7 | 深圳 | 150.00 |
+
+`city IN ('北京', '深圳')` 就是 `city = '北京' OR city = '深圳'` 的简写，列表里写几项都可以。前面加 `NOT` 就是“不属于其中任何一项”：
+
+```sql
+SELECT id, city
+FROM orders
+WHERE city NOT IN ('上海', '北京')
+ORDER BY id;
+```
+
+| id | city |
+| --- | --- |
+| 4 | 深圳 |
+| 6 | 杭州 |
+| 7 | 深圳 |
+
+### BETWEEN：在一个范围内，两端都算
+
+```sql
+SELECT id, amount
+FROM orders
+WHERE amount BETWEEN 85.5 AND 150
+ORDER BY amount;
+```
+
+| id | amount |
+| --- | --- |
+| 2 | 85.50 |
+| 6 | 99.90 |
+| 1 | 120.00 |
+| 7 | 150.00 |
+
+注意第一行和最后一行：金额正好等于 85.5 和 150 的订单都被选中了，`BETWEEN a AND b` 等价于 `amount >= a AND amount <= b`。小的数要写在前面，写成 `BETWEEN 150 AND 85.5` 会一行都查不到。
+
+### LIKE：按模式匹配文本
+
+`%` 代表“任意多个字符（也可以是 0 个）”，`_` 代表“正好 1 个字符”。状态以 `ed` 结尾的订单：
+
+```sql
+SELECT id, city, status
+FROM orders
+WHERE status LIKE '%ed'
+ORDER BY id;
+```
+
+| id | city | status |
+| --- | --- | --- |
+| 3 | 上海 | cancelled |
+| 7 | 深圳 | refunded |
+
+城市名是“某某州”、并且正好两个字：
+
+```sql
+SELECT id, city
+FROM orders
+WHERE city LIKE '_州';
+```
+
+| id | city |
+| --- | --- |
+| 6 | 杭州 |
+
+常见模式的含义：`'上%'` 以“上”开头；`'%ed'` 以 `ed` 结尾；`'%海%'` 任意位置包含“海”；`'_州'` 两个字且第二个字是“州”。
+
+### NOT：把条件整个取反
+
+```sql
+SELECT id, city, status
+FROM orders
+WHERE NOT (status = 'paid' OR city = '上海')
+ORDER BY id;
+```
+
+| id | city | status |
+| --- | --- | --- |
+| 7 | 深圳 | refunded |
+
+括号里的条件是“已支付，或者在上海”，`NOT` 取反后变成“既不是已支付，也不在上海”，等价于 `status <> 'paid' AND city <> '上海'`。3 号订单虽然已取消，但它在上海，所以被排除了。
+
+### IS NULL：判断空值只能用它
+
+示例订单表里没有空值，直接用常量看清 `= NULL` 和 `IS NULL` 的区别：
+
+```sql
+SELECT NULL = NULL    AS equals_null,
+       NULL IS NULL   AS is_null,
+       5 IS NOT NULL  AS five_is_not_null;
+```
+
+| equals_null | is_null | five_is_not_null |
+| --- | --- | --- |
+| NULL | 1 | 1 |
+
+`NULL = NULL` 的结果不是“真”，而是 `NULL`（未知），所以 `WHERE phone = NULL` 永远查不到任何行；`IS NULL` 和 `IS NOT NULL` 才会给出明确的真（SQLite 显示为 `1`，PostgreSQL 显示为 `true`）。下面的 `NOT IN` 陷阱正是这个规则造成的。
+
 ## 头号易错点：`AND` 优先于 `OR`
 
 业务需求说：“帮我查一下**上海或者深圳的已支付订单**。”十个初学者里有八个会顺手写出下面左边这句没加括号的 SQL（完整对照见 [上海或深圳的已支付订单](#snippet-sql-where-precedence)）：
@@ -103,7 +217,7 @@ WHERE id NOT IN (3, NULL);
 
 ## 动手小练习
 
-点击本页任意 SQL 代码块右上角的**“编辑试跑”**，在本地 SQL 沙盒中针对 `orders` 表写出一条查询并核对结果：
+在页面下方的“代码示例”区任选一个 SQL 示例，点右上角的“**编辑试跑**”，在本地 SQL 沙盒中针对 `orders` 表写出一条查询并核对结果：
 
-1. 找出满足以下全部条件的订单：**城市不在 `('杭州')` 中**，**状态不是 `'cancelled'`**，且**（金额大于等于 150 元，或者城市是 `'北京'`）**；
+1. 找出满足以下全部条件的订单：**城市不在 `('杭州')` 中**，**状态不是 `'cancelled'`**，且（**金额大于等于 150 元，或者城市是 `'北京'`**）；
 2. 按金额从高到低、编号从小到大排列（预期查出 4 号深圳 230、5 号北京 199、7 号深圳 150、2 号北京 85.5 共 4 行），然后继续学习下一节 [CASE WHEN：在查询中写条件分支](/learn/sql/case-when)。

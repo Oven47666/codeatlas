@@ -7,7 +7,7 @@
 | DDL | 数据定义语言 | 定义表的**结构** | `CREATE TABLE`、`ALTER TABLE`、`DROP TABLE` |
 | DML | 数据操作语言 | 读写表里的**数据** | `SELECT`、`INSERT`、`UPDATE`、`DELETE` |
 
-建表时，除了列名和类型，最重要的就是**:term[约束]{id=sql-term-constraint}**：一条条写在表结构里的规则，例如“券码不能重复”“优惠金额必须大于 0”“订单必须属于一位存在的客户”。
+建表时，除了列名和类型，最重要的就是:term[约束]{id=sql-term-constraint}：一条条写在表结构里的规则，例如“券码不能重复”“优惠金额必须大于 0”“订单必须属于一位存在的客户”。
 
 为什么不在程序里检查就好？因为写数据库的远不止你的程序：后台管理脚本、临时的数据修复 SQL、另一个团队的服务、半年后重写的新版本……只要有一处忘了检查，脏数据就会进来。**约束对所有写入一视同仁，是数据质量的最后一道防线**；程序里的检查仍然要做，它负责给用户友好的提示。
 
@@ -145,6 +145,56 @@ VALUES (1, '双十二', '2026-12-12', '2026-12-10');
 | 外键检查 | 始终执行 | InnoDB 引擎执行 | 需要 `PRAGMA foreign_keys = ON` |
 | 类型检查 | 严格 | 严格模式下严格 | 宽松，可用 `STRICT` 表 |
 | 表已存在时 | `CREATE TABLE IF NOT EXISTS` 跳过 | 同左 | 同左 |
+
+### 修改与删除表：ALTER TABLE 与 DROP TABLE
+
+表建好之后，结构也可以改。下面这一段依次演示表格最后一行的 `IF NOT EXISTS`、新增列 `ADD COLUMN` 和改列名 `RENAME COLUMN`：
+
+```sql
+CREATE TABLE IF NOT EXISTS tags (
+    id   INTEGER PRIMARY KEY,
+    name VARCHAR(20) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tags (
+    id   INTEGER PRIMARY KEY,
+    name VARCHAR(20) NOT NULL
+);
+
+INSERT INTO tags (id, name) VALUES (1, '新品');
+
+ALTER TABLE tags ADD COLUMN color VARCHAR(10) NOT NULL DEFAULT 'gray';
+ALTER TABLE tags RENAME COLUMN name TO tag_name;
+
+SELECT id, tag_name, color
+FROM tags;
+```
+
+| id | tag_name | color |
+| --- | --- | --- |
+| 1 | 新品 | gray |
+
+逐句看：
+
+- 第二个 `CREATE TABLE IF NOT EXISTS` 发现 `tags` 已经存在，直接跳过，不报错；去掉 `IF NOT EXISTS` 再执行一次，就会报 `table tags already exists`；
+- `ALTER TABLE tags ADD COLUMN color ...` 给已有的表加一列。已经存在的那一行自动填上默认值 `'gray'`。新增 `NOT NULL` 列时必须给默认值，否则旧数据这一列没有值可填，数据库会拒绝；
+- `ALTER TABLE tags RENAME COLUMN name TO tag_name` 改列名，数据不变。
+
+`DROP TABLE` 把整张表连同里面的数据一起删掉，删掉之后再查就会报错：
+
+```sql
+CREATE TABLE tmp_report (id INTEGER PRIMARY KEY);
+DROP TABLE tmp_report;
+DROP TABLE IF EXISTS tmp_report;
+
+SELECT COUNT(*) FROM tmp_report;
+```
+
+```text
+no such table: tmp_report
+```
+
+第二次删除时表已经不存在了，`IF EXISTS` 让它安静地跳过；最后的查询报“没有这张表”。`DROP TABLE` 无法撤销（除非包在事务里还没提交），生产库上执行前务必确认表名。
 
 :::warning{title="MySQL 8.0.16 之前的 CHECK 只是摆设"}
 旧版本 MySQL 会正常解析 `CHECK (discount > 0)`，建表不报错，但插入时根本不检查。如果你接手的是从旧版本升级上来的库，历史数据可能并不满足约束。添加或启用约束前，先用 `SELECT ... WHERE NOT (条件)` 找出违规的行并修正。

@@ -19,7 +19,7 @@
 
 ## 短路求值顺序与漏写 `ELSE` 的暗坑
 
-与 Python 的 `elif` 完全一致，`CASE` 严格遵循**“从上到下逐条检查，命中第一个为真的 `WHEN` 立刻返回，绝不再看后续分支”**。这意味着如果把宽泛的条件写在了前面，后面的严格条件就永远成了死代码（对照“代码示例”区 [分档顺序写反导致大额单消失](#snippet-sql-case-order-trap)）：
+与 Python 的 `elif` 完全一致，`CASE` 严格遵循“**从上到下逐条检查，命中第一个为真的 `WHEN` 立刻返回，绝不再看后续分支**”。这意味着如果把宽泛的条件写在了前面，后面的严格条件就永远成了死代码（对照“代码示例”区 [分档顺序写反导致大额单消失](#snippet-sql-case-order-trap)）：
 
 ```sql
 -- 正确：从最严阈值（>= 200）往最宽阈值依次排列，且显式补齐 ELSE
@@ -106,9 +106,25 @@ ORDER BY amount_tier;
    | `DECODE(col, v1, r1, def)` | Oracle | `CASE col WHEN v1 THEN r1 ELSE def END` |
 
    坚持写标准的 `CASE WHEN ... END` 与 `COALESCE`，你的 SQL 无论在本地 SQLite 沙盒、DuckDB 分析脚本还是生产 PostgreSQL / MySQL 上都能零修改运行。
+
+SQLite 同时支持表中的 `IIF` 与 `IFNULL`，可以亲手验证它们和标准写法结果完全相同：
+
+```sql
+-- SQLite 写法：方言简写与标准写法逐列对照
+SELECT IIF(230 >= 200, '大额', '普通')                    AS by_iif,
+       CASE WHEN 230 >= 200 THEN '大额' ELSE '普通' END   AS by_case,
+       IFNULL(NULL, 0)                                   AS by_ifnull,
+       COALESCE(NULL, 0)                                 AS by_coalesce;
+```
+
+| by_iif | by_case | by_ifnull | by_coalesce |
+| --- | --- | --- | --- |
+| 大额 | 大额 | 0 | 0 |
+
+`IIF(条件, a, b)` 条件成立取 `a`，否则取 `b`；`IFNULL(x, 0)` 在 `x` 为 `NULL` 时取 `0`。功能和标准写法一样，但换到 PostgreSQL 就会报“函数不存在”，所以只在读别人的代码时认得即可。
 :::
 
 ## 在实战中练习
 
-1. 先在本页点击任意代码块的**“编辑试跑”**，为 `orders` 表写一条查询：新增一列 `settlement_amount`——当 `status = 'paid'` 时取正数 `amount`，当 `status = 'refunded'` 时记为负数 `-amount`，其余状态记为 `0`，看看 7 笔订单各自的净结算额；
+1. 先在页面下方的“代码示例”区任选一个 SQL 示例，点右上角的“**编辑试跑**”，为 `orders` 表写一条查询：新增一列 `settlement_amount`——当 `status = 'paid'` 时取正数 `amount`，当 `status = 'refunded'` 时记为负数 `-amount`，其余状态记为 `0`，看看 7 笔订单各自的净结算额；
 2. 学完聚合与左连接后，你将直接在核心实战项目 [客户消费画像：识别活跃、沉睡与未转化客户](/projects/sql-case-customer-orders) 中用 `CASE WHEN MAX(o.order_date) >= '2026-11-15' ...` 把全体客户自动划分为“活跃”“沉睡”与“未转化”三层人群！接下来继续学习本阶段最后一节 [常用内置函数：字符串、数值、日期与空值处理](/learn/sql/builtin-functions)。

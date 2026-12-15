@@ -64,7 +64,57 @@ ORDER BY c.id;
 | `RIGHT JOIN` | 右表全部，加上左表能匹配的行 | 所有数据库；SQLite 从 3.39.0 起支持 |
 | `FULL OUTER JOIN` | 两边全部 | PostgreSQL、SQLite 3.39.0 起；MySQL 不支持，可用 `LEFT JOIN` 与 `RIGHT JOIN` 的结果 `UNION` 模拟 |
 
-`B RIGHT JOIN A` 与 `A LEFT JOIN B` 等价。实际项目中约定只用 `LEFT JOIN`，并把“每一行都要保留”的表写在最左边，读查询时从左到右就能看出主体是什么。
+`B RIGHT JOIN A` 与 `A LEFT JOIN B` 等价。把上面“每位客户 11 月的订单”改写成 `RIGHT JOIN`：订单表写在左边，客户表写在右边，保留的是右边的全部客户，结果和 `LEFT JOIN` 版本一模一样：
+
+```sql
+SELECT c.id     AS customer_id,
+       c.name,
+       o.id     AS order_id,
+       o.amount
+FROM orders AS o
+RIGHT JOIN customers AS c
+        ON o.customer_id = c.id
+       AND o.order_date BETWEEN '2026-11-01' AND '2026-11-30'
+ORDER BY c.id;
+```
+
+| customer_id | name | order_id | amount |
+| --- | --- | --- | --- |
+| 1 | 张三 | 107 | 129.00 |
+| 2 | 李四 | 105 | 328.00 |
+| 3 | 王五 | 104 | 199.00 |
+| 4 | 赵六 | 106 | 1098.00 |
+| 5 | 孙七 | NULL | NULL |
+
+`FULL OUTER JOIN` 两边都保留，适合“两份名单互相对账”。示例库里每笔订单都有客户，看不出效果，下面临时建两张小表：各城市的销售目标和实际销售额，两边的城市并不完全相同：
+
+```sql
+CREATE TABLE targets (city VARCHAR(20) PRIMARY KEY, target NUMERIC(10, 2) NOT NULL);
+CREATE TABLE sales   (city VARCHAR(20) PRIMARY KEY, actual NUMERIC(10, 2) NOT NULL);
+
+INSERT INTO targets (city, target) VALUES ('上海', 500), ('北京', 800), ('杭州', 300);
+INSERT INTO sales   (city, actual) VALUES ('上海', 620), ('北京', 750), ('深圳', 400);
+
+SELECT t.city AS target_city,
+       t.target,
+       s.city AS sales_city,
+       s.actual
+FROM targets AS t
+FULL OUTER JOIN sales AS s
+  ON s.city = t.city
+ORDER BY COALESCE(t.city, s.city);
+```
+
+| target_city | target | sales_city | actual |
+| --- | --- | --- | --- |
+| 上海 | 500 | 上海 | 620 |
+| 北京 | 800 | 北京 | 750 |
+| 杭州 | 300 | NULL | NULL |
+| NULL | NULL | 深圳 | 400 |
+
+前两行两边都有；杭州定了目标却没有销售（右边为 `NULL`）；深圳有销售却没定目标（左边为 `NULL`）。换成 `LEFT JOIN` 会丢掉深圳，换成 `RIGHT JOIN` 会丢掉杭州，`INNER JOIN` 两个都丢。`ORDER BY COALESCE(t.city, s.city)` 取两边中不为空的那个城市名来排序。
+
+实际项目中约定只用 `LEFT JOIN`（两边都要保留时才用 `FULL OUTER JOIN`），并把“每一行都要保留”的表写在最左边，读查询时从左到右就能看出主体是什么。
 
 ## 条件写在 ON 还是 WHERE
 

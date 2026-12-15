@@ -1,6 +1,6 @@
 ## 函数在查询里做什么
 
-到目前为止，`SELECT` 取出的都是列里原样的值。实际工作中常常需要先加工一下再输出：状态转成大写、金额打八八折后保留一位小数、日期截取到月份、空值换成“未填写”。这些加工由**:term[内置函数]{id=sql-term-function}**完成。
+到目前为止，`SELECT` 取出的都是列里原样的值。实际工作中常常需要先加工一下再输出：状态转成大写、金额打八八折后保留一位小数、日期截取到月份、空值换成“未填写”。这些加工由:term[内置函数]{id=sql-term-function}完成。
 
 本节的函数都是**逐行**计算的：每一行输入，得到这一行的一个结果。下一章的 [聚合函数](/learn/sql/aggregate-functions)（`SUM`、`COUNT` 等）则是把很多行汇总成一个值，两者不要混淆。
 
@@ -33,6 +33,31 @@ ORDER BY id;
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 上海 | PAID | 2 | pai | 已支付 | 上海-1 |
 | 3 | 上海 | CANCELLED | 2 | can | cancelled | 上海-3 |
+
+逐列对照结果看懂每个函数（函数的写法是 `函数名(参数)`，`AS` 后面是给结果列起的名字）：
+
+- `UPPER(status)`：把 `paid` 转成大写 `PAID`；
+- `LENGTH(city)`：数字符个数，“上海”是 2 个字；
+- `SUBSTR(status, 1, 3)`：从第 **1** 个字符开始截取 3 个，`paid` 得到 `pai`；
+- `REPLACE(status, 'paid', '已支付')`：把 `paid` 换成“已支付”，3 号订单的 `cancelled` 里没有 `paid`，原样返回；
+- `city || '-' || id`：`||` 把几段首尾相连，数字 `id` 会自动当成文本，得到 `上海-1`。
+
+表里剩下的 `LOWER` 和 `TRIM` 用常量直接演示。`SELECT` 后面可以不写 `FROM`，直接对写死的值做计算，试函数时非常方便：
+
+```sql
+SELECT LOWER('PAID')                  AS lower_status,
+       LENGTH('  上海  ')             AS raw_len,
+       LENGTH(TRIM('  上海  '))       AS trim_len,
+       LENGTH(LTRIM('  上海  '))      AS ltrim_len,
+       LENGTH(RTRIM('  上海  '))      AS rtrim_len,
+       TRIM('  上海  ') = '上海'      AS same_after_trim;
+```
+
+| lower_status | raw_len | trim_len | ltrim_len | rtrim_len | same_after_trim |
+| --- | --- | --- | --- | --- | --- |
+| paid | 6 | 2 | 4 | 4 | 1 |
+
+前后各带两个空格的“上海”长度是 6；`TRIM` 去掉两端空格后长度变成 2；`LTRIM` 只去左边、`RTRIM` 只去右边，各剩 4。最后一列说明去掉空格后才和 `'上海'` 相等：SQLite 用 `1` 表示真，PostgreSQL 显示为 `true`。用户手工录入的城市、姓名带空格时，按它筛选或分组就会对不上，所以清洗数据时常用 `TRIM`。
 
 | 函数 | 作用 | 方言差异 |
 | --- | --- | --- |
@@ -67,6 +92,24 @@ ORDER BY id;
 | --- | --- | --- | --- | --- | --- |
 | 2 | 85.50 | 75.2 | 75 | 2 | 14.5 |
 | 6 | 99.90 | 87.9 | 88 | 2 | 0.1 |
+
+逐列看：`85.50 × 0.88 = 75.24`，`ROUND(..., 1)` 保留 1 位小数得到 `75.2`，不写位数时四舍五入到整数得到 `75`；`85.50 / 50 = 1.71`，`CEIL` 向上取整得到 `2`（满 50 元用一张券，1.71 张就得准备 2 张）；`ABS(85.50 - 100)` 去掉负号得到 `14.5`，表示和 100 元差多少，不管多了还是少了。
+
+`FLOOR` 和 `CEIL` 方向相反，放在一起对比最清楚：
+
+```sql
+SELECT CEIL(1.71)        AS ceil_up,
+       FLOOR(1.71)       AS floor_down,
+       FLOOR(-1.71)      AS floor_negative,
+       ROUND(87.912, 1)  AS round_1,
+       ABS(-14.5)        AS abs_value;
+```
+
+| ceil_up | floor_down | floor_negative | round_1 | abs_value |
+| --- | --- | --- | --- | --- |
+| 2 | 1 | -2 | 87.9 | 14.5 |
+
+`FLOOR(-1.71)` 是 `-2` 而不是 `-1`：“向下”指的是在数轴上往小的方向走，负数也一样。SQLite 中 `CEIL`、`FLOOR` 返回的是 `2.0`、`1.0` 这样的小数形式，数值相同。
 
 | 函数 | 作用 | 例子 |
 | --- | --- | --- |

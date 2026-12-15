@@ -154,6 +154,20 @@ print(conn.execute("SELECT COUNT(*), SUM(amount) FROM orders").fetchone())
 PostgreSQL 和 SQLite（3.35 起）支持在 `INSERT` 末尾加 `RETURNING id`，直接返回新行的主键，不必再查一次；MySQL 用 `SELECT LAST_INSERT_ID()` 获取。“存在就更新、不存在就插入”这类需求，见 [UPSERT](/learn/sql/upsert)。
 :::
 
+不写 `id`，让数据库自动编号，再用 `RETURNING` 把新行的编号和名字直接返回：
+
+```sql
+INSERT INTO customers (name, city, signup_date)
+VALUES ('周八', '广州', '2026-12-15')
+RETURNING id, name;
+```
+
+| id | name |
+| --- | --- |
+| 6 | 周八 |
+
+示例库里已有 5 位客户，新客户自动拿到了 6 号。`RETURNING` 后面写哪些列，就返回哪些列，写法和 `SELECT` 后面的列名一样。
+
 :::deep-dive{title="为什么批量插入快得多"}
 逐条执行 `INSERT` 慢，主要慢在两件与数据量无关的事上：
 

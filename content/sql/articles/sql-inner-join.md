@@ -59,6 +59,30 @@ ORDER BY o.id;
 | `NATURAL JOIN` | `orders NATURAL JOIN customers` | **不要用**，它自动按所有同名列连接 |
 | 逗号加 `WHERE` | `FROM orders o, customers c WHERE c.id = o.customer_id` | 旧式写法，漏写条件就变成笛卡尔积 |
 
+`USING` 要求两张表的连接列**同名**。示例库里订单表的主键叫 `id`、明细表里叫 `order_id`，名字不同，用不了 `USING`。下面临时建一张发货表 `shipments`，它的连接列也叫 `order_id`，就可以这样写：
+
+```sql
+CREATE TABLE shipments (
+    order_id INTEGER PRIMARY KEY,
+    carrier  VARCHAR(20) NOT NULL
+);
+
+INSERT INTO shipments (order_id, carrier) VALUES (101, '顺丰'), (102, '京东');
+
+SELECT order_id, product_id, quantity, carrier
+FROM order_items
+JOIN shipments USING (order_id)
+ORDER BY order_id, product_id;
+```
+
+| order_id | product_id | quantity | carrier |
+| --- | --- | --- | --- |
+| 101 | 1 | 1 | 顺丰 |
+| 101 | 2 | 1 | 顺丰 |
+| 102 | 3 | 1 | 京东 |
+
+`USING (order_id)` 等价于 `ON shipments.order_id = order_items.order_id`，而且两边的 `order_id` 在结果里合并成一列，所以 `SELECT order_id` 不用加表名前缀。只有 101、102 两笔订单有发货记录，其余订单的明细被内连接过滤掉了。
+
 `JOIN ... ON` 把连接条件和连接紧挨着写，漏写时一眼就能看出来。不过只有 PostgreSQL 会对缺少 `ON` 的 `JOIN` 报语法错误，MySQL 与 SQLite 会把它当作:term[笛卡尔积]{id=sql-term-cartesian}照常执行，所以写完连接后仍然要核对行数。
 
 `NATURAL JOIN` 的问题在示例库中就能看到：`orders` 与 `customers` 唯一的同名列是 `id`，于是它按“订单编号 = 客户编号”连接，结果为空，而且不会有任何报错：

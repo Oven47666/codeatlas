@@ -1,6 +1,6 @@
 ## 两种运行方式：REPL 与脚本
 
-装好 Python 之后，代码有两种运行方式。**:term[交互式解释器]{id=py-term-repl}**（REPL，Read-Eval-Print Loop）是一问一答的对话框：输入一行，立刻看到结果；**脚本**是保存在 `.py` 文件里的完整程序，从第一行执行到最后一行。
+装好 Python 之后，代码有两种运行方式。:term[交互式解释器]{id=py-term-repl}（REPL，Read-Eval-Print Loop）是一问一答的对话框：输入一行，立刻看到结果；**脚本**是保存在 `.py` 文件里的完整程序，从第一行执行到最后一行。
 
 | | 交互式解释器（REPL） | 脚本文件（`.py`） |
 | --- | --- | --- |
@@ -25,10 +25,29 @@ $ uv run python
 
 几个在 REPL 里很实用的操作：
 
-- `help(对象)`：查看说明文档，按 `q` 退出；
-- `dir(对象)`：列出对象有哪些属性和方法，例如 `dir("abc")`；
+- `help(对象)`：查看说明文档，内容较长时按空格翻页、按 `q` 退出；
+- `dir(对象)`：列出对象有哪些属性和方法，例如 `dir("abc")` 会列出字符串能用的全部方法；
 - 方向键 ↑：调出上一条输入；
 - `exit()` 或按 `Ctrl+D`（Windows 上是 `Ctrl+Z` 再回车）：退出 REPL。
+
+`dir` 和 `help` 配合起来，就是“不知道有什么方法 → 找到它 → 看它干什么”的自助查询流程：
+
+```shellsession
+>>> len(dir("abc"))
+81
+>>> "upper" in dir("abc")
+True
+>>> help(str.upper)
+Help on method descriptor upper:
+
+upper(self, /) unbound builtins.str method
+    Return a copy of the string converted to uppercase.
+
+>>> "abc".upper()
+'ABC'
+```
+
+逐行看：字符串一共有 81 个属性和方法（数字随 Python 版本略有变化，这里是 3.14）；确认其中有 `upper`；`help` 说明它“返回一个转成大写的副本”；最后实际调用一次验证。`dir` 的结果里以两个下划线开头的名字（如 `__len__`）是 Python 内部使用的，平时可以跳过。
 
 用 `uv run python` 而不是直接输入 `python` 启动 REPL，是为了让它运行在 [项目的虚拟环境](/learn/python/uv-venv) 里，这样才能 `import` 项目中安装的第三方包。
 
@@ -90,18 +109,20 @@ KeyError: '橙子'
 
 注意第一行的 `3.0`：出错之前的代码已经正常执行了。Traceback 只说明程序在哪里**停下**，前面的输出照常有效。
 
-最常见的几种异常，看到最后一行就能大致判断原因：
+最常见的几种异常，看到最后一行就能大致判断原因。下表第三列是能触发它的一行代码，第四列是这行代码在 Python 3.14 中运行后 Traceback 的**最后一行原文**，你可以在 REPL 里逐行输入亲自验证：
 
-| 异常类型 | 通常意味着 | 典型例子 |
-| --- | --- | --- |
-| `NameError` | 用到了没定义的名字：拼错、忘了赋值、忘了 import | `print(totl)` |
-| `TypeError` | 类型不对：字符串加数字、参数个数不对 | `"3" + 4` |
-| `ValueError` | 类型对，但值不合法 | `int("abc")` |
-| `KeyError` | 字典里没有这个键 | `prices["橙子"]` |
-| `IndexError` | 下标超出范围 | `[1, 2][5]` |
-| `ZeroDivisionError` | 除数为 0 | `total / len([])` |
-| `FileNotFoundError` | 文件路径写错或文件不存在 | `open("data.csv")` |
-| `ModuleNotFoundError` | 包没装，或者没在虚拟环境里运行 | `import requests` |
+| 异常类型 | 通常意味着 | 触发它的一行代码 | 报错最后一行 |
+| --- | --- | --- | --- |
+| `NameError` | 用到了没定义的名字：拼错、忘了赋值、忘了 import | `print(totl)` | `NameError: name 'totl' is not defined` |
+| `TypeError` | 类型不对：字符串加数字、参数个数不对 | `"3" + 4` | `TypeError: can only concatenate str (not "int") to str` |
+| `ValueError` | 类型对，但值不合法 | `int("abc")` | `ValueError: invalid literal for int() with base 10: 'abc'` |
+| `KeyError` | 字典里没有这个键 | `prices["橙子"]` | `KeyError: '橙子'` |
+| `IndexError` | 下标超出范围 | `[1, 2][5]` | `IndexError: list index out of range` |
+| `ZeroDivisionError` | 除数为 0 | `10 / len([])` | `ZeroDivisionError: division by zero` |
+| `FileNotFoundError` | 文件路径写错或文件不存在 | `open("data.csv")` | `FileNotFoundError: [Errno 2] No such file or directory: 'data.csv'` |
+| `ModuleNotFoundError` | 包没装，或者没在虚拟环境里运行 | `import requests` | `ModuleNotFoundError: No module named 'requests'` |
+
+逐个翻译成中文：名字 `totl` 没有定义（其实是 `total` 拼错了）；字符串只能和字符串拼接，不能拼 `int`；`'abc'` 不是合法的十进制整数文本；字典里没有键 `'橙子'`；列表下标超出范围（`[1, 2]` 只有下标 0 和 1）；除数是 0（空列表的长度是 0）；没有这个文件或目录；没有名叫 `requests` 的模块。
 
 ### 语法错误：一行都不会执行
 
@@ -178,7 +199,7 @@ $ uv run discount.py
 ## 在实战中练习
 
 1. 在项目里打开 REPL，用 `dir("hello")` 找出字符串的一个方法，用 `help()` 查看它的说明，再试着调用一次。
-2. 把“读懂 Traceback”一节的 `fruit.py` 改成 `prices.get("橙子", 0)`，运行确认不再报错；再故意删掉一个右括号，观察语法错误的提示有什么不同。
+2. 把“读懂 Traceback”一节的 `fruit.py` 中的 `prices["橙子"]` 改成 `prices.get("橙子", 0)`，运行确认不再报错（`get` 是字典的方法：键不存在时返回第二个参数 `0`，而不是报 `KeyError`，阶段 3 的 [字典与集合](/learn/python/dict-set) 细讲）；再故意删掉一个右括号，观察语法错误的提示有什么不同。
 3. 在任意一个函数里加上 `breakpoint()`，用 `p`、`n`、`c` 三个命令把程序走完。
 
 完成后去做本阶段的综合实战 [搭建自己的 Python 练习工作区](/projects/py-case-project-workspace)：用 uv 建好练习项目，写一个环境体检脚本，以后每一课的代码都可以放在这里运行。

@@ -29,6 +29,27 @@ print(monday, tuesday)
 
 `def` 这一段只是**定义**，不会执行函数体；`total_price([59.9, 128.0], 0.9)` 才是**调用**，这时括号里的值依次交给参数 `prices` 和 `discount`，函数体从头执行到 `return`。
 
+函数体里的 `round(sum(prices) * discount, 2)` 从里往外读：`sum(prices)` 把列表里的价格加起来（`59.9 + 128.0 = 187.9`），乘以折扣 `0.9`，再用 `round(..., 2)` 四舍五入保留 2 位小数，得到 `169.11`。
+
+文档字符串写好之后，`help(函数名)` 就能把它显示出来（`help` 在 [第一个脚本](/learn/python/first-script) 中用过），调用的人不用翻源码也知道怎么用：
+
+```python
+def total_price(prices, discount=1.0):
+    """计算折后总价，保留两位小数。"""
+    return round(sum(prices) * discount, 2)
+
+help(total_price)
+```
+
+```text
+Help on function total_price in module __main__:
+
+total_price(prices, discount=1.0)
+    计算折后总价，保留两位小数。
+```
+
+`in module __main__` 表示这个函数定义在当前直接运行的脚本里；第二段是函数的“签名”，列出了参数和默认值。
+
 ## return 与 print：函数的输出
 
 初学者最常见的困惑是：函数里已经 `print` 出了结果，为什么还要 `return`？“代码示例”区的 [计算折后总价](#snippet-py-func-return) 给出了答案：只 `print` 的函数，调用方拿到的是 `None`，结果无法继续参与比较、写进文件或者传给下一个函数。
@@ -69,7 +90,7 @@ None
 
 ## 参数：调用方提供的输入
 
-定义函数时写的是**:term[形参]{id=py-term-parameter}**（占位用的名字），调用时传入的是**实参**（具体的值）。传参有两种方式：
+定义函数时写的是:term[形参]{id=py-term-parameter}（占位用的名字），调用时传入的是**实参**（具体的值）。传参有两种方式：
 
 | 方式 | 写法 | 匹配规则 | 适合 |
 | --- | --- | --- | --- |
@@ -77,7 +98,26 @@ None
 | 关键字参数 | `total_price(prices=[100], discount=0.9)` | 按名字对应，顺序随意 | 参数多，或者光看值看不出含义（如 `True`、`0.9`） |
 | 混用 | `total_price([100], discount=0.9)` | 位置参数必须写在关键字参数前面 | 最常见 |
 
-定义时还可以给参数一个**默认值**，例如 `def total_price(prices, discount=1.0)`，调用时不传 `discount` 就按原价计算。默认值、`*args`、`**kwargs` 等更灵活的写法在下一节 [参数进阶](/learn/python/function-params) 中讲解。
+定义时还可以给参数一个**默认值**，例如 `def total_price(prices, discount=1.0)`，调用时不传 `discount` 就按原价计算。下面把三种传参方式和默认值各调用一次，结果完全一致或符合预期：
+
+```python
+def total_price(prices, discount=1.0):
+    return round(sum(prices) * discount, 2)
+
+print(total_price([100, 50], 0.9))                     # 位置参数：按顺序对上
+print(total_price(discount=0.9, prices=[100, 50]))     # 关键字参数：顺序随意
+print(total_price([100, 50], discount=0.9))            # 混用：位置在前，关键字在后
+print(total_price([100, 50]))                          # 不传 discount：用默认值 1.0
+```
+
+```text
+135.0
+135.0
+135.0
+150.0
+```
+
+把位置参数写在关键字参数后面，Python 在运行前就会拒绝：`total_price(discount=0.9, [100, 50])` 报 `SyntaxError: positional argument follows keyword argument`。默认值、`*args`、`**kwargs` 等更灵活的写法在下一节 [参数进阶](/learn/python/function-params) 中讲解。
 
 参数传进函数的是**对象本身**，而不是一份拷贝。如果传入的是列表这样的可变对象，函数里对它的修改会影响调用方：
 
@@ -98,11 +138,30 @@ print(my_cart)
 
 ## 返回多个值
 
-需要同时返回几个结果时，用逗号隔开写在 `return` 后面，调用处用 [元组解包](/learn/python/list-tuple) 一次接住（见“代码示例”区的 [一次返回多个值](#snippet-py-func-multi-return)）。`return a, b, c` 实际返回的是一个元组 `(a, b, c)`。返回值超过三四个时，调用方很难记住每个位置的含义，这时改为返回字典，或者使用后面要学的 [dataclass](/learn/python/dataclasses)。
+需要同时返回几个结果时，用逗号隔开写在 `return` 后面，调用处用 [元组解包](/learn/python/list-tuple) 一次接住（见“代码示例”区的 [一次返回多个值](#snippet-py-func-multi-return)）。`return a, b, c` 实际返回的是一个元组 `(a, b, c)`：
+
+```python
+def summarize(amounts):
+    total = sum(amounts)
+    return total, total / len(amounts), max(amounts)
+
+result = summarize([120, 80, 100])
+print(result)
+
+total, avg, top = summarize([120, 80, 100])
+print(total, avg, top)
+```
+
+```text
+(300, 100.0, 120)
+300 100.0 120
+```
+
+第一次调用用一个变量接住，看到的是:term[元组]{id=py-term-tuple}；第二次左边写三个变量，元组里的三个值按位置依次交给 `total`、`avg`、`top`。`max(amounts)` 是内置函数，取出最大的那个数。返回值超过三四个时，调用方很难记住每个位置的含义，这时改为返回字典，或者使用后面要学的 [dataclass](/learn/python/dataclasses)。
 
 ## 局部变量：函数是一个独立的房间
 
-在函数内部赋值的变量是**:term[局部变量]{id=py-term-local-variable}**，只在这次调用中存在，函数结束就消失，也不会和外面的同名变量冲突。函数可以**读取**外面（模块顶层）的变量，但只要在函数里对某个名字赋值，Python 就把它当成局部变量：
+在函数内部赋值的变量是:term[局部变量]{id=py-term-local-variable}，只在这次调用中存在，函数结束就消失，也不会和外面的同名变量冲突。函数可以**读取**外面（模块顶层）的变量，但只要在函数里对某个名字赋值，Python 就把它当成局部变量：
 
 ```python
 count = 0
@@ -163,6 +222,22 @@ print(count)
 - 函数可以赋值给别的变量：`calc = total_price` 之后，`calc([100], 0.9)` 同样有效；
 - 函数可以作为参数传给另一个函数：`sorted(items, key=len)` 中的 `len` 就是被传进去的函数；
 - 函数可以放进字典，按名字查找后再调用，例如 `handlers = {"csv": read_csv, "json": read_json}`。
+
+```python
+def total_price(prices, discount):
+    return round(sum(prices) * discount, 2)
+
+calc = total_price
+print(calc([100], 0.9))
+print(sorted(["banana", "kiwi", "apple"], key=len))
+print(type(total_price).__name__)
+```
+
+```text
+90.0
+['kiwi', 'apple', 'banana']
+function
+```
 
 `type(total_price).__name__` 的值是 `'function'`，它和字符串、列表一样都是对象，这就是“函数是一等公民”的含义。
 

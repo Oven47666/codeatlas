@@ -2,7 +2,7 @@
 
 前面学的 `SELECT` 都是输入几行、输出几行：筛选掉一些，加工一下，但每一行还是那一行。业务中更常问的却是**汇总**问题：一共多少单？卖了多少钱？客单价多少？最大的一笔是多少？
 
-**:term[聚合函数]{id=sql-term-aggregate}**把很多行压缩成一个值。SQL 最常用的只有五个：
+:term[聚合函数]{id=sql-term-aggregate}把很多行压缩成一个值。SQL 最常用的只有五个：
 
 | 函数 | 作用 | 对 `NULL` 的处理 |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ WHERE amount > AVG(amount);
 错误：misuse of aggregate function AVG()
 ```
 
-原因还是执行顺序：`WHERE` 是在聚合**之前**逐行判断的，判断第一行时，平均值还没有算出来。解决办法是把平均值放进一个**:term[子查询]{id=sql-term-subquery}**，让它先单独算好：
+原因还是执行顺序：`WHERE` 是在聚合**之前**逐行判断的，判断第一行时，平均值还没有算出来。解决办法是把平均值放进一个:term[子查询]{id=sql-term-subquery}，让它先单独算好：
 
 ```sql
 SELECT id, city, amount

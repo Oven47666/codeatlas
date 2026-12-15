@@ -1,6 +1,6 @@
 ## 列表和元组怎么选
 
-处理数据时，最常见的情况是“一批同类的东西”：一串成绩、一批订单、一组文件名。Python 用**:term[列表]{id=py-term-list}**（`list`）和**:term[元组]{id=py-term-tuple}**（`tuple`）把多个值按顺序装在一起。两者都能按下标读取、切片、遍历，最大的区别只有一个：**列表可以修改，元组创建后不能修改。**
+处理数据时，最常见的情况是“一批同类的东西”：一串成绩、一批订单、一组文件名。Python 用:term[列表]{id=py-term-list}（`list`）和:term[元组]{id=py-term-tuple}（`tuple`）把多个值按顺序装在一起。两者都能按下标读取、切片、遍历，最大的区别只有一个：**列表可以修改，元组创建后不能修改。**
 
 | | 列表 `list` | 元组 `tuple` |
 | --- | --- | --- |
@@ -12,37 +12,33 @@
 
 一句话：**数量会变、要增删的用列表；一组含义固定、不该被改的值用元组。**
 
-## 列表：增删改查
+## 列表：增删改查，一个方法一个例子
+
+列表的方法和字符串一样用 `列表.方法名(参数)` 调用，但有一个关键区别：字符串不可变，方法总是返回新字符串；**列表可变，大部分方法直接修改列表本身（叫“原地修改”），返回值是 `None`**（表示“什么也没有”）。所以列表方法通常单独写一行，不用变量去接。
+
+下面按“加、删、改、查、排”五类逐个演示，每段都可以直接运行。
+
+### 加元素：append()、extend()、insert()
+
+- `append(x)`：把 `x` 加到**末尾**，一次加 1 个；
+- `extend(另一个列表)`：把另一个列表里的元素**逐个**加到末尾；
+- `insert(i, x)`：把 `x` 插到下标 `i` 的位置，原来在那里及后面的元素依次往后挪。
 
 ```python
 cart = ["键盘", "鼠标"]
-cart.append("耳机")                # 末尾追加一个元素
-cart.extend(["显示器", "支架"])     # 末尾追加多个元素
-cart[1] = "无线鼠标"               # 按下标修改
-removed = cart.pop(0)              # 删除下标 0 的元素并返回它
-
+cart.append("耳机")
 print(cart)
-print(removed, len(cart), cart.index("显示器"))
+cart.extend(["显示器", "支架"])
+print(cart)
+cart.insert(1, "鼠标垫")
+print(cart)
 ```
 
 ```text
-['无线鼠标', '耳机', '显示器', '支架']
-键盘 4 2
+['键盘', '鼠标', '耳机']
+['键盘', '鼠标', '耳机', '显示器', '支架']
+['键盘', '鼠标垫', '鼠标', '耳机', '显示器', '支架']
 ```
-
-常用方法一览。注意第三列：**大部分修改列表的方法都是原地修改，返回值是 `None`**。
-
-| 方法 | 作用 | 返回值 |
-| --- | --- | --- |
-| `append(x)` | 在末尾追加一个元素 | `None` |
-| `extend(可迭代对象)` | 把另一个序列的元素逐个追加到末尾 | `None` |
-| `insert(i, x)` | 在下标 `i` 处插入 | `None` |
-| `remove(x)` | 删除**第一个**等于 `x` 的元素，找不到报 `ValueError` | `None` |
-| `pop()` / `pop(i)` | 删除并返回最后一个 / 下标 `i` 处的元素 | 被删除的元素 |
-| `index(x)` | 第一个等于 `x` 的元素的下标，找不到报 `ValueError` | 整数 |
-| `count(x)` | 等于 `x` 的元素有几个 | 整数 |
-| `sort()` / `reverse()` | 原地排序 / 原地反转 | `None` |
-| `clear()` | 清空列表 | `None` |
 
 `append` 和 `extend` 很容易混用。`append` 把参数**整体**作为一个元素放进去，传入一个列表就会得到嵌套列表：
 
@@ -57,6 +53,135 @@ print(a, b)
 ```text
 [1, 2, [3, 4]] [1, 2, 3, 4]
 ```
+
+### 删元素：pop()、remove()、clear()
+
+- `pop()`：删除**最后一个**元素，并把它返回给你；`pop(i)` 删除下标 `i` 处的元素并返回它；
+- `remove(x)`：按**值**删除，删掉**第一个**等于 `x` 的元素，返回 `None`；
+- `clear()`：清空整个列表。
+
+```python
+cart = ["键盘", "鼠标", "耳机", "鼠标"]
+last = cart.pop()
+print(last, cart)
+first = cart.pop(0)
+print(first, cart)
+cart.remove("耳机")
+print(cart)
+cart.clear()
+print(cart)
+```
+
+```text
+鼠标 ['键盘', '鼠标', '耳机']
+键盘 ['鼠标', '耳机']
+['鼠标']
+[]
+```
+
+怎么选：知道**位置**、还要用到被删的元素时用 `pop`（例如排队任务“取出第一个来处理”）；只知道**值**时用 `remove`。`remove` 一个不存在的值会报错：
+
+```python
+cart = ["键盘"]
+cart.remove("耳机")
+```
+
+```text
+Traceback (most recent call last):
+  File "report.py", line 2, in <module>
+    cart.remove("耳机")
+    ~~~~~~~~~~~^^^^^^^^
+ValueError: list.remove(x): x not in list
+```
+
+不确定在不在时，先用下面的 `in` 判断一下再删。
+
+### 改元素：按下标赋值
+
+列表可以直接用 `列表[下标] = 新值` 改掉某个位置的元素，负数下标同样有效：
+
+```python
+scores = [88, 92, 75]
+scores[2] = 80
+scores[-1] += 5
+print(scores)
+```
+
+```text
+[88, 92, 85]
+```
+
+`scores[-1] += 5` 是 `scores[-1] = scores[-1] + 5` 的简写。下标超出范围时报 `IndexError: list assignment index out of range`，想在末尾加元素要用 `append`，不能写 `scores[3] = 60`。
+
+### 查元素：len()、in、index()、count()
+
+- `len(items)`：一共有几个元素（和字符串一样，是函数不是方法）；
+- `x in items`：有没有这个值，结果是 `True` / `False`；
+- `items.index(x)`：**第一个**等于 `x` 的元素在哪个下标；
+- `items.count(x)`：等于 `x` 的元素一共有几个，一个都没有时返回 `0`。
+
+```python
+tags = ["退款", "物流", "退款", "催单"]
+print(len(tags))
+print("物流" in tags, "发票" in tags)
+print(tags.index("退款"))
+print(tags.count("退款"))
+print(tags.count("发票"))
+```
+
+```text
+4
+True False
+0
+2
+0
+```
+
+`count` 找不到时安静地返回 `0`，`index` 找不到时却会报 `ValueError: list.index(x): x not in list`。所以只想知道“有没有”时用 `in`，确实需要位置时才用 `index`。
+
+### 排序与反转：sort()、reverse()
+
+- `sort()`：从小到大原地排序；`sort(reverse=True)` 从大到小；
+- `reverse()`：把**现有顺序**倒过来，不比较大小。
+
+```python
+nums = [30, 10, 20]
+nums.sort()
+print(nums)
+nums.sort(reverse=True)
+print(nums)
+
+steps = ["下单", "付款", "发货"]
+steps.reverse()
+print(steps)
+
+result = steps.sort()
+print(result)
+```
+
+```text
+[10, 20, 30]
+[30, 20, 10]
+['发货', '付款', '下单']
+None
+```
+
+最后两行就是“原地修改返回 `None`”的直接证据：`steps.sort()` 已经把 `steps` 排好了，但交给 `result` 的是 `None`。排序还有一个不改原列表的版本 `sorted()`，下面的“排序”一节专门对比。
+
+### 一张表回顾
+
+| 方法 | 作用 | 返回值 | 例子（每行都从 `x = [3, 1, 3, 2]` 开始） → 之后的 `x` |
+| --- | --- | --- | --- |
+| `append(v)` | 末尾加 1 个元素 | `None` | `x.append(5)` → `[3, 1, 3, 2, 5]` |
+| `extend(列表)` | 末尾逐个加多个元素 | `None` | `x.extend([5, 6])` → `[3, 1, 3, 2, 5, 6]` |
+| `insert(i, v)` | 插到下标 `i` | `None` | `x.insert(0, 9)` → `[9, 3, 1, 3, 2]` |
+| `pop()` / `pop(i)` | 删末尾 / 下标 `i`，并返回它 | 被删的元素 | `x.pop()` 返回 `2` → `[3, 1, 3]` |
+| `remove(v)` | 删第一个等于 `v` 的，没有就报错 | `None` | `x.remove(3)` → `[1, 3, 2]` |
+| `clear()` | 清空 | `None` | `x.clear()` → `[]` |
+| `index(v)` | 第一个 `v` 的下标，没有就报错 | 整数 | `x.index(1)` 返回 `1` |
+| `count(v)` | `v` 出现几次 | 整数 | `x.count(3)` 返回 `2` |
+| `sort()` | 原地从小到大排 | `None` | `x.sort()` → `[1, 2, 3, 3]` |
+| `reverse()` | 原地倒序 | `None` | `x.reverse()` → `[2, 3, 1, 3]` |
 
 “代码示例”区的 [列表的增删查与切片](#snippet-py-list-ops) 把这些操作放在了同一段代码里，可以对照输出逐行推演一遍。
 
@@ -99,10 +224,52 @@ print(nums, top3)
 
 “代码示例”区的 [按价格排序商品](#snippet-py-sort-by-key) 演示了最常见的错误：写成 `by_price = products.sort(...)`，`by_price` 拿到的是 `None`。
 
-两个关键参数：
+先看两者的区别：
 
-- `key`：一个函数，告诉 Python 用每个元素的哪一部分来比较。`key=len` 按长度排序，`key=lambda p: p[1]` 按元组的第二项排序。`lambda` 是一种写在一行里的小函数，冒号前是参数，冒号后是返回值。
+```python
+prices = [199, 59, 899]
+new_list = sorted(prices)
+print(new_list, prices)
+
+result = prices.sort()
+print(result, prices)
+```
+
+```text
+[59, 199, 899] [199, 59, 899]
+None [59, 199, 899]
+```
+
+两个关键参数，`sorted` 和 `sort` 都支持：
+
 - `reverse=True`：从大到小排。
+- `key`：一个函数，告诉 Python “比较之前，先把每个元素变成什么”。`key=len` 表示先求每个元素的长度，再按长度排：
+
+```python
+words = ["banana", "kiwi", "apple"]
+print(sorted(words))
+print(sorted(words, key=len))
+print(sorted(words, key=len, reverse=True))
+```
+
+```text
+['apple', 'banana', 'kiwi']
+['kiwi', 'apple', 'banana']
+['banana', 'apple', 'kiwi']
+```
+
+第一行按字母顺序；第二行按长度（kiwi 4 个字母、apple 5 个、banana 6 个）；第三行按长度从长到短。
+
+想按元组的某一项排序时，常用 `lambda` 现场写一个小函数。`lambda p: p[1]` 读作“给我一个 `p`，返回 `p[1]`”，作用和下一章要学的 `def get_price(p): return p[1]` 完全相同，只是写在一行里、不用起名字：
+
+```python
+products = [("键盘", 199), ("鼠标", 59), ("耳机", 899)]
+print(sorted(products, key=lambda p: p[1]))
+```
+
+```text
+[('鼠标', 59), ('键盘', 199), ('耳机', 899)]
+```
 
 需要按多个条件排序时，让 `key` 返回一个元组。元组会先比较第一项，相同再比较第二项。下面按评分从高到低、评分相同时按价格从低到高排列（数字前加负号，就能在升序排序中实现“从高到低”）：
 
@@ -122,7 +289,7 @@ for name, price, rating in ranked:
 
 ## 元组：一条结构固定的记录
 
-元组的每个位置通常有固定的含义，读取时最常用的方式是**:term[解包]{id=py-term-unpacking}**：一次把每个位置的值交给一个变量。
+元组的每个位置通常有固定的含义，读取时最常用的方式是:term[解包]{id=py-term-unpacking}：一次把每个位置的值交给一个变量。
 
 ```python
 record = ("A1001", "上海", 120.0)
@@ -148,9 +315,27 @@ int tuple
 TypeError: 'tuple' object does not support item assignment
 ```
 
+这段代码里有两处新写法，先说明白：
+
+- `type(x).__name__`：`type(x)` 得到类型，`.__name__` 取出类型的名字（`'int'`、`'tuple'`），打印出来更简洁；
+- `try: ... except TypeError as err: ...`：处理:term[异常]{id=py-term-exception}（运行中出的错）的写法。先“试着”执行 `try` 下面的代码，如果出了 `TypeError` 这种错，不让程序崩溃，而是执行 `except` 下面的代码，`err` 里装着错误说明。这里用它把“元组不能修改”的报错打印出来，完整用法在 [异常处理](/learn/python/exceptions) 中讲。
+
 第三行输出说明了一个细节：**决定元组的是逗号，不是括号。** `(5)` 只是带括号的数字 5，只有一个元素的元组必须写成 `(5,)`。
 
-你其实已经在用元组了：`for name, count in stock.items()` 里，`items()` 每次给出的就是一个 `(键, 值)` 元组；`for i, item in enumerate(items)` 也是在解包元组。下一章的函数可以用 `return 总数, 平均值` 一次返回两个值，返回的同样是元组。
+元组不能增删改，所以只有两个方法：`count(x)` 和 `index(x)`，用法和列表完全一样，例如 `("上海", "北京", "上海").count("上海")` 返回 `2`。
+
+你其实已经在用元组了：上一阶段的 `for no, fruit in enumerate(fruits, start=1)` 里，`enumerate` 每次给出的就是一个 `(序号, 元素)` 元组，再解包给 `no` 和 `fruit`。用 `list(...)` 把它全部展开就能看到：
+
+```python
+fruits = ["苹果", "香蕉"]
+print(list(enumerate(fruits, start=1)))
+```
+
+```text
+[(1, '苹果'), (2, '香蕉')]
+```
+
+下一节字典的 `d.items()` 也是这样，每次给出一个 `(键, 值)` 元组；下一章的函数可以用 `return 总数, 平均值` 一次返回两个值，返回的同样是元组。
 
 :::warning{title="不要用乘法创建嵌套列表"}
 想创建一个 3×3 的表格，写成 `[[0] * 3] * 3` 看起来没问题，但外层的乘法只是把**同一个内层列表**复制了三次引用。修改其中一行，三行会同时变化：

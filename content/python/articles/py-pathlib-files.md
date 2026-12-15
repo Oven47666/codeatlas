@@ -15,6 +15,8 @@
 
 新代码统一使用 `pathlib`。`open()`、`shutil`、`csv`、`pandas.read_csv` 等几乎所有接收路径的函数都可以直接传入 `Path` 对象。
 
+表格右列的每一种写法，下文都会配可运行的例子逐个演示；左列的旧写法只需在读老代码时认得。用之前先 `from pathlib import Path` 导入，`Path("data")` 就把文本 `"data"` 变成一个路径对象，路径之间用 `/` 拼接（不管在哪个系统上都写 `/`）。
+
 ## 路径的组成部分
 
 ```python
@@ -79,6 +81,30 @@ True data True
 | 大文件逐行处理，或边读边写 | `with path.open(encoding="utf-8") as f:` |
 | 在文件末尾追加内容 | `with path.open("a", encoding="utf-8") as f:` |
 
+先看最简单的一次读写：`write_text` 把整段文本写进文件（文件不存在就创建，已存在就整个覆盖），返回写入的字符数；`read_text` 把整个文件读成一个字符串：
+
+```python
+from pathlib import Path
+
+note = Path("note.txt")
+print(note.exists())
+count = note.write_text("第一行\n第二行\n", encoding="utf-8")
+print(count, note.exists())
+
+text = note.read_text(encoding="utf-8")
+print(repr(text))
+print(text.splitlines())
+```
+
+```text
+False
+8 True
+'第一行\n第二行\n'
+['第一行', '第二行']
+```
+
+`exists()` 判断路径在磁盘上存不存在；`8` 是写入的字符数（6 个汉字加 2 个换行符）；`splitlines()` 是字符串方法，按行切成列表，并且自动去掉每行末尾的换行符。
+
 `open()` 的第二个参数是打开模式，决定了文件不存在或已存在时会发生什么：
 
 | 模式 | 含义 | 文件不存在 | 文件已存在 |
@@ -88,6 +114,38 @@ True data True
 | `"a"` | 追加 | 创建 | 写到末尾 |
 | `"x"` | 新建 | 创建 | 抛出 `FileExistsError`，防止误覆盖 |
 | 加 `b`，如 `"rb"`、`"wb"` | 二进制 | 同上 | 读写 `bytes`，不能传 `encoding` |
+
+`with path.open("w", encoding="utf-8") as f:` 读作“用写模式打开这个文件，交给变量 `f` 使用；下面缩进的代码执行完，自动关闭文件”。`f.write(文本)` 把文本写进去。用同一个文件依次试一遍 `"w"`、`"a"`、`"x"`：
+
+```python
+from pathlib import Path
+
+path = Path("visits.log")
+with path.open("w", encoding="utf-8") as f:
+    f.write("第 1 次\n")
+with path.open("a", encoding="utf-8") as f:
+    f.write("第 2 次\n")
+print(path.read_text(encoding="utf-8"), end="")
+
+with path.open("w", encoding="utf-8") as f:
+    f.write("重新开始\n")
+print(path.read_text(encoding="utf-8"), end="")
+
+try:
+    with path.open("x", encoding="utf-8") as f:
+        f.write("不会写入")
+except FileExistsError as error:
+    print("FileExistsError:", error)
+```
+
+```text
+第 1 次
+第 2 次
+重新开始
+FileExistsError: [Errno 17] File exists: 'visits.log'
+```
+
+`"a"` 接在原内容后面写，所以出现了两行；再用 `"w"` 打开时，原来的两行被清空，只剩“重新开始”；`"x"` 发现文件已存在，直接拒绝。写日志用 `"a"`，生成报表用 `"w"`，绝不能覆盖已有文件时用 `"x"`。
 
 逐行读取时，文件对象本身就可以直接 `for` 循环，每次只读一行，几 GB 的日志文件也不会占满内存：
 
@@ -116,7 +174,7 @@ ERROR 超时
 
 ### 编码：始终写 encoding="utf-8"
 
-磁盘上的文本文件保存的是字节，**:term[编码]{id=py-term-encoding}**规定了字符和字节之间如何转换。同一个字在不同编码下是完全不同的字节：
+磁盘上的文本文件保存的是字节，:term[编码]{id=py-term-encoding}规定了字符和字节之间如何转换。同一个字在不同编码下是完全不同的字节：
 
 ```python
 data = "中文".encode("gbk")
@@ -144,7 +202,30 @@ UnicodeDecodeError: 'utf-8' codec can't decode byte 0xd6 in position 0: invalid 
 
 ### 二进制文件
 
-图片、压缩包、Excel 文件不是文本，要用二进制模式处理：`path.read_bytes()` / `path.write_bytes(data)`，或 `path.open("rb")`。复制和移动文件不需要自己读写内容：Python 3.14 起可以直接用 `path.copy(目标)` 与 `path.move(目标)`，更早的版本使用标准库的 `shutil.copy2` 与 `shutil.move`。
+图片、压缩包、Excel 文件不是文本，要用二进制模式处理：`path.read_bytes()` / `path.write_bytes(data)`，或 `path.open("rb")`。复制和移动文件不需要自己读写内容：Python 3.14 起可以直接用 `path.copy(目标)` 与 `path.move(目标)`，两者都返回目标路径；更早的版本使用标准库的 `shutil.copy2` 与 `shutil.move`。
+
+```python
+from pathlib import Path
+
+src = Path("logo.bin")
+src.write_bytes(bytes([137, 80, 78, 71]))
+data = src.read_bytes()
+print(data, len(data))
+
+copied = src.copy(Path("logo_copy.bin"))
+print(copied.name, copied.read_bytes() == data)
+
+moved = copied.move(Path("archive.bin"))
+print(moved.name, copied.exists(), src.exists())
+```
+
+```text
+b'\x89PNG' 4
+logo_copy.bin True
+archive.bin False True
+```
+
+逐行看：`bytes([137, 80, 78, 71])` 用 4 个 0–255 的整数造出 4 个字节（这正是 PNG 图片文件开头的 4 个字节，Python 把能对应上英文字母的字节显示成字母）；`read_bytes()` 原样读回；`copy` 之后两份内容完全相同；`move` 之后 `logo_copy.bin` 不在了，而原文件 `logo.bin` 仍在。
 
 ## 目录：创建、遍历与查找
 
@@ -158,6 +239,47 @@ UnicodeDecodeError: 'utf-8' codec can't decode byte 0xd6 in position 0: invalid 
 | 文件大小与修改时间 | `p.stat().st_size` / `p.stat().st_mtime` |
 | 删除文件 / 删除空目录 | `p.unlink(missing_ok=True)` / `p.rmdir()` |
 | 重命名或移动 | `p.rename(目标)`；目标已存在也要覆盖时用 `p.replace(目标)` |
+
+先用一个小目录把表里除查找之外的操作从上到下走一遍：
+
+```python
+from pathlib import Path
+
+box = Path("demo_box")
+box.mkdir(exist_ok=True)
+(box / "a.txt").write_text("你好", encoding="utf-8")
+(box / "sub").mkdir(exist_ok=True)
+
+for p in sorted(box.iterdir()):
+    print(p.name, p.is_file(), p.is_dir())
+
+note = box / "a.txt"
+print(note.stat().st_size, note.stat().st_mtime > 0)
+
+new_note = note.rename(box / "b.txt")
+print(note.exists(), new_note.name, new_note.exists())
+
+new_note.unlink()
+new_note.unlink(missing_ok=True)
+(box / "sub").rmdir()
+print(list(box.iterdir()))
+```
+
+```text
+a.txt True False
+sub False True
+6 True
+False b.txt True
+[]
+```
+
+逐段看：
+
+- `mkdir(exist_ok=True)`：创建目录，已经存在也不报错；要连同上级目录一起建时再加 `parents=True`；
+- `iterdir()`：列出目录里**直接包含**的文件和子目录（不进子目录），配合 `sorted` 固定顺序；`is_file()` / `is_dir()` 判断是文件还是目录；
+- `stat().st_size`：文件大小，单位是字节，两个汉字在 UTF-8 中占 6 字节；`st_mtime` 是最后修改时间（从 1970 年起的秒数），这里只演示它是个正数；
+- `rename`：改名后返回新路径。原来的 `note` 仍指向 `a.txt`，那个文件已经不存在了；
+- `unlink()` 删除文件，第二次删除时文件已经没了，`missing_ok=True` 让它不报错；`rmdir()` 只能删除**空**目录，最后目录被清空。
 
 下面的例子先生成一个按月份分目录的导出文件夹，再分别用 `glob` 和 `rglob` 查找 CSV 文件：
 
@@ -184,7 +306,7 @@ print("顶层 *.csv:", len(list(root.glob("*.csv"))), "递归 *.csv:", len(csv_f
 顶层 *.csv: 0 递归 *.csv: 3
 ```
 
-`glob("*.csv")` 只看 `exports` 目录本身，那里只有 `readme.md`，所以结果是 0；`rglob` 会深入每一个子目录。`relative_to(root)` 去掉公共前缀，输出更简洁。
+`glob("*.csv")` 只看 `exports` 目录本身，那里只有 `readme.md`，所以结果是 0；`rglob` 会深入每一个子目录。模式里的 `*` 表示“任意多个任意字符”，`*.csv` 就是“所有以 `.csv` 结尾的名字”。`glob` 和 `rglob` 不会一次性返回列表，所以要计数时先用 `list(...)` 展开。`relative_to(root)` 去掉公共前缀 `exports/`，输出更简洁。
 
 :::tip{title="遍历结果先排序"}
 `glob`、`rglob` 与 `iterdir` 返回的顺序取决于文件系统，不同电脑、甚至同一台电脑的两次运行都可能不同。只要输出、处理顺序或测试结果依赖顺序，就先用 `sorted()` 排好再遍历。

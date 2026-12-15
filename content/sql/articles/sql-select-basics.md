@@ -23,6 +23,18 @@ SELECT id, city, amount
 FROM orders;
 ```
 
+| id | city | amount |
+| --- | --- | --- |
+| 1 | 上海 | 120.00 |
+| 2 | 北京 | 85.50 |
+| 3 | 上海 | 60.00 |
+| 4 | 深圳 | 230.00 |
+| 5 | 北京 | 199.00 |
+| 6 | 杭州 | 99.90 |
+| 7 | 深圳 | 150.00 |
+
+读法：从 `orders` 表里取出 `id`、`city`、`amount` 三列，每一行都要，`status` 列没写就不出现。列名之间用逗号隔开，最后的分号表示这条语句结束。
+
 `SELECT *` 会返回所有列，在命令行里临时查看数据很方便，但不要写进程序或报表：表结构一旦新增列，下游代码拿到的数据结构就悄悄变了，还会多传输用不到的数据。
 
 `SELECT` 中也可以写表达式，并用 `AS` 给结果列起:term[别名]{id=sql-term-alias}：
@@ -31,6 +43,18 @@ FROM orders;
 SELECT id, amount, amount * 0.9 AS discounted
 FROM orders;
 ```
+
+| id | amount | discounted |
+| --- | --- | --- |
+| 1 | 120.00 | 108.0 |
+| 2 | 85.50 | 76.95 |
+| 3 | 60.00 | 54.0 |
+| 4 | 230.00 | 207.0 |
+| 5 | 199.00 | 179.1 |
+| 6 | 99.90 | 89.91 |
+| 7 | 150.00 | 135.0 |
+
+`amount * 0.9` 对每一行都算一次九折价，`AS discounted` 给这个新算出来的列起名叫 `discounted`。表里的数据没有任何改变，变的只是这次查询的输出。
 
 ## WHERE：过滤行
 
@@ -45,6 +69,36 @@ FROM orders;
 | `LIKE` | 模式匹配，`%` 匹配任意长度，`_` 匹配一个字符 | `city LIKE '上%'` |
 | `IS NULL`、`IS NOT NULL` | 判断空值 | `phone IS NULL` |
 
+先用最常用的两种比较各写一条。金额不低于 100 的订单：
+
+```sql
+SELECT id, city, amount
+FROM orders
+WHERE amount >= 100;
+```
+
+| id | city | amount |
+| --- | --- | --- |
+| 1 | 上海 | 120.00 |
+| 4 | 深圳 | 230.00 |
+| 5 | 北京 | 199.00 |
+| 7 | 深圳 | 150.00 |
+
+状态不是 `paid` 的订单（`<>` 读作“不等于”，文本值要用单引号括起来）：
+
+```sql
+SELECT id, city, status
+FROM orders
+WHERE status <> 'paid';
+```
+
+| id | city | status |
+| --- | --- | --- |
+| 3 | 上海 | cancelled |
+| 7 | 深圳 | refunded |
+
+表里后四种写法（`BETWEEN`、`IN`、`LIKE`、`IS NULL`）在下一节 [WHERE 条件与运算符](/learn/sql/where-operators) 中逐个配例子讲解，这里先认得它们。
+
 ### AND 与 OR 的优先级
 
 `AND` 的优先级高于 `OR`。下面这条查询的本意是“上海或北京、且金额大于 100 的订单”：
@@ -55,7 +109,13 @@ FROM orders
 WHERE city = '上海' OR city = '北京' AND amount > 100;
 ```
 
-但数据库实际理解为 `city = '上海' OR (city = '北京' AND amount > 100)`，于是上海那笔 60 元的订单也被查了出来。混用 `AND` 与 `OR` 时，一律加括号写清楚意图：
+| id | city | amount |
+| --- | --- | --- |
+| 1 | 上海 | 120.00 |
+| 3 | 上海 | 60.00 |
+| 5 | 北京 | 199.00 |
+
+数据库实际理解为 `city = '上海' OR (city = '北京' AND amount > 100)`，于是上海那笔 60 元的订单也被查了出来。混用 `AND` 与 `OR` 时，一律加括号写清楚意图：
 
 ```sql
 SELECT id, city, amount
@@ -63,6 +123,13 @@ FROM orders
 WHERE (city = '上海' OR city = '北京')
   AND amount > 100;
 ```
+
+| id | city | amount |
+| --- | --- | --- |
+| 1 | 上海 | 120.00 |
+| 5 | 北京 | 199.00 |
+
+加上括号后，60 元的 3 号订单不再出现，结果才符合本意。
 
 ### NULL 不能用等号比较
 
@@ -78,7 +145,49 @@ FROM orders
 ORDER BY city, amount DESC;
 ```
 
-`LIMIT n OFFSET m` 跳过前 m 行、再取 n 行，是 MySQL、PostgreSQL 与 SQLite 共同支持的分页写法。分页时一定要按唯一列排序，否则同一行可能在两页中重复出现。
+| id | city | amount |
+| --- | --- | --- |
+| 1 | 上海 | 120.00 |
+| 3 | 上海 | 60.00 |
+| 5 | 北京 | 199.00 |
+| 2 | 北京 | 85.50 |
+| 6 | 杭州 | 99.90 |
+| 4 | 深圳 | 230.00 |
+| 7 | 深圳 | 150.00 |
+
+先按城市排，同一个城市的几行再按金额从高到低排。中文城市名的先后取决于数据库的排序规则：SQLite 按字符编码排，得到上面的顺序；PostgreSQL、MySQL 取决于库的配置，可能按拼音排成北京、杭州、上海、深圳。
+
+`LIMIT n` 只取前 n 行，`LIMIT n OFFSET m` 跳过前 m 行、再取 n 行，是 MySQL、PostgreSQL 与 SQLite 共同支持的分页写法。金额最高的 3 笔订单：
+
+```sql
+SELECT id, city, amount
+FROM orders
+ORDER BY amount DESC
+LIMIT 3;
+```
+
+| id | city | amount |
+| --- | --- | --- |
+| 4 | 深圳 | 230.00 |
+| 5 | 北京 | 199.00 |
+| 7 | 深圳 | 150.00 |
+
+每页 3 条，第 2 页就是跳过前 3 行再取 3 行：
+
+```sql
+SELECT id, city, amount
+FROM orders
+ORDER BY amount DESC
+LIMIT 3 OFFSET 3;
+```
+
+| id | city | amount |
+| --- | --- | --- |
+| 1 | 上海 | 120.00 |
+| 6 | 杭州 | 99.90 |
+| 2 | 北京 | 85.50 |
+
+第 k 页的 `OFFSET` 是 `(k - 1) × 每页条数`。分页时一定要按唯一列排序（金额可能重复时，写成 `ORDER BY amount DESC, id`），否则同一行可能在两页中重复出现。
 
 不同数据库对 `NULL` 的排序位置不一致：
 

@@ -1,6 +1,6 @@
 ## 两种最常见的数据交换格式
 
-从业务系统导出的报表、从网站下载的数据、调用接口拿到的结果，十有八九是 **:term[CSV]{id=py-term-csv}** 或 **:term[JSON]{id=py-term-json}**。Python 标准库里的 `csv` 和 `json` 模块可以直接读写它们，不需要安装任何东西。
+从业务系统导出的报表、从网站下载的数据、调用接口拿到的结果，十有八九是 :term[CSV]{id=py-term-csv} 或 :term[JSON]{id=py-term-json}。Python 标准库里的 `csv` 和 `json` 模块可以直接读写它们，不需要安装任何东西。
 
 | | CSV | JSON |
 | --- | --- | --- |
@@ -57,12 +57,30 @@ print(next(csv.DictReader(io.StringIO(text))))
 {'name': '张三', 'address': '上海市, 浦东新区'}
 ```
 
-`io.StringIO` 把一个字符串包装成“像文件一样”的对象，方便演示；读真实文件时换成 `open(...)` 即可。
+`io.StringIO` 把一个字符串包装成“像文件一样”的对象，方便演示；读真实文件时换成 `open(...)` 即可。`next(...)` 从读取器里取出**下一行**，这里第一次调用取到的就是第一行数据（表头已经被 `DictReader` 用作键了）。
 
 | 读取方式 | 每行得到 | 适合 |
 | --- | --- | --- |
 | `csv.DictReader(f)` | 字典，按列名取值 `row["city"]` | 有表头的文件，**首选** |
 | `csv.reader(f)` | 列表，按位置取值 `row[1]` | 没有表头，或列名重复 |
+
+没有表头的文件用 `csv.reader`，每一行是一个列表，第一行也被当作普通数据：
+
+```python
+import csv
+import io
+
+text = "A1,上海,120\nA2,北京,85.5\n"
+for row in csv.reader(io.StringIO(text)):
+    print(row, row[1], float(row[2]))
+```
+
+```text
+['A1', '上海', '120'] 上海 120.0
+['A2', '北京', '85.5'] 北京 85.5
+```
+
+和 `DictReader` 一样，每个值都是字符串，`row[2]` 要 `float()` 之后才能计算；区别只是按位置 `row[1]` 取值，而不是按列名。
 
 ## 写 CSV：给 Excel 用户看的文件
 
@@ -140,7 +158,37 @@ print(back["tags"], back["2026"], back == data)
 | `json.dump(obj, f)` | Python → JSON | 对象 → 写入已打开的文件 |
 | `json.load(f)` | JSON → Python | 从已打开的文件读取 → 对象 |
 
-“代码示例”区的 [把订单写成 JSON](#snippet-py-json-ensure-ascii) 对比了 `ensure_ascii` 参数：默认值 `True` 会把中文转义成 `上海` 这样的编码，数据没错但人读不懂。写文件时加上 `ensure_ascii=False, indent=2`，得到的 JSON 既保留中文，又带缩进便于阅读。
+“代码示例”区的 [把订单写成 JSON](#snippet-py-json-ensure-ascii) 对比了 `ensure_ascii` 参数：默认值 `True` 会把中文转义成 `\u4e0a\u6d77` 这样的编码，数据没错但人读不懂。写文件时加上 `ensure_ascii=False, indent=2`，得到的 JSON 既保留中文，又带缩进便于阅读。
+
+上面用的是处理字符串的 `dumps` / `loads`，下面是处理文件的 `dump` / `load`。`dump` 需要两个参数：要保存的对象和一个以写模式打开的文件；`load` 接收一个以读模式打开的文件，返回读出的对象：
+
+```python
+import json
+from pathlib import Path
+
+report = {"passed": ["小红", "小明"], "count": 2}
+with open("report.json", "w", encoding="utf-8") as f:
+    json.dump(report, f, ensure_ascii=False, indent=2)
+
+print(Path("report.json").read_text(encoding="utf-8"))
+
+with open("report.json", encoding="utf-8") as f:
+    loaded = json.load(f)
+print(loaded == report, loaded["count"])
+```
+
+```text
+{
+  "passed": [
+    "小红",
+    "小明"
+  ],
+  "count": 2
+}
+True 2
+```
+
+`indent=2` 让每一层缩进 2 个空格，文件打开就能读；读回来的字典和原来的完全相等（这里只用了字符串键和列表，没有上面提到的元组、整数键问题）。
 
 ### 无法直接转换的类型
 
@@ -164,7 +212,23 @@ TypeError: Object of type date is not JSON serializable
 {"day": "2026-12-15", "amount": 99.5}
 ```
 
-`default=str` 的意思是“遇到不认识的类型，就调用 `str()` 把它转成字符串”。读回来时它仍然是字符串，需要日期对象就用 `date.fromisoformat()` 转回去。
+`from datetime import date` 从标准库取出日期类型，`date(2026, 12, 15)` 创建一个“2026 年 12 月 15 日”的日期对象。`default=str` 的意思是“遇到不认识的类型，就调用 `str()` 把它转成字符串”，日期转成文本后是 `"2026-12-15"` 这种标准格式（ISO 格式）。读回来时它仍然是字符串，需要日期对象就用 `date.fromisoformat()` 转回去：
+
+```python
+import json
+from datetime import date
+
+text = json.dumps({"day": date(2026, 12, 15)}, default=str)
+day_text = json.loads(text)["day"]
+day = date.fromisoformat(day_text)
+print(repr(day_text), type(day).__name__, day.year, day.month, day.day)
+```
+
+```text
+'2026-12-15' date 2026 12 15
+```
+
+转回日期对象之后，才能取出年、月、日，或者和别的日期比较先后。
 
 ### JSON Lines：一行一个 JSON
 

@@ -46,7 +46,34 @@ print(raw["amount"].tolist())
 - 重复行数为 0，可第 2 行和第 4 行明明都是李四在同一天的 85.5 元订单，只是一个名字后面多了空格；
 - `amount` 列里全是字符串，还混着千分位逗号。
 
-在 pandas 里，`df.info()` 会同时列出每列的类型和非空值个数，是拿到数据后的第一个命令。数字列的类型显示为 `object`（较新的 pandas 版本中文本列显示为 `str`），就说明这一列里混进了文本，后面的求和、比较都会出问题。
+先解释上面三行代码各看了什么：
+
+- `raw.isna().sum()`：`isna()` 把每个格子变成“是不是缺失”（真/假），`.sum()` 按列数真值的个数，得到每列缺了几个；
+- `raw.duplicated().sum()`：`duplicated()` 标出“和前面某一行完全相同”的行，`.sum()` 数出有几行重复；
+- `raw["amount"].tolist()`：把一列原样转成 Python 列表打印出来，看清每个值到底是什么。
+
+在 pandas 里，`df.info()` 会同时列出每列的类型和非空值个数，是拿到数据后的第一个命令。`raw.info()` 的结果整理成表格是这样（共 6 行）：
+
+| # | Column | Non-Null Count | Dtype |
+| --- | --- | --- | --- |
+| 0 | member | 5 non-null | `object` |
+| 1 | city | 6 non-null | `object` |
+| 2 | amount | 6 non-null | `object` |
+| 3 | order_date | 6 non-null | `object` |
+
+`member` 只有 5 个非空值，说明缺了 1 个；`amount` 本该是数字列，类型却是 `object`（pandas 3.0 起文本列显示为 `str`），说明这一列里全是文本，后面的求和、比较都会出问题。
+
+`value_counts()` 数出一列里每个不同的值各出现几次，是发现“同一个东西有好几种写法”的利器。下面把结果按名字排好序再打印，方便对照：
+
+```python
+print(sorted(raw["city"].value_counts().items()))
+```
+
+```text
+[('Beijing ', 1), ('shanghai', 1), ('上海', 1), ('北京', 2), ('深圳', 1)]
+```
+
+一眼就能看出问题：北京有“北京”和“Beijing ”（还带一个尾随空格）两种写法，上海有“上海”和“shanghai”两种写法。如果不统一，按城市分组时它们会被算成 5 个不同的城市。
 
 ## 统一文本：去空格、统一写法
 
@@ -75,6 +102,40 @@ print(city.tolist())
 | `.str.replace(旧, 新)` | 替换子串，例如去掉千分位逗号 |
 | `.str.contains("关键词")` | 是否包含某个词，返回真假列，可用于筛选 |
 | `.replace({旧值: 新值})` | 整个值完全相等时才替换，用于统一别名 |
+
+用一列会员名把表里剩下的几个方法逐个试一遍。`pd.Series([...])` 用一个列表直接造出一列数据，方便演示：
+
+```python
+names = pd.Series(["vip-张三", "李四", "VIP-王五"])
+print(names.str.upper().tolist())
+print(names.str.contains("vip", case=False).tolist())
+print(names[names.str.contains("vip", case=False)].tolist())
+print(names.str.replace("-", "_").tolist())
+```
+
+```text
+['VIP-张三', '李四', 'VIP-王五']
+[True, False, True]
+['vip-张三', 'VIP-王五']
+['vip_张三', '李四', 'VIP_王五']
+```
+
+逐行看：`.str.upper()` 只影响英文字母；`.str.contains("vip", case=False)` 对每个值判断是否包含 `vip`（`case=False` 表示不区分大小写），得到一列真假值；把这列真假值放进方括号，就筛出了所有 VIP 会员，这正是上一节的布尔索引；`.str.replace` 替换每个值里的子串。
+
+`.str.replace` 和 `.replace` 名字很像，作用却不同，最容易混用：
+
+```python
+s = pd.Series(["shanghai", "shanghai road"])
+print(s.replace({"shanghai": "上海"}).tolist())
+print(s.str.replace("shanghai", "上海").tolist())
+```
+
+```text
+['上海', 'shanghai road']
+['上海', '上海 road']
+```
+
+`.replace({...})` 要求**整个值**等于 `"shanghai"` 才替换，所以 `"shanghai road"` 原样保留；`.str.replace` 替换值里**任何位置**出现的子串。统一城市别名用前者，去掉千分位逗号这类字符用后者。
 
 ## 转换类型：数字与日期
 
@@ -116,6 +177,26 @@ print(dates.dt.day.tolist())
 | 填充固定值 | `df.fillna({"amount": 0})` | 缺失在业务上等于 0 或某个默认值 |
 | 填充统计值 | `df["score"].fillna(df["score"].median())` | 少量缺失、需要保留样本的分析场景 |
 | 保留并标记 | `df["amount_missing"] = df["amount"].isna()` | 缺失本身有含义，需要单独统计 |
+
+用一张 4 个人、缺了 1 个分数的小表，把四种做法各跑一遍：
+
+```python
+scores = pd.DataFrame({"name": ["甲", "乙", "丙", "丁"], "score": [80.0, None, 60.0, 90.0]})
+
+print(scores.dropna(subset=["score"])["name"].tolist())
+print(scores.fillna({"score": 0})["score"].tolist())
+print(scores["score"].median(), scores["score"].fillna(scores["score"].median()).tolist())
+print(scores["score"].isna().tolist())
+```
+
+```text
+['甲', '丙', '丁']
+[80.0, 0.0, 60.0, 90.0]
+80.0 [80.0, 80.0, 60.0, 90.0]
+[False, True, False, False]
+```
+
+逐行对照：删除后乙不见了，只剩 3 人；填 0 后乙变成 0 分，会把平均分拉低；`median()` 算出其余三人的中位数 80（60、80、90 排在中间的那个），用它填补乙的分数；最后一种做法不改数据，只记下“乙的分数是缺失的”。同一份数据，四种做法算出的平均分各不相同，所以说这是业务决定。
 
 判断缺失一律用 `isna()`，不能用 `== None`。“代码示例”区的 [判断缺失值](#snippet-py-pandas-isna) 展示了 `== None` 一个都找不出来的现象，以及“跳过缺失值求平均”和“把缺失当作 0 求平均”的结果差异。无论选择哪种做法，都要写进清洗说明，让看报表的人知道数字是怎么来的。
 
@@ -185,7 +266,20 @@ pandas 用不同的方式表示缺失，取决于列的类型：
 | `NaT` | 日期时间列 | “Not a Time”，日期列的缺失值 |
 | `pd.NA` | 可空整数（`Int64`）、可空布尔等扩展类型 | 参与比较时结果是 `NA`，行为接近 SQL 的 `NULL` |
 
-`NaN == NaN` 为 `False` 是浮点数标准规定的，这正是 `== None`、`== np.nan` 都找不出缺失值的原因，只能用 `isna()`。另一个常见现象是：整数列中只要出现一个缺失值，整列就会变成浮点数（`1` 变成 `1.0`），因为普通的整数类型没有办法表示缺失；需要保持整数时，可以转换为可空整数类型 `astype("Int64")`。
+`NaN == NaN` 为 `False` 是浮点数标准规定的，这正是 `== None`、`== np.nan` 都找不出缺失值的原因，只能用 `isna()`。另一个常见现象是：整数列中只要出现一个缺失值，整列就会变成浮点数（`1` 变成 `1.0`），因为普通的整数类型没有办法表示缺失；需要保持整数时，可以转换为可空整数类型 `astype("Int64")`（`astype` 的意思是“转换成指定类型”，注意 `Int64` 的 I 是大写）：
+
+```python
+s = pd.Series([1, None, 3])
+print(s.dtype, s.astype("Int64").dtype)
+print(s.astype("Int64").isna().tolist())
+```
+
+```text
+float64 Int64
+[False, True, False]
+```
+
+原本的整数列因为混进一个 `None` 变成了 `float64`；转成 `Int64` 后类型回到整数，缺失的位置仍然被识别为缺失。
 
 文本列的类型也在演进：pandas 2.x 中文本列默认是 `object` 类型，它其实可以装任何 Python 对象；较新的版本引入了专门的字符串类型（显示为 `str` 或 `string`），只能装字符串和缺失值，运算更快、类型也更明确。无论哪个版本，清洗的思路都一样：先确认类型，再处理内容。
 :::

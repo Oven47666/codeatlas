@@ -32,11 +32,49 @@ print(order["city"], len(order), "status" in order)
 上海 3 True
 ```
 
-`in` 判断的是**键**是否存在，而不是值。从 Python 3.7 起，字典保证按插入顺序保存键，打印和遍历的顺序就是写入的顺序。
+逐行看：
+
+- `{"键": 值, ...}` 创建字典，每一项是“键: 值”，项与项之间用逗号隔开；
+- `d[键] = 值`：键不存在就新增，已存在就覆盖旧值；
+- `del d[键]`：删除这个键和它的值；
+- `len(d)`：有几个键；`"status" in d`：有没有这个**键**（不是值）。
+
+从 Python 3.7 起，字典保证按插入顺序保存键，打印和遍历的顺序就是写入的顺序。
+
+删除时还想拿到被删的值，用 `pop`。它和列表的 `pop` 类似，只是按**键**删；第二个参数是键不存在时的返回值，写了它就不会报错：
+
+```python
+order = {"id": "A1001", "status": "paid"}
+status = order.pop("status")
+print(status, order)
+print(order.pop("coupon", "无优惠券"))
+```
+
+```text
+paid {'id': 'A1001'}
+无优惠券
+```
 
 ### 读取可能不存在的键
 
-用方括号读取一个不存在的键会直接抛出 `KeyError`。处理外部数据（接口返回的 JSON、用户上传的表格）时字段缺失很常见，要按场景选择读取方式：
+用方括号读取一个不存在的键会直接抛出 `KeyError`：
+
+```python
+prices = {"苹果": 5.5, "香蕉": 3.0}
+print(prices["苹果"])
+print(prices["橙子"])
+```
+
+```text
+5.5
+Traceback (most recent call last):
+  File "report.py", line 3, in <module>
+    print(prices["橙子"])
+          ~~~~~~^^^^^^^^
+KeyError: '橙子'
+```
+
+处理外部数据（接口返回的 JSON、用户上传的表格）时字段缺失很常见，要按场景选择读取方式：
 
 | 写法 | 键不存在时 | 适用场景 |
 | --- | --- | --- |
@@ -62,6 +100,22 @@ None
 
 注意最后一行：`get` 的默认值只在**键不存在**时生效，键存在但值为 `None` 时返回的仍然是 `None`。如果业务上“空值”和“没填”要同样处理，可以写 `user.get("email") or "未填写"`。
 
+`setdefault(键, 默认值)` 做两件事：键不存在时，先把“键: 默认值”写进字典；然后返回这个键对应的值。它最常用于“分组时没有就先放一个空列表，再往里加”：
+
+```python
+groups = {}
+groups.setdefault("上海", []).append("A1")
+groups.setdefault("北京", []).append("A2")
+groups.setdefault("上海", []).append("A3")
+print(groups)
+```
+
+```text
+{'上海': ['A1', 'A3'], '北京': ['A2']}
+```
+
+第一次遇到“上海”时，字典里还没有这个键，于是放进一个空列表并返回它，`.append("A1")` 加进了这个列表；第三行再遇到“上海”，键已经存在，默认值 `[]` 被忽略，返回的是已有的 `['A1']`，`A3` 接着加进去。
+
 ### 遍历
 
 | 写法 | 每次得到 |
@@ -69,6 +123,23 @@ None
 | `for key in d` 或 `for key in d.keys()` | 键 |
 | `for value in d.values()` | 值 |
 | `for key, value in d.items()` | 键和值组成的元组，直接解包成两个变量 |
+
+先用 `list(...)` 把三种写法一次性展开，看清楚各自给出什么：
+
+```python
+stock = {"苹果": 12, "香蕉": 0, "樱桃": 5}
+print(list(stock.keys()))
+print(list(stock.values()))
+print(list(stock.items()))
+```
+
+```text
+['苹果', '香蕉', '樱桃']
+[12, 0, 5]
+[('苹果', 12), ('香蕉', 0), ('樱桃', 5)]
+```
+
+实际写循环时，最常用的是 `items()`，一次拿到键和值：
 
 ```python
 stock = {"苹果": 12, "香蕉": 0, "樱桃": 5}
@@ -87,7 +158,11 @@ print(sum(stock.values()), sorted(stock, key=stock.get, reverse=True))
 17 ['苹果', '樱桃', '香蕉']
 ```
 
-`sorted(stock, key=stock.get)` 是一个常用技巧：排序的对象是键，排序的依据是每个键对应的值。
+这段代码里有三个新写法：
+
+- `"缺货" if count == 0 else f"剩 {count} 件"`：条件表达式，读作“如果 `count == 0` 就取 `"缺货"`，否则取后面的文本”，是把一个简单的 `if / else` 写在一行里；
+- `sum(stock.values())`：内置函数 `sum` 把一串数字加起来，`12 + 0 + 5 = 17`；
+- `sorted(stock, key=stock.get, reverse=True)`：排序的对象是键，排序的依据是每个键对应的值（`stock.get("苹果")` 就是 12），从大到小排。这是“按值给键排名”的常用技巧。
 
 :::warning{title="遍历字典时不要增删键"}
 在 `for key in d` 循环中给 `d` 新增或删除键，会抛出 `RuntimeError: dictionary changed size during iteration`。需要边遍历边删除时，先复制一份键再遍历：`for key in list(d):`；或者用 [推导式](/learn/python/comprehensions) 生成一个新字典，例如 `{k: v for k, v in stock.items() if v > 0}`。
@@ -117,7 +192,27 @@ print(defaults)
 
 ### 计数
 
-“代码示例”区的 [统计每个单词出现的次数](#snippet-py-dict-count) 对比了两种写法：直接写 `counts[word] += 1`，第一次遇到某个词时就会报 `KeyError`；改用 `counts.get(word, 0) + 1` 或标准库的 `collections.Counter` 即可。实际项目中计数优先用 `Counter`，它的 `most_common(n)` 直接给出出现次数最多的前 n 项。
+“代码示例”区的 [统计每个单词出现的次数](#snippet-py-dict-count) 对比了两种写法：直接写 `counts[word] += 1`，第一次遇到某个词时就会报 `KeyError`；改用 `counts.get(word, 0) + 1` 或标准库的 `collections.Counter` 即可。
+
+实际项目中计数优先用 `Counter`。它是一种专门用来计数的字典：把一个列表交给它，它就数出每个值出现了几次；查一个没出现过的值返回 `0` 而不是报错；`most_common(n)` 直接给出出现次数最多的前 n 项：
+
+```python
+from collections import Counter
+
+words = ["退款", "物流", "退款", "催单", "退款", "物流"]
+counts = Counter(words)
+print(counts)
+print(counts["退款"], counts["发票"])
+print(counts.most_common(2))
+```
+
+```text
+Counter({'退款': 3, '物流': 2, '催单': 1})
+3 0
+[('退款', 3), ('物流', 2)]
+```
+
+第一行 `from collections import Counter` 的意思是“从:term[标准库]{id=py-term-stdlib} `collections` 里拿出 `Counter` 来用”，导入的完整规则在 [模块与导入](/learn/python/modules-imports) 中讲。
 
 ### 分组
 
@@ -162,6 +257,30 @@ True dict set
 
 `{}` 是空**字典**，这正是本节“常见坑”中的第二条。集合是无序的，打印出来的元素顺序不固定；比较两个集合是否相等时也不考虑顺序。
 
+### 增删元素：add()、discard()、remove()
+
+- `add(x)`：放进一个元素，已经有了就什么也不做；
+- `discard(x)`：拿掉一个元素，不存在也不报错；
+- `remove(x)`：拿掉一个元素，不存在会报 `KeyError`。
+
+```python
+seen = {"u01"}
+seen.add("u02")
+seen.add("u01")
+print(len(seen), "u02" in seen)
+
+seen.discard("u99")
+seen.remove("u01")
+print(seen)
+```
+
+```text
+2 True
+{'u02'}
+```
+
+第三行再 `add("u01")` 时集合里已经有它，所以总数仍是 2。“遍历数据、记录哪些出现过”时，就是循环里一行 `seen.add(x)`。
+
 ### 去重
 
 | 需求 | 写法 | 说明 |
@@ -189,7 +308,57 @@ print(len(set(visits)), list(dict.fromkeys(visits)))
 | 对称差 | `a ^ b` | `a.symmetric_difference(b)` | 只出现在其中一个集合中 |
 | 子集 | `a <= b` | `a.issubset(b)` | `a` 的元素全部在 `b` 中 |
 
-运算符写法要求两边都是集合；方法写法可以接收任意可迭代对象，例如 `a.union(["x", "y"])`。“代码示例”区的 [对比两天的活跃用户](#snippet-py-set-ops) 用差集找出新用户，用交集找出连续活跃的用户。
+用两天的活跃用户名单把五种运算各跑一遍。集合打印顺序不固定，所以每个结果都先用 `sorted(...)` 排成列表再打印：
+
+```python
+monday = {"u01", "u02", "u03"}
+tuesday = {"u02", "u03", "u04"}
+
+print(sorted(monday | tuesday))
+print(sorted(monday & tuesday))
+print(sorted(tuesday - monday))
+print(sorted(monday ^ tuesday))
+print({"u02", "u03"} <= monday)
+print(sorted(monday.union(["u09"])))
+```
+
+```text
+['u01', 'u02', 'u03', 'u04']
+['u02', 'u03']
+['u04']
+['u01', 'u04']
+True
+['u01', 'u02', 'u03', 'u09']
+```
+
+对应的业务含义：
+
+- 并集：两天里来过的所有用户；
+- 交集：两天都来了的用户；
+- 差集 `tuesday - monday`：周二新来的用户（顺序反过来 `monday - tuesday` 就是周二流失的 `u01`）；
+- 对称差：只来了一天的用户；
+- 子集：`u02`、`u03` 是不是都在周一名单里。
+
+表里的方法写法和运算符写法结果完全相同，只是换成了“集合.方法(另一个)”的形式：
+
+```python
+monday = {"u01", "u02", "u03"}
+tuesday = {"u02", "u03", "u04"}
+
+print(sorted(monday.intersection(tuesday)))
+print(sorted(tuesday.difference(monday)))
+print(sorted(monday.symmetric_difference(tuesday)))
+print({"u02", "u03"}.issubset(monday))
+```
+
+```text
+['u02', 'u03']
+['u04']
+['u01', 'u04']
+True
+```
+
+运算符写法要求两边都是集合；方法写法可以接收任意可迭代对象，例如前面的 `monday.union(["u09"])` 直接传了列表。“代码示例”区的 [对比两天的活跃用户](#snippet-py-set-ops) 用差集找出新用户，用交集找出连续活跃的用户。
 
 :::tip{title="判断“是否出现过”，先转成集合"}
 在循环里反复执行 `x in 大列表`，是新手代码变慢最常见的原因：列表需要从头逐个比较。先把列表转成集合 `seen = set(big_list)`，之后每次 `x in seen` 几乎不随数据量增长而变慢。下面的“深入理解”解释了原因。
@@ -197,7 +366,7 @@ print(len(set(visits)), list(dict.fromkeys(visits)))
 
 ## 什么样的值可以当键
 
-字典的键和集合的元素都必须是**:term[可哈希]{id=py-term-hashable}**（hashable）的。简单的判断方法：不可变的内置类型都可以，可变的都不行。
+字典的键和集合的元素都必须是:term[可哈希]{id=py-term-hashable}（hashable）的。简单的判断方法：不可变的内置类型都可以，可变的都不行。
 
 | 可以当键 | 不可以当键 |
 | --- | --- |

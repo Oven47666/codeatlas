@@ -37,7 +37,7 @@ export const filesLessons: ILesson[] = [
       ],
     },
     difficulty: 'beginner',
-    estimatedMinutes: 35,
+    estimatedMinutes: 45,
     priority: 'core',
     stability: 'evergreen',
     lastVerifiedAt: '2026-12',

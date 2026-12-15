@@ -108,7 +108,7 @@ AssertionError: 满 99 元应包邮
 
 ## pytest：把自检变成自动化测试
 
-`assert` 写在脚本里，每次都要手动运行、看输出。**:term[pytest]{id=py-term-unit-test}** 是 Python 最流行的测试框架，它会自动找到所有测试、逐个运行，最后告诉你哪些通过、哪些失败。在项目中把它安装为开发依赖：
+`assert` 写在脚本里，每次都要手动运行、看输出。:term[pytest]{id=py-term-unit-test} 是 Python 最流行的测试框架，它会自动找到所有测试、逐个运行，最后告诉你哪些通过、哪些失败。在项目中把它安装为开发依赖：
 
 ```shellsession
 $ uv add --dev pytest

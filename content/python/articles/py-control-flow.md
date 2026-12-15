@@ -2,7 +2,7 @@
 
 程序之所以能自动处理成千上万条数据，靠的就是两样控制流工具：**按条件走不同分支（`if`）**和**对一批数据重复执行动作（`for` / `while`）**。Python 不用花括号 `{}` 划分代码块，而是强制使用 **4 个空格:term[缩进]{id=py-term-indent}**：缩进相同的连续语句属于同一个分支或:term[循环]{id=py-term-loop}体。
 
-多分支判断遵循**“自上而下、命中即停”**规则（见“代码示例”区 [多分支判断：成绩分级](#snippet-py-if-grade)）。写区间阶梯判断时，阈值必须按同一方向单调排列（从最严到最宽），并且**特别留心临界点是 `>` 还是 `>=`**：
+多分支判断遵循“**自上而下、命中即停**”规则（见“代码示例”区 [多分支判断：成绩分级](#snippet-py-if-grade)）。写区间阶梯判断时，阈值必须按同一方向单调排列（从最严到最宽），并且**特别留心临界点是 `>` 还是 `>=`**：
 
 ```python
 amounts = [0, 98.9, 99.0, 250.0]
@@ -26,10 +26,92 @@ for amount in amounts:
  250.0 -> 包邮大额单
 ```
 
+这段代码的结构：`if 条件:` 后面跟冒号，下一行缩进 4 个空格写“条件成立时做什么”；`elif`（else if 的缩写）是“否则，如果……”；`else:` 是“以上都不成立时”。`f"{amount:>6.1f}"` 是上一课的格式说明：右对齐占 6 格、保留 1 位小数。
+
+## 写条件：比较运算符与 and / or / not
+
+`if` 后面的“条件”，就是一个结果为 `True` 或 `False` 的表达式，也就是:term[布尔值]{id=py-term-bool}。写条件靠两类运算符。
+
+### 比较运算符：比出一个 True 或 False
+
+| 运算符 | 含义 | 例子（设 `amount = 120`） | 结果 |
+| --- | --- | --- | --- |
+| `==` | 等于（两个等号；一个 `=` 是赋值） | `amount == 120` | `True` |
+| `!=` | 不等于 | `amount != 120` | `False` |
+| `>`、`<` | 大于、小于 | `amount > 100`、`amount < 100` | `True`、`False` |
+| `>=`、`<=` | 大于等于、小于等于 | `amount >= 120`、`amount <= 99` | `True`、`False` |
+| `in` / `not in` | 包含 / 不包含 | `"上" in "上海"`、`4 not in [1, 2, 3]` | `True`、`True` |
+| `is` / `is not` | 是不是同一个对象，**只用来判断 `None`** | `amount is None` | `False` |
+
+```python
+amount = 120
+print(amount == 120, amount != 120)
+print(amount > 100, amount < 100, amount >= 120, amount <= 99)
+print("上" in "上海", 4 not in [1, 2, 3], amount is None)
+print("paid" == "Paid", "apple" < "banana")
+```
+
+```text
+True False
+True False True False
+True True False
+False True
+```
+
+最后一行：字符串比较区分大小写，所以 `"paid" == "Paid"` 是 `False`；字符串也能比大小，按字母（字符编码）顺序逐个比较，`"apple"` 排在 `"banana"` 前面。
+
+### 逻辑运算符：把几个条件组合起来
+
+| 运算符 | 规则 | 例子 | 结果 |
+| --- | --- | --- | --- |
+| `and` | 两边**都**为真，结果才为真 | `True and False` | `False` |
+| `or` | **有一边**为真，结果就为真 | `True or False` | `True` |
+| `not` | 取反：真变假，假变真 | `not True` | `False` |
+
+```python
+amount = 120
+status = "paid"
+print(amount >= 99 and status == "paid")
+print(amount >= 200 and status == "paid")
+print(amount >= 200 or status == "paid")
+print(not status == "paid")
+
+text = ""
+print(not text)
+```
+
+```text
+True
+False
+True
+False
+True
+```
+
+逐行看：120 满 99 且已支付，`and` 两边都真；120 不满 200，`and` 一边为假整体就假；`or` 只要已支付这一边为真就为真；`not` 把 `True` 取反成 `False`。最后两行用到上一课的真值规则：空字符串 `""` 算假，`not ""` 就是 `True`，所以 `if not text:` 是“如果文本是空的”的地道写法，本课后面的例子会用到。
+
+### 链式比较与条件表达式
+
 Python 还支持比较运算符**链式书写**与简洁的**条件表达式**：
 
-- 链式比较：`if 0 <= discount <= 1:`（等价于 `discount >= 0 and discount <= 1`，且中间变量只求值一次，更接近数学直觉）；
-- 单行条件表达式：`label = "已支付" if status == "paid" else "未完成"`（仅限一句话能看懂的二选一赋值，三层以上请老实写 `if / elif / else`）。
+- 链式比较：`0 <= discount <= 1` 等价于 `discount >= 0 and discount <= 1`，中间变量只求值一次，更接近数学写法；
+- 单行条件表达式：`A if 条件 else B`，条件成立取 `A`，否则取 `B`。仅限一句话能看懂的二选一赋值，三层以上请老实写 `if / elif / else`。
+
+```python
+discount = 0.85
+print(0 <= discount <= 1)
+print(0 <= 1.2 <= 1)
+
+status = "refunded"
+label = "已支付" if status == "paid" else "未完成"
+print(label)
+```
+
+```text
+True
+False
+未完成
+```
 
 ## `for` 与 `while` 怎么选
 
@@ -38,6 +120,58 @@ Python 还支持比较运算符**链式书写**与简洁的**条件表达式**�
 | 适用场景 | 遍历已知序列、文件每一行、固定次数 `range(n)` | **事先不知道要循环多少次**（轮询状态、退避重试、读取流直到结束） |
 | 死循环风险 | 极低（可迭代对象耗尽即自动结束） | 高（忘记更新条件变量就会无限卡死） |
 | Python 习惯用法 | **占日常循环的 90% 以上**，直接拿元素本身 | 配合最大尝试次数上限（如 `attempt < max_retries`）使用 |
+
+### `for` 的基本形状与 `range()`
+
+`for 变量 in 一串数据:` 每一轮从数据里取出下一个值交给变量，再执行下面缩进的代码，取完就自动结束。要“重复固定次数”时，用 `range()` 生成一串整数：
+
+| 写法 | 生成的数 | 记法 |
+| --- | --- | --- |
+| `range(5)` | `0, 1, 2, 3, 4` | 从 0 开始，**不含** 5，共 5 个 |
+| `range(1, 6)` | `1, 2, 3, 4, 5` | 从 1 开始，不含 6（左闭右开，和切片一样） |
+| `range(0, 10, 3)` | `0, 3, 6, 9` | 第三个数是步长：每次加 3 |
+
+```python
+print(list(range(5)))
+print(list(range(1, 6)))
+print(list(range(0, 10, 3)))
+
+for i in range(3):
+    print("第", i + 1, "次")
+```
+
+```text
+[0, 1, 2, 3, 4]
+[1, 2, 3, 4, 5]
+[0, 3, 6, 9]
+第 1 次
+第 2 次
+第 3 次
+```
+
+`range` 不会一次性生成所有数，`list(...)` 把它展开成列表只是为了打印出来看。
+
+### `while` 的基本形状
+
+`while 条件:` 在条件为真时反复执行下面的代码，每执行完一轮回到开头重新判断。循环体里**必须有一行让条件最终变假**，否则永远停不下来：
+
+```python
+attempt = 0
+max_retries = 3
+while attempt < max_retries:
+    attempt += 1
+    print("第", attempt, "次尝试连接")
+print("结束，共尝试", attempt, "次")
+```
+
+```text
+第 1 次尝试连接
+第 2 次尝试连接
+第 3 次尝试连接
+结束，共尝试 3 次
+```
+
+`attempt += 1` 是 `attempt = attempt + 1` 的简写，同理还有 `-=`、`*=`。正是这一行让 `attempt` 一路涨到 3，条件 `3 < 3` 变假，循环结束。
 
 ### 告别 `range(len(...))`：用 `enumerate` 与 `zip`
 
@@ -49,6 +183,69 @@ Python 还支持比较运算符**链式书写**与简洁的**条件表达式**�
 | 同时要行号/序号与元素 | `for no, item in enumerate(items, start=1):` | `start=1` 直接生成从 1 开始的人类可读序号（速查见 [带索引与并行遍历](/cheatsheets#cs-py-cs-iterate)） |
 | 并行遍历两个等长列表 | `for city, sale in zip(cities, sales, strict=True):` | Python 3.10+ 传 `strict=True`：两边长度不一致时立刻报错，防止静默丢尾部数据 |
 | 倒序遍历 | `for item in reversed(items):` | 不复制原列表，反向逐个取出 |
+
+逐个看。`enumerate` 每一轮同时给出“序号”和“元素”，`for no, city in ...` 用两个变量分别接住：
+
+```python
+cities = ["上海", "北京", "深圳"]
+for no, city in enumerate(cities, start=1):
+    print(no, city)
+```
+
+```text
+1 上海
+2 北京
+3 深圳
+```
+
+`zip` 把两个列表按位置配对，第一轮取两边的第 0 个，第二轮取第 1 个，以此类推：
+
+```python
+cities = ["上海", "北京", "深圳"]
+totals = [120.0, 284.5, 230.0]
+for city, total in zip(cities, totals):
+    print(city, total)
+```
+
+```text
+上海 120.0
+北京 284.5
+深圳 230.0
+```
+
+两个列表长度不一样时，不加 `strict=True` 的 `zip` 会在短的那边用完时**悄悄停下**，多出来的数据被丢掉也没有任何提示；加上 `strict=True` 就会直接报错，让你发现数据少了一项：
+
+```python
+for city, total in zip(["上海", "北京"], [120.0], strict=True):
+    print(city, total)
+```
+
+```text
+上海 120.0
+Traceback (most recent call last):
+  File "report.py", line 1, in <module>
+    for city, total in zip(["上海", "北京"], [120.0], strict=True):
+                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: zip() argument 2 is shorter than argument 1
+```
+
+`reversed` 从最后一个往前取，不改变原列表：
+
+```python
+steps = ["下单", "付款", "发货"]
+for step in reversed(steps):
+    print(step)
+print(steps)
+```
+
+```text
+发货
+付款
+下单
+['下单', '付款', '发货']
+```
+
+四种写法可以组合。下面用 `enumerate` 包住 `zip`，同时拿到名次、城市和金额；`(city, total)` 外面的括号表示 `zip` 给出的这一对再拆成两个变量：
 
 ```python
 cities = ["上海", "北京", "深圳"]
@@ -93,6 +290,13 @@ print(f"中止前已累计: {valid_total:.2f}")
 中止前已累计: 120.00
 ```
 
+逐段看这个循环：
+
+- `if not text or text.startswith("#"):`：文本为空，**或者**以 `#` 开头（注释行），就 `continue` 跳过这一行；
+- `if "," not in text:`：这一行里没有逗号，说明格式坏了，打印出来后 `break` 结束整个循环，后面的 `A002` 不再处理；
+- `_, amount_str = text.split(",", maxsplit=1)`：`split` 切出两段，左边写两个变量一次接住（这叫“解包”，阶段 3 的 [列表与元组](/learn/python/list-tuple) 细讲）。第一段订单号这里用不到，惯例用 `_` 当变量名，表示“这个值我不要”；
+- `valid_total += float(amount_str)`：把金额文本转成小数，累加到循环外面准备好的 `valid_total` 上。
+
 :::warning{title="绝不要在 for 循环里原地删除正在遍历的列表元素！"}
 :term[列表]{id=py-term-list}底层是连续数组。当你在 `for x in nums:` 中执行 `nums.remove(x)` 时，后面的所有元素都会集体往前挪一格填补空位，而循环的内部游标却继续往后走一步——**紧挨着被删元素的下一个元素就会被静默跳过**！看下面的铁证：
 :::
@@ -115,6 +319,8 @@ print("生成新列表干净彻底:", nums_good)
 原地删除漏网之鱼: [10, -2, 20]
 生成新列表干净彻底: [10, 20]
 ```
+
+正确做法里的 `[n for n in nums_good if n >= 0]` 叫列表推导式，读作“从 `nums_good` 里取出每个 `n`，只留下 `n >= 0` 的，组成一个新列表”。它是“建空列表、循环、满足条件就 `append`”的简写，阶段 3 的 [推导式](/learn/python/comprehensions) 会专门讲；现在也可以用你已经会的写法完成同样的事：先建 `result = []`，循环里 `if n >= 0: result.append(n)`。
 
 :::tip{title="写 while 循环的防死锁铁律"}
 但凡写 `while`（尤其是在网络轮询或大模型调用中），养成习惯加上一个**最大迭代护栏计数器**（例如 `steps < 1000`），避免条件判断出现意料之外的边界时把服务器 CPU 跑死在 100%。
