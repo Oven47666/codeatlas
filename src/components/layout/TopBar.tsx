@@ -1,8 +1,15 @@
-import { Menu, Search } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Menu, Search } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { useProgressSnapshot } from '@/app/adapters-context';
 import { AppLink, AppNavLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
 import { useUrlState } from '@/app/url-state';
+import { SubjectIcon } from '@/components/ui/SubjectIcon';
+import { computeTrackProgress } from '@/core/progress/stats';
+import { getTrackLessons } from '@/features/catalog/catalog-index';
 import { cn } from '@/lib/cn';
+import { formatPercent, TRACK_SHORT_LABELS } from '@/lib/labels';
 import { ROUTES, subjectPath } from '@/lib/routes';
 import { ThemeToggle } from './ThemeToggle';
 import { TrackSwitcher } from './TrackSwitcher';
@@ -31,14 +38,159 @@ export function BrandMark() {
   );
 }
 
-export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; onOpenMenu: () => void }) {
+/**
+ * 学科下拉选择器（Subject Switcher Dropdown）：
+ * 顶栏固定只占一个紧凑按钮位，显示当前学科图标、名称与当前轨道进度摘要；
+ * 点击展开全部已注册学科，扩展到 10+ 学科时依然保持单行顶栏不挤压不换行。
+ */
+function SubjectSwitcherDropdown() {
   const index = useCatalog();
+  const snapshot = useProgressSnapshot();
   const { state } = useUrlState();
+  const { pathname, search } = useLocation();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const items = useMemo(
+    () =>
+      index.subjects.map((subject) => ({
+        subject,
+        progress: computeTrackProgress(state.track, getTrackLessons(index, subject.id, state.track), snapshot),
+      })),
+    [index, state.track, snapshot],
+  );
+
+  const currentItem = items.find((item) => item.subject.id === state.subject) ?? null;
+  const displayItem = currentItem ?? items[0] ?? null;
+  const totalCompleted = items.reduce((sum, item) => sum + item.progress.completed, 0);
+  const totalLessons = items.reduce((sum, item) => sum + item.progress.total, 0);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, search]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handlePointerDown = (event: MouseEvent): void => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  if (!displayItem) return null;
+
+  return (
+    <div ref={containerRef} className="relative ml-1 hidden sm:block">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label="切换学科"
+        className={cn(
+          'inline-flex h-8 max-w-[14rem] items-center gap-2 rounded-md border px-2.5 text-[13px] transition-colors',
+          open || currentItem
+            ? 'border-line-strong bg-surface font-medium text-ink'
+            : 'border-line bg-surface/70 text-ink-muted hover:border-line-strong hover:text-ink',
+        )}
+      >
+        {currentItem ? (
+          <>
+            <SubjectIcon name={currentItem.subject.icon} size={15} className="shrink-0 text-accent" />
+            <span className="truncate">{currentItem.subject.name}</span>
+            <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] font-normal text-ink-muted tabular-nums">
+              {currentItem.progress.completed}/{currentItem.progress.total}
+            </span>
+          </>
+        ) : (
+          <>
+            <BookOpen size={15} aria-hidden className="shrink-0 text-ink-muted" />
+            <span className="truncate">选择学科</span>
+            <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] font-normal text-ink-faint tabular-nums">
+              {totalCompleted}/{totalLessons}
+            </span>
+          </>
+        )}
+        <ChevronDown
+          size={14}
+          aria-hidden
+          className={cn('shrink-0 text-ink-faint transition-transform duration-150', open && 'rotate-180')}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="region"
+          aria-label="全部注册学科"
+          className="scrollbar-thin absolute top-full left-0 z-50 mt-1.5 max-h-[min(24rem,calc(100dvh-4.5rem))] w-72 overflow-y-auto rounded-lg border border-line-strong bg-surface p-1.5 shadow-lg"
+        >
+          <div className="flex items-center justify-between px-2.5 py-1.5 text-[11.5px] text-ink-faint">
+            <span>全部学科（{items.length}）</span>
+            <span>{TRACK_SHORT_LABELS[state.track]}路线进度</span>
+          </div>
+          <ul className="space-y-0.5">
+            {items.map(({ subject, progress }) => {
+              const active = state.subject === subject.id;
+              return (
+                <li key={subject.id}>
+                  <AppLink
+                    to={subjectPath(subject.id)}
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? 'true' : undefined}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors',
+                      active ? 'bg-accent-soft/70 text-ink' : 'hover:bg-subtle text-ink',
+                    )}
+                  >
+                    <SubjectIcon
+                      name={subject.icon}
+                      size={17}
+                      className={cn('shrink-0', active ? 'text-accent' : 'text-ink-muted')}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={cn('truncate text-[13.5px]', active ? 'font-semibold text-accent' : 'font-medium')}>
+                          {subject.name}
+                        </span>
+                        <span className="shrink-0 text-[11.5px] text-ink-muted tabular-nums">
+                          {progress.completed}/{progress.total}（{formatPercent(progress.completionRate)}）
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                        <div
+                          className={cn('h-full rounded-full', state.track === 'mvp' ? 'bg-mvp' : 'bg-full')}
+                          style={{ width: formatPercent(progress.completionRate) }}
+                        />
+                      </div>
+                    </div>
+                    {active && <Check size={14} aria-hidden className="shrink-0 text-accent" />}
+                  </AppLink>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; onOpenMenu: () => void }) {
   const shortcut = isMacPlatform() ? '⌘K' : 'Ctrl K';
 
   return (
     <header className="sticky top-0 z-40 h-(--header-height) border-b border-line bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/75">
-      <div className="mx-auto flex h-full max-w-[96rem] items-center gap-3 px-3 sm:px-5">
+      <div className="mx-auto flex h-full max-w-[96rem] items-center gap-2.5 px-3 sm:px-5">
         <button
           type="button"
           onClick={onOpenMenu}
@@ -48,31 +200,17 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
           <Menu size={18} aria-hidden />
         </button>
 
-        <AppLink to={ROUTES.home} className="flex items-center gap-2 font-semibold tracking-tight text-ink">
+        <AppLink to={ROUTES.home} className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-ink">
           <BrandMark />
           <span className="hidden sm:inline">CodeAtlas</span>
         </AppLink>
 
-        <nav aria-label="学科" className="ml-2 hidden items-center gap-1 md:flex">
-          {index.subjects.map((subject) => (
-            <AppLink
-              key={subject.id}
-              to={subjectPath(subject.id)}
-              aria-current={state.subject === subject.id ? 'true' : undefined}
-              className={cn(
-                'rounded-md px-2.5 py-1 text-[13.5px]',
-                state.subject === subject.id ? 'bg-subtle font-medium text-ink' : 'text-ink-muted hover:text-ink',
-              )}
-            >
-              {subject.name}
-            </AppLink>
-          ))}
-        </nav>
+        <SubjectSwitcherDropdown />
 
         <button
           type="button"
           onClick={onOpenSearch}
-          className="ml-auto flex h-8 min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-[13px] text-ink-faint hover:border-line-strong sm:w-64 lg:ml-6"
+          className="ml-auto flex h-8 min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-[13px] text-ink-faint hover:border-line-strong sm:w-60 lg:ml-auto"
           aria-label={`搜索（快捷键 ${shortcut}）`}
         >
           <Search size={15} aria-hidden className="shrink-0" />
@@ -82,11 +220,11 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
           </kbd>
         </button>
 
-        <div className="hidden sm:block">
+        <div className="hidden md:block">
           <TrackSwitcher size="sm" />
         </div>
 
-        <nav aria-label="聚合页" className="hidden items-center gap-1 xl:flex">
+        <nav aria-label="聚合页" className="hidden shrink-0 items-center gap-1 xl:flex">
           {HUB_LINKS.map((hub) => (
             <AppNavLink
               key={hub.to}

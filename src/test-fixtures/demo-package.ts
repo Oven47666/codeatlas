@@ -60,6 +60,8 @@ export function makeDemoResources(): IResourceLink[] {
       url: 'https://docs.python.org/zh-cn/3/',
       reason: '权威、准确、随版本更新。',
       status: 'verified',
+      stability: 'evergreen',
+      lastVerifiedAt: '2026-12',
       tags: ['官方'],
       verification: { method: 'official_site', checkedAt: '2026-12-14' },
     },
@@ -98,6 +100,20 @@ export function makeDemoCase(): ICaseStudy {
       code: 'orders = [12.5, 30, 7.5]\ntotal = 0\nfor amount in orders:\n    total += amount\nprint(total)',
     },
     expectedOutput: { status: 'success', stdout: '50.0\n' },
+    dirtyDataScenarios: [
+      {
+        name: '空订单列表',
+        description: '当天没有产生任何订单（orders = []）。',
+        expectedBehavior: '不抛异常，输出总金额 0。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '边界用例通过率',
+        baseline: '仅覆盖非空列表',
+        target: '空列表与浮点数求和均正确',
+      },
+    ],
     reviewNotes: ['累加变量必须在循环外初始化'],
     tags: ['循环'],
   };
@@ -143,9 +159,24 @@ export function makeDemoPackage(): ISubjectPackage {
         moduleId: 'demo-m01',
         order: 1,
         priority: 'core',
+        stability: 'evergreen',
+        lastVerifiedAt: '2026-12',
         contentStatus: 'published',
         contentPath: 'demo/articles/demo-basics.md',
         videos: [{ resourceId: 'demo-video', focus: '第 1 集' }],
+        aiGuidance: {
+          specPrompt: '请编写一段 Python 入门示例，打印问候语并附带最小断言校验。',
+          commonAiTraps: ['混用 Python 2 的 print 语句语法'],
+          reviewChecklist: ['确认使用 Python 3 print() 函数'],
+        },
+        debugChallenge: {
+          title: '修复未闭合的字符串打印',
+          language: 'python',
+          buggyCode: 'print("hello")\nprint("world)',
+          hint: '检查第二行字符串引号是否闭合。',
+          fixedCode: 'print("hello")\nprint("world")',
+          explanation: '未闭合的字符串字面量会触发 SyntaxError。',
+        },
       }),
       lesson({
         id: 'demo-loops',

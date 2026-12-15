@@ -3,6 +3,8 @@ import type {
   CodeLanguage,
   Difficulty,
   ImportMode,
+  KnowledgeStability,
+  LearningDepth,
   LessonStatus,
   Priority,
   ResourceLanguage,
@@ -39,6 +41,33 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   beginner: '入门',
   intermediate: '中级',
   advanced: '高级',
+};
+
+export const STABILITY_LABELS: Record<KnowledgeStability, string> = {
+  evergreen: '常青底层',
+  evolving: '演进生态',
+  volatile: '高频变动',
+};
+
+export const STABILITY_DESCRIPTIONS: Record<KnowledgeStability, string> = {
+  evergreen: '底层原理与核心语法长期稳定，一次掌握长期受用',
+  evolving: '工具链与生态实践持续演进，建议关注主流版本变化',
+  volatile: '模型接口、SDK 或前沿生态高频迭代，使用时需核对最新文档',
+};
+
+export const DEPTH_LABELS: Record<LearningDepth, string> = {
+  master: '必须掌握',
+  understand: '理解即可',
+  lookup: '用时查询',
+  delegate: '交给 AI',
+};
+
+/** 每一档学习深度“学到什么程度”的判断标准。 */
+export const DEPTH_DESCRIPTIONS: Record<LearningDepth, string> = {
+  master: '不看资料也能写出来，并能讲清为什么这样写',
+  understand: '知道它是什么、为什么存在，读得懂别人的代码',
+  lookup: '记住“有这回事”，要用时查速查表或官方文档',
+  delegate: '说清需求让 AI 来写，你负责运行和验收结果',
 };
 
 export const LESSON_STATUS_LABELS: Record<LessonStatus, string> = {

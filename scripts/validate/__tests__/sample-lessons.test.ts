@@ -79,3 +79,24 @@ describe('知识页的笔记区块', () => {
     expect(LESSON_SECTIONS.notes.id).toBe('lesson-notes');
   });
 });
+
+describe('全部已完结精讲（含首批新增 MVP 正文）生产级契约检查', () => {
+  const publishedLessons = catalog.lessons.filter((lesson) => lesson.contentStatus === 'published');
+
+  it('全站已完结精讲达到 14 篇，且全部补齐保鲜度、AI 协作排雷卡与代码找茬', () => {
+    expect(publishedLessons.length).toBeGreaterThanOrEqual(14);
+    for (const lesson of publishedLessons) {
+      expect(lesson.stability, lesson.id).toBeDefined();
+      expect(lesson.lastVerifiedAt, lesson.id).toMatch(/^\d{4}-(?:0[1-9]|1[0-2])$/);
+      expect(lesson.aiGuidance?.specPrompt.length, lesson.id).toBeGreaterThan(10);
+      expect(lesson.aiGuidance?.commonAiTraps.length, lesson.id).toBeGreaterThanOrEqual(1);
+      expect(lesson.aiGuidance?.reviewChecklist.length, lesson.id).toBeGreaterThanOrEqual(3);
+      expect(lesson.debugChallenge?.buggyCode, lesson.id).not.toBe(lesson.debugChallenge?.fixedCode);
+
+      const article = readArticle(lesson.contentPath ?? '');
+      expect(article.match(/^## /gm)?.length ?? 0, lesson.id).toBeGreaterThanOrEqual(4);
+      expect(article, lesson.id).toMatch(/^\| --- \|/m);
+      expect(article.match(/^:::deep-dive\{title="[^"]+"\}$/gm)?.length ?? 0, lesson.id).toBeGreaterThanOrEqual(1);
+    }
+  });
+});

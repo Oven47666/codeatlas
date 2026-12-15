@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isHttpsUrl } from '../../core/resource-links';
-import { CODE_LANGUAGES, DIFFICULTIES, PRIORITIES, TRACK_IDS } from '../common';
-import { ID_PATTERN, PLACEHOLDER_PATTERNS } from '../rules';
+import { CODE_LANGUAGES, DIFFICULTIES, KNOWLEDGE_STABILITIES, PRIORITIES, TRACK_IDS } from '../common';
+import { ID_PATTERN, PLACEHOLDER_PATTERNS, YEAR_MONTH_PATTERN } from '../rules';
 
 /** 问题路径，例如 `['lessons', 3, 'prerequisites', 0]`。 */
 export type IssuePath = (string | number)[];
@@ -54,6 +54,10 @@ export function isIsoDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+export function isIsoYearMonth(value: string): boolean {
+  return YEAR_MONTH_PATTERN.test(value);
+}
+
 /** 非空文本（去除首尾空白）且不含占位写法。 */
 export const textSchema = z
   .string()
@@ -83,9 +87,12 @@ export const isoDateTimeSchema = z
 
 export const isoDateSchema = z.string().refine(isIsoDate, '必须是 YYYY-MM-DD 格式的有效日期');
 
+export const isoYearMonthSchema = z.string().refine(isIsoYearMonth, '必须是 YYYY-MM 格式的有效年月，例如 2026-12');
+
 export const httpsUrlSchema = z.string().refine(isHttpsUrl, '必须是合法的 https 链接');
 
 export const trackIdSchema = z.enum(TRACK_IDS);
 export const difficultySchema = z.enum(DIFFICULTIES);
 export const prioritySchema = z.enum(PRIORITIES);
+export const stabilitySchema = z.enum(KNOWLEDGE_STABILITIES);
 export const codeLanguageSchema = z.enum(CODE_LANGUAGES);

@@ -11,6 +11,9 @@ export const ICON_NAME_PATTERN = /^[A-Z][A-Za-z0-9]*$/;
 /** 语义化版本号，例如 `1.0.0`、`1.2.0-beta.1`。 */
 export const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
+/** 复核年月格式：`YYYY-MM`（月份 01-12），例如 `2026-12`。 */
+export const YEAR_MONTH_PATTERN = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+
 /**
  * 正文路径（相对 content/ 目录）：`<subjectId>/articles/<文件名>.md`。
  * 只允许 kebab-case 片段，天然杜绝 `..` 目录穿越。

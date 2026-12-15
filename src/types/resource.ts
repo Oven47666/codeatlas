@@ -1,5 +1,7 @@
 import type {
   IsoDate,
+  IsoYearMonth,
+  KnowledgeStability,
   ResourceId,
   ResourceLanguage,
   ResourcePlatform,
@@ -44,6 +46,10 @@ export interface IResourceLink {
   /** 推荐理由。 */
   reason: string;
   status: ResourceStatus;
+  /** 资料内容保鲜度（默认视为 `evergreen`）。 */
+  stability?: KnowledgeStability;
+  /** 最近复核月份（`YYYY-MM`，例如 `'2026-12'`）。 */
+  lastVerifiedAt?: IsoYearMonth;
   tags: string[];
   verification?: IResourceVerification;
 }

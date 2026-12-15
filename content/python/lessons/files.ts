@@ -11,9 +11,36 @@ export const filesLessons: ILesson[] = [
     summary: '用 Path 对象拼接路径、创建目录、遍历与匹配文件；用 with 语句读写文本，并始终显式指定编码。',
     keyTakeaway:
       '路径用 Path 的 / 运算符拼接，不要手写斜杠；读写文本文件一律写 encoding="utf-8"，用 with 语句保证文件一定会被关闭。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
+    plainIntro: {
+      analogy: '路径像快递地址，Path 是熟悉各地写法的快递员：你只说“data 小区的 reports 楼”，它会按当地格式写好地址，Windows 用反斜杠，macOS 用斜杠。with 语句像图书馆的自动还书：用完一定替你把文件“还回去”。',
+      definition: 'pathlib.Path 用 / 运算符拼接路径，提供 name、suffix、parent 等属性和 mkdir、glob、read_text、write_text 等方法。打开文本文件时显式写 encoding="utf-8"，并用 with 保证文件被关闭。',
+    },
+    keyTerms: ['py-term-path', 'py-term-encoding', 'py-term-with'],
+    depthGuide: [
+      { topic: '用 / 拼接路径，不手写斜杠', depth: 'master' },
+      { topic: 'read_text / write_text 与 encoding="utf-8"', depth: 'master' },
+      { topic: '用 with open(...) 逐行读写', depth: 'master' },
+      { topic: '相对路径相对的是“当前工作目录”，不是脚本所在的目录', depth: 'understand' },
+      { topic: 'glob 的通配写法与 mkdir 的参数', depth: 'lookup' },
+      { topic: '批量重命名、移动文件的脚本', depth: 'delegate', note: '先让 AI 写只打印计划、不真正改动的“演练版”，确认无误再执行' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'py-modules-imports', relation: 'from pathlib import Path 就是从标准库模块中导入一个类' },
+        { lessonId: 'py-strings', relation: '文件内容读出来是字符串，按行切分和清洗都用前面学过的字符串方法' },
+      ],
+      usedIn: [
+        { scenario: '阶段综合实战：按月份把历史日志归档到不同目录', caseId: 'py-case-log-archive' },
+        { scenario: '读写 CSV 与 JSON 文件', lessonId: 'py-csv-json' },
+        { scenario: 'pandas 读取文件时可以直接传入 Path 对象', lessonId: 'py-pandas-basics' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 35,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['pathlib', 'Path', '文件读写', 'encoding', 'glob'],
     prerequisites: ['py-modules-imports'],
     contentStatus: 'published',
@@ -28,6 +55,40 @@ export const filesLessons: ILesson[] = [
             id: 'main',
             label: 'paths.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                why: '从标准库导入 Path 类，后面所有路径操作都通过它完成。',
+                ifRemoved: '第 3 行报 NameError: name \'Path\' is not defined。',
+              },
+              {
+                line: 3,
+                why: '用 / 拼接出 data/reports 目录的路径；在 Windows 上会自动变成 data\\reports，不用手写分隔符。',
+                ifRemoved: '后面用到 reports 的每一行都报 NameError。',
+              },
+              {
+                line: 4,
+                why: 'parents=True 连同不存在的上级目录 data 一起创建；exist_ok=True 让目录已存在时不报错，脚本可以反复运行。',
+                ifRemoved: '第一次运行时目录不存在，第 7 行写文件报 FileNotFoundError。',
+              },
+              {
+                line: 6,
+                why: '在目录路径后面再拼上文件名，得到要写入的文件路径。此时文件还不存在，Path 只是描述一个位置。',
+                ifRemoved: '第 7 行报 NameError: name \'target\' is not defined。',
+              },
+              {
+                line: 7,
+                why: '一次性写入整段文本（会覆盖已有内容），并显式使用 UTF-8 编码，保证中文在任何系统上都能正确读回。',
+                ifRemoved: '文件不会被创建：第 10 行的 exists() 输出 False，第 11 行输出空列表 []。',
+              },
+              { line: 9, why: '路径对象直接提供文件名、去掉后缀的文件名和后缀，不需要自己切字符串。', ifRemoved: '少一行输出，程序其余部分不受影响。' },
+              { line: 10, why: 'parent 是文件所在的目录；exists() 检查文件是否真的写到了磁盘上。', ifRemoved: '少了“文件确实存在”这一步核对。' },
+              {
+                line: 11,
+                why: 'glob("*.csv") 找出目录下所有 CSV 文件，配合列表推导式只取文件名。',
+                ifRemoved: '少一行输出，看不到目录里有哪些 CSV 文件。',
+              },
+            ],
             language: 'python',
             filename: 'paths.py',
             code: code`
@@ -114,6 +175,47 @@ export const filesLessons: ILesson[] = [
         fix: '用 Path("data") / name 拼接，pathlib 会按当前系统使用正确的分隔符。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请使用 Python pathlib.Path 编写一个跨平台的文件批处理函数：1) 文本读写必须显式传入 encoding="utf-8"；2) 接受外部传入的相对文件名时，必须用 resolve() + is_relative_to() 校验目标仍在允许的基础目录内；3) 涉及移动、覆盖或删除文件时，函数必须默认 dry_run: bool = True 先打印预演清单。',
+      commonAiTraps: [
+        'AI 常漏写 read_text / write_text / open 的 encoding="utf-8"，导致脚本在中文 Windows 上默认按 GBK 读写直接乱码崩溃',
+        'AI 常直接用 base_dir / user_input 接收外部路径，当 user_input 为 "/etc/passwd" 或 "../../.env" 时触发路径穿越',
+      ],
+      reviewChecklist: [
+        '全文检索 open / read_text / write_text，确认 100% 显式声明了 encoding',
+        '确认外部输入参与路径拼接时有 resolve() 与 is_relative_to() 边界拦截',
+        '确认批量改名或删除操作默认开启 dry_run=True 且用 sorted() 保证遍历顺序可复现',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这段附件读取函数里的路径穿越与跨平台编码隐患',
+      language: 'python',
+      buggyCode: code`
+        from pathlib import Path
+
+        UPLOAD_ROOT = Path("uploads")
+
+        def load_note(user_filename: str) -> str:
+            target = UPLOAD_ROOT / user_filename
+            return target.read_text()
+      `,
+      hint: '1) 如果 user_filename 传入 "../.env" 或 "/etc/hosts"，target 指向哪里？2) 在中文 Windows 上 read_text() 默认用什么编码？',
+      fixedCode: code`
+        from pathlib import Path
+
+        UPLOAD_ROOT = Path("uploads")
+
+        def load_note(user_filename: str) -> str:
+            root = UPLOAD_ROOT.resolve()
+            target = (root / user_filename).resolve()
+            if not target.is_relative_to(root):
+                raise ValueError(f"非法越界路径: {user_filename!r}")
+            return target.read_text(encoding="utf-8")
+      `,
+      explanation:
+        'Path("uploads") / "/etc/hosts" 在 pathlib 中会直接丢弃左侧相对路径变成 Path("/etc/hosts")，"../.env" 也会越出目录；必须先 resolve() 成规范绝对路径并用 is_relative_to(root) 锁死沙盒边界，同时显式指定 encoding="utf-8"。',
+    },
     checklist: [
       { id: 'path-join', text: '能用 Path 与 / 拼接路径，并取出文件名与扩展名' },
       { id: 'read-write', text: '能用 with 语句按 UTF-8 读写文本文件' },
@@ -130,12 +232,38 @@ export const filesLessons: ILesson[] = [
     summary: '用标准库 csv 模块按列名读写表格数据，用 json 模块在 Python 对象与 JSON 文本之间转换。',
     keyTakeaway:
       'CSV 用 csv.DictReader / DictWriter 按列名处理，open 时传 newline=""；JSON 用 json.load / json.dump，写入中文时加 ensure_ascii=False。',
+    plainIntro: {
+      analogy: 'CSV 像一张只留文字的平铺表格，所有格子都是字符串，用列名当表头去取最稳；JSON 像套娃快递箱，字典里可以套列表、列表里可以套字典，专门用来跨程序传结构化数据。',
+      definition: '标准库 csv 的 DictReader/DictWriter 按表头列名读写逗号分隔文本（需配合 newline="" 与明确编码）；json 模块用 load/loads、dump/dumps 在 Python 字典列表与 JSON 文本之间互转。',
+    },
+    keyTerms: ['py-term-path', 'py-term-encoding', 'py-term-with', 'py-term-dict'],
+    depthGuide: [
+      { topic: 'csv.DictReader / DictWriter 配合 newline="" 与 UTF-8 读写', depth: 'master', note: '按列名读字段并把数字字符串显式转为 int / float / Decimal' },
+      { topic: 'json.loads / dumps 与 load / dump 的区别及 ensure_ascii=False', depth: 'master', note: '带 s 处理字符串，不带 s 处理文件对象' },
+      { topic: 'Excel 打开中文 CSV 为什么需要 utf-8-sig（BOM）', depth: 'understand', note: '交付给业务同事用 Excel 打开时立刻派上用场' },
+      { topic: 'CSV 方言参数（delimiter、quoting）与 json.dumps 的 default 回调', depth: 'lookup', note: '遇到分号分隔文件或 date/Decimal 对象时查阅文档' },
+      { topic: '把复杂嵌套 JSON 展平并导出为多列 CSV', depth: 'delegate', note: '让 AI 写字段映射逻辑后，拿 2–3 条含缺失键与中文的样例核对导出的首尾行' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'py-pathlib-files', relation: '上一课掌握了 pathlib、encoding 与 with 打开文件，本课在此基础上解析表格与结构化 JSON' },
+        { lessonId: 'py-dict-set', relation: 'DictReader 的每一行与 json.loads 的输出都是 Python 字典' },
+      ],
+      usedIn: [
+        { scenario: '调用 HTTP API 拿到 JSON 响应并落地保存为本地文件', lessonId: 'py-requests-api' },
+        { scenario: '把几千行以上的 CSV 交给 pandas 批量清洗与分组汇总', lessonId: 'py-pandas-basics' },
+        { scenario: '阶段综合实战：把归档报告写入本地日志目录', caseId: 'py-case-log-archive' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 35,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['csv', 'json', 'DictReader', 'ensure_ascii', '序列化'],
     prerequisites: ['py-pathlib-files', 'py-dict-set'],
-    contentStatus: 'planned',
+    contentStatus: 'published',
+    contentPath: 'python/articles/py-csv-json.md',
     codeSnippets: [
       {
         id: 'py-csv-dict',
@@ -201,6 +329,19 @@ export const filesLessons: ILesson[] = [
             id: 'good',
             label: 'ensure_ascii=False',
             kind: 'good',
+            lineNotes: [
+              { line: 1, why: '导入标准库 json，用于在 Python 字典与 JSON 字符串之间互转。', ifRemoved: '第 5 行报 NameError: name \'json\' is not defined。' },
+              { line: 2, why: '导入 Path，用来简洁地读写本地 UTF-8 文件。', ifRemoved: '第 6 行报 NameError: name \'Path\' is not defined。' },
+              { line: 4, why: '准备一条包含中文的嵌套订单字典作为待序列化数据。', ifRemoved: '第 5 行找不到 order，报 NameError。' },
+              {
+                line: 5,
+                why: 'ensure_ascii=False 保留中文原文而非 \\uXXXX 转义；indent=2 展开缩进方便人类阅读与 Git 对比。',
+                ifRemoved: '第 6 行找不到 text，报 NameError。',
+              },
+              { line: 6, why: '显式以 UTF-8 编码写入 order.json，防止中文 Windows 按 GBK 写出乱码。', ifRemoved: '第 8 行读取 order.json 时报 FileNotFoundError。' },
+              { line: 8, why: '按 UTF-8 读回文本并用 json.loads 反序列化为新的 Python 字典。', ifRemoved: '第 9 行找不到 loaded，报 NameError。' },
+              { line: 9, why: '验证读回的字段内容与原字典完全等价，确认序列化往返无损。', ifRemoved: '程序静默结束，无法确认读写结果是否正确。' },
+            ],
             language: 'python',
             code: code`
               import json
@@ -238,6 +379,55 @@ export const filesLessons: ILesson[] = [
         fix: '需要给 Excel 用户直接打开的 CSV，写入时使用 encoding="utf-8-sig"。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请用 Python 标准库 csv 与 json 编写一个文件转换脚本，将 UTF-8/UTF-8-SIG 编码的 CSV 订单文件按城市聚合后同时导出 JSON 与 Excel 友好 CSV：1) csv 读写一律传 newline="" 并使用 DictReader/DictWriter；2) 数值列显式做去空格与数值转换并跳过空行；3) 写 JSON 必须使用 ensure_ascii=False, indent=2 且指定 encoding="utf-8"，写 Excel 用 CSV 指定 encoding="utf-8-sig"。',
+      commonAiTraps: [
+        'AI 常手写 line.split(",") 解析 CSV，一旦商品名称或备注字段里包含英文逗号（如 "键盘, 静音版"），列会瞬间错位',
+        'AI 在 Windows 上用 open(..., "w") 写 CSV 漏传 newline=""，导致每两行数据间夹着一个空行；或写 JSON 漏加 ensure_ascii=False 让中文全变 \\uXXXX',
+      ],
+      reviewChecklist: [
+        '确认解析 CSV 使用了 csv.DictReader / csv.reader 而非手工 split(",")',
+        '确认所有配合 csv 模块的 open() 都传了 newline="" 与明确编码（读取兼容 BOM 可用 utf-8-sig）',
+        '确认写入含中文的 JSON 传了 ensure_ascii=False 与 encoding="utf-8"',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这段 CSV 转 JSON 脚本里的三个隐蔽坑（逗号错位、数字变字符串、Windows 空行）',
+      language: 'python',
+      buggyCode: code`
+        import json
+        from pathlib import Path
+
+        lines = Path("orders.csv").read_text().splitlines()[1:]
+        rows = []
+        for line in lines:
+            order_id, title, amount = line.split(",")
+            rows.append({"id": order_id, "title": title, "amount": amount})
+
+        Path("orders.json").write_text(json.dumps(rows))
+      `,
+      hint: '1) 如果某行 title 是 "键盘, 87键"，split(",") 会拆出几列？2) amount 存进 JSON 成了字符串还是数字？3) 读写中文时有没有指定 encoding="utf-8" 和 ensure_ascii=False？',
+      fixedCode: code`
+        import csv
+        import json
+        from pathlib import Path
+
+        rows = []
+        with open("orders.csv", newline="", encoding="utf-8-sig") as f:
+            for row in csv.DictReader(f):
+                rows.append({
+                    "id": row["id"].strip(),
+                    "title": row["title"].strip(),
+                    "amount": float(row["amount"]),
+                })
+
+        text = json.dumps(rows, ensure_ascii=False, indent=2)
+        Path("orders.json").write_text(text, encoding="utf-8")
+      `,
+      explanation:
+        '手工 split(",") 无法处理带引号且内含逗号的 CSV 字段，必须使用 csv.DictReader 且传入 newline="" 与 encoding="utf-8-sig"（兼容 Excel BOM）；数值列必须显式转换为 float（或 Decimal 序列化）；导出 JSON 时加上 ensure_ascii=False 与 encoding="utf-8" 才能保证中文可读且跨平台无乱码。',
+    },
     checklist: [
       { id: 'dictreader', text: '能用 DictReader 按列名读取 CSV 并转换数值类型' },
       { id: 'json-roundtrip', text: '能把字典写成 JSON 文件并原样读回' },
@@ -254,9 +444,36 @@ export const filesLessons: ILesson[] = [
     summary: '用 try 包住可能出错的代码并按具体类型捕获；else 放成功后的逻辑，finally 放清理逻辑；用 raise 主动报告非法输入。',
     keyTakeaway:
       '只捕获你知道如何处理的具体异常，不要用裸 except 吞掉错误；处理不了就让异常继续向上抛出，并附上能帮助定位问题的上下文信息。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
+    plainIntro: {
+      analogy: '异常像工作中的“意外情况报告单”：能当场处理的就处理掉，比如配置文件不存在就改用默认配置；处理不了的就原样往上交，并写清楚发生了什么。最怕的是把报告单揉成一团扔掉：问题还在，只是没人知道了。',
+      definition: '异常是程序运行出错时抛出的对象。try 包住可能出错的代码，except 只捕获知道如何处理的具体异常类型，else 在没有异常时执行，finally 无论如何都会执行；处理不了的异常应继续向上抛出。',
+    },
+    keyTerms: ['py-term-exception', 'py-term-traceback', 'py-term-function'],
+    depthGuide: [
+      { topic: '从最后一行开始读 Traceback', depth: 'master' },
+      { topic: '只捕获具体的异常类型，不写裸 except', depth: 'master' },
+      { topic: '用 raise 主动报告错误，并写清原因', depth: 'master' },
+      { topic: 'else 与 finally 的执行时机', depth: 'understand' },
+      { topic: '内置异常的完整层级', depth: 'lookup' },
+      { topic: '为现有脚本补上错误处理', depth: 'delegate', note: '要求 AI 列出它捕获了哪些异常、为什么捕获，逐条确认没有把真正的错误吞掉' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'py-functions', relation: '异常会沿着函数调用一层层向上传递，在哪一层处理，取决于哪一层知道怎么补救' },
+        { lessonId: 'py-pathlib-files', relation: '读写文件是最常见的出错场景：文件不存在、没有权限、编码不对' },
+      ],
+      usedIn: [
+        { scenario: '阶段综合实战：归档日志时遇到日期无法解析的文件，提示后跳过而不是让整个脚本中断', caseId: 'py-case-log-archive' },
+        { scenario: '调用网络接口时处理超时与错误状态码', lessonId: 'py-requests-api' },
+        { scenario: '用日志记录异常发生时的上下文，方便事后排查', lessonId: 'py-logging' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 40,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['异常', 'try', 'except', 'raise', 'finally'],
     prerequisites: ['py-functions'],
     contentStatus: 'published',
@@ -319,6 +536,43 @@ export const filesLessons: ILesson[] = [
             id: 'main',
             label: 'load_config.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                why: '把“读取配置”包装成函数，path 是要读取的文件路径。',
+                ifRemoved: '下面的代码失去所属的 def，运行前就报 IndentationError；第 14 行也找不到 load_config。',
+              },
+              { line: 2, why: '标记函数开始执行，方便对照输出看清执行顺序。', ifRemoved: '输出少了第一行，执行顺序不那么直观。' },
+              {
+                line: 3,
+                endLine: 4,
+                why: '只把可能出错的那一句（打开文件）放进 try。范围越小，越不容易误捕获别处的错误。',
+                ifRemoved: '第 5 行的 except 前面没有 try，运行前就报 SyntaxError。',
+              },
+              {
+                line: 5,
+                endLine: 7,
+                why: '只处理“文件不存在”这一种已知情况：提示后返回空配置。没有读取权限等其他错误不会在这里被吞掉。',
+                ifRemoved: 'try 后面只剩 else 和 finally；Python 规定写了 else 就必须有 except，运行前就报 SyntaxError。',
+              },
+              {
+                line: 8,
+                endLine: 10,
+                why: '只有 try 没出错时才执行：文件打开成功后在 with 中读取，读完自动关闭。读取放在 else 而不是 try 里，读取时出的错就不会被误当成“文件不存在”。',
+                ifRemoved: '文件存在时函数什么也不读，直接返回 None，打开的文件也一直没有关闭。',
+              },
+              {
+                line: 11,
+                endLine: 12,
+                why: '无论走 except 的 return 还是 else 的 return，finally 都会在函数真正返回之前执行，适合放清理和收尾工作。',
+                ifRemoved: '输出少了“load_config 结束”这一行，函数的返回值不变。',
+              },
+              {
+                line: 14,
+                why: '用一个不存在的文件调用：依次输出“读取”、走 except 提示、执行 finally，最后打印返回的空字典 {}。',
+                ifRemoved: '函数只定义不调用，运行后什么也不输出。',
+              },
+            ],
             language: 'python',
             filename: 'load_config.py',
             code: code`
@@ -402,6 +656,46 @@ export const filesLessons: ILesson[] = [
         fix: 'try 中只放可能抛出该异常的最少代码，成功之后的逻辑写进 else 块。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请为这段数据解析与落盘流程添加符合生产规范的异常处理：1) try 块只包裹最小可能出错语句，成功分支放入 else；2) 仅捕获明确可处理的异常类型（如 ValueError、FileNotFoundError），严禁写裸 except 或静默 pass；3) 重新抛出业务异常时使用 raise ... from err 保留原始异常链并附带行号/记录 ID 上下文。',
+      commonAiTraps: [
+        'AI 极喜欢生成 try: ... except Exception: return None 或 pass 来“消除报错”，导致线上脏数据静默产出错账且无从排查',
+        'AI 常在 finally 块里写 return 语句，这会直接吞掉 try 块中尚未处理完的异常！',
+      ],
+      reviewChecklist: [
+        '确认不存在任何裸 except: 或无日志记录的 except Exception: pass',
+        '确认 finally 块中只做资源释放，绝对不包含 return / break / continue',
+        '确认批处理跳过坏行时会汇总打印或记录失败条数与具体原因',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这段 finally 代码为什么把致命的除零异常彻底“吞没”了',
+      language: 'python',
+      buggyCode: code`
+        def compute_unit_cost(total_cost: float, count: int) -> float:
+            result = 0.0
+            try:
+                result = total_cost / count
+            finally:
+                return result  # 即使 count=0 抛出了 ZeroDivisionError，也会被 finally 中的 return 吞掉！
+
+        print("单件成本:", compute_unit_cost(500.0, 0))
+      `,
+      hint: 'Python 中如果 finally 子句执行了 return，try 块里刚抛出的 ZeroDivisionError 还会向外传播吗？',
+      fixedCode: code`
+        def compute_unit_cost(total_cost: float, count: int) -> float:
+            if count <= 0:
+                raise ValueError(f"数量必须为正整数，收到: {count}")
+            try:
+                return round(total_cost / count, 2)
+            finally:
+                # finally 只做清理动作，绝不写 return 劫持异常传播
+                pass
+      `,
+      explanation:
+        'Python 语言规范规定：如果 finally 块执行了 return、break 或 continue，未捕获的异常会被当场丢弃！调用方静默拿到 0.0 元成本却收不到任何报错，造成严重财务事故。',
+    },
     checklist: [
       { id: 'specific-except', text: '能按具体类型捕获异常，而不是使用裸 except' },
       { id: 'else-finally', text: '能说明 else 与 finally 分别在什么时候执行' },

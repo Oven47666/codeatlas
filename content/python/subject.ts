@@ -29,6 +29,7 @@ export const modules: IModule[] = [
     summary: '安装 Python，为每个项目创建隔离的虚拟环境，学会运行脚本、使用交互式解释器和编辑器调试。',
     track: 'mvp',
     outcomes: ['能用 uv 从零创建项目并安装依赖', '能在终端、REPL 与编辑器中运行和调试脚本'],
+    capstoneCaseId: 'py-case-project-workspace',
   },
   {
     id: 'py-mod-basics',
@@ -38,6 +39,7 @@ export const modules: IModule[] = [
     summary: '变量与类型、字符串处理、条件分支与循环：写出第一段有逻辑的程序。',
     track: 'mvp',
     outcomes: ['能正确处理字符串与数字之间的转换', '能用条件与循环完成数据的筛选和统计'],
+    capstoneCaseId: 'py-case-order-summary',
   },
   {
     id: 'py-mod-collections',
@@ -47,6 +49,7 @@ export const modules: IModule[] = [
     summary: '列表、元组、字典与集合是 Python 处理数据的四件基本工具，推导式让它们的变换写得又短又清楚。',
     track: 'mvp',
     outcomes: ['能根据场景在列表、元组、字典、集合之间做出选择', '能用推导式完成过滤与转换'],
+    capstoneCaseId: 'py-case-ticket-keywords',
   },
   {
     id: 'py-mod-functions',
@@ -56,6 +59,7 @@ export const modules: IModule[] = [
     summary: '把重复的逻辑封装成函数，再把函数组织成模块和包，让脚本成长为可维护的项目。',
     track: 'mvp',
     outcomes: ['能设计参数清晰、只做一件事的函数', '能把代码拆分为多个模块并正确导入'],
+    capstoneCaseId: 'py-case-checkout-calculator',
   },
   {
     id: 'py-mod-files',
@@ -65,6 +69,7 @@ export const modules: IModule[] = [
     summary: '用 pathlib 处理路径，读写文本、CSV 与 JSON，并用异常处理让脚本在出错时给出清晰的反馈。',
     track: 'mvp',
     outcomes: ['能跨平台地读写文件与遍历目录', '能捕获具体异常并给出可操作的错误信息'],
+    capstoneCaseId: 'py-case-log-archive',
   },
   {
     id: 'py-mod-oop',
@@ -74,6 +79,7 @@ export const modules: IModule[] = [
     summary: '用类把数据和操作数据的方法放在一起；用 dataclass 快速定义数据结构。',
     track: 'mvp',
     outcomes: ['能定义带属性与方法的类并创建实例', '能用 dataclass 表示业务记录'],
+    capstoneCaseId: 'py-case-stock-ledger',
   },
   {
     id: 'py-mod-network',
@@ -83,6 +89,7 @@ export const modules: IModule[] = [
     summary: '用 requests 调用 HTTP 接口获取数据；全知识轨道继续学习异步请求、网页解析与浏览器自动化。',
     track: 'mvp',
     outcomes: ['能调用 JSON 接口并正确处理超时与错误状态码', '能从网页中提取结构化数据'],
+    capstoneCaseId: 'py-case-weather-report',
   },
   {
     id: 'py-mod-data',
@@ -92,6 +99,7 @@ export const modules: IModule[] = [
     summary: '用 pandas 读取、清洗与汇总表格数据；全知识轨道补充多表合并、NumPy、Excel 报表与图表。',
     track: 'mvp',
     outcomes: ['能用 pandas 完成数据清洗与分组汇总', '能把分析结果导出为报表或图表'],
+    capstoneCaseId: 'py-case-store-sales-cleanup',
   },
   {
     id: 'py-mod-advanced',
@@ -119,5 +127,17 @@ export const modules: IModule[] = [
     summary: '用 Pydantic 校验数据、FastAPI 编写接口、SQLAlchemy 访问数据库、Streamlit 快速搭建数据应用。',
     track: 'full',
     outcomes: ['能写出带请求校验与持久化的 REST API', '能把数据分析结果做成可交互的网页'],
+  },
+  {
+    id: 'py-mod-ai-engineering',
+    subjectId: 'python',
+    order: 12,
+    title: 'AI 应用工程与大模型协作',
+    summary: '大模型 API 弹性调用、Pydantic 结构化输出防幻觉、Tool Calling 协议安全沙盒，以及确定性工作流与离线评测集（Eval）。',
+    track: 'full',
+    outcomes: [
+      '能写出带超时、指数退避、Token 预算熔断与 Pydantic 强校验的大模型调用代码',
+      '能设计安全的 Tool Calling 白名单边界，并用最小黄金评测集（Eval）守护提示词迭代',
+    ],
   },
 ];

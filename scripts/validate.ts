@@ -16,6 +16,7 @@ import {
   type CheckStage,
   type ISubjectStats,
   type IValidationIssue,
+  type IValidationReport,
 } from './validate/content-validation';
 import { loadContent } from './validate/load-content';
 
@@ -37,7 +38,9 @@ const STAGES: { stage: CheckStage; label: string }[] = [
   { stage: 'integrity', label: '引用完整性' },
   { stage: 'article', label: '正文与站内链接' },
   { stage: 'resource', label: '资料防幻觉规则' },
+  { stage: 'freshness', label: '知识保鲜度' },
   { stage: 'baseline', label: '体量底线' },
+  { stage: 'pedagogy', label: '教学设计完整度' },
 ];
 
 function countBy(issues: readonly IValidationIssue[], severity: IValidationIssue['severity']): number {
@@ -77,11 +80,44 @@ function printSubject(stats: ISubjectStats): void {
   console.log(
     `  级别      core ${stats.lessons.byPriority.core} / advanced ${stats.lessons.byPriority.advanced} / ecosystem ${stats.lessons.byPriority.ecosystem}`,
   );
-  console.log(`  正文      ${stats.lessons.published} 篇已发布，其余 ${stats.lessons.total - stats.lessons.published} 个知识点为索引数据`);
+  console.log(
+    `  正文      ${stats.lessons.published} 篇已发布（覆盖率 ${stats.lessons.coveragePercent.toFixed(1)}%），其余 ${stats.lessons.total - stats.lessons.published} 个知识点为索引数据`,
+  );
+  console.log(
+    `  保鲜度    evergreen ${stats.lessons.byStability.evergreen} / evolving ${stats.lessons.byStability.evolving} / volatile ${stats.lessons.byStability.volatile}`,
+  );
   console.log(`  代码片段  ${stats.snippets}`);
   console.log(`  实战案例  ${stats.cases.mvp + stats.cases.full}（最小要求 ${stats.cases.mvp}，全知识 ${stats.cases.full}）`);
   console.log(`  速查表    ${stats.cheatsheet.sections} 个分组，${stats.cheatsheet.entries} 个条目`);
   console.log(`  资料      ${stats.resources.verified} 条已核验，${stats.resources.needsLink} 条待回填直链`);
+  console.log(
+    `  教学设计  术语 ${stats.pedagogy.glossaryTerms} 个；已发布的最小要求知识点 ${stats.pedagogy.readyLessons}/${stats.pedagogy.publishedMvpLessons} 篇支架齐全；阶段综合实战 ${stats.pedagogy.capstoneStages}/${stats.pedagogy.mvpStages} 个阶段`,
+  );
+  console.log('');
+}
+
+function printHealthSummary(report: IValidationReport): void {
+  console.log(bold('【内容健康度汇总】'));
+  console.log(
+    dim(
+      `  ${padDisplay('学科', 20)}${padDisplay('总节点数', 10)}${padDisplay('已完结正文（覆盖率）', 24)}资料统计（verified / needs_link）`,
+    ),
+  );
+  for (const stats of report.subjects) {
+    const coverageText = `${stats.lessons.published}/${stats.lessons.total} 篇（${stats.lessons.coveragePercent.toFixed(1)}%）`;
+    const resourceText = `verified ${stats.resources.verified} / needs_link ${stats.resources.needsLink}`;
+    console.log(
+      `  ${padDisplay(`${stats.name} (${stats.subjectId})`, 20)}${padDisplay(String(stats.lessons.total), 10)}${padDisplay(coverageText, 24)}${resourceText}`,
+    );
+  }
+  const { healthSummary } = report;
+  const totalCoverage = `${healthSummary.publishedLessons}/${healthSummary.totalLessons} 篇（${healthSummary.coveragePercent.toFixed(1)}%）`;
+  const totalResources = `verified ${healthSummary.verifiedResources} / needs_link ${healthSummary.needsLinkResources}`;
+  console.log(
+    bold(
+      `  ${padDisplay('全站合计', 20)}${padDisplay(String(healthSummary.totalLessons), 10)}${padDisplay(totalCoverage, 24)}${totalResources}`,
+    ),
+  );
   console.log('');
 }
 
@@ -131,6 +167,8 @@ async function main(): Promise<void> {
     console.log(check(errors === 0, `${padDisplay(label, 18)}${dim(detail)}`));
   }
   console.log('');
+
+  printHealthSummary(report);
 
   if (issues.length > 0) printIssues(issues);
 

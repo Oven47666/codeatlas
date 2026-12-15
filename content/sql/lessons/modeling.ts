@@ -463,4 +463,135 @@ export const modelingLessons: ILesson[] = [
       { id: 'mat-view', text: '能说出普通视图与物化视图在存储与时效上的差异' },
     ],
   },
+  {
+    id: 'sql-oltp-vs-olap',
+    slug: 'oltp-vs-olap',
+    subjectId: 'sql',
+    moduleId: 'sql-mod-modeling',
+    order: 4,
+    title: 'OLTP 与 OLAP：行存事务建模 vs 列存星型数仓',
+    summary: '为什么同一套表结构不能既抗住每秒上万笔下单事务，又在 0.5 秒内汇总全年十亿行明细？彻底厘清行式存储与列式存储、第三范式与星型模型（事实表 + 维度表）的核心分野。',
+    keyTakeaway:
+      'OLTP 用“行存 + 第三范式 + 短事务”守护写入一致性与点查延迟；OLAP 用“列存 + 星型模型（事实表 × 维度表）+ 批量追加”换取跨亿行聚合吞吐，两者必须物理隔离。',
+    difficulty: 'intermediate',
+    estimatedMinutes: 35,
+    priority: 'advanced',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
+    tags: ['OLTP', 'OLAP', '星型模型', '事实表', '维度表', '列式存储'],
+    prerequisites: ['sql-normalization', 'sql-views'],
+    contentStatus: 'planned',
+    codeSnippets: [
+      {
+        id: 'sql-star-schema-demo',
+        title: '从 OLTP 业务多表映射为 OLAP 星型模型（事实表 + 维度表）',
+        layout: 'single',
+        variants: [
+          {
+            id: 'main',
+            label: 'star_schema.sql',
+            kind: 'neutral',
+            language: 'sql',
+            filename: 'star_schema.sql',
+            code: code`
+              -- 维度表（dim_）：描述“谁、什么、哪里”，行数少、属性宽，适度反范式合并层级
+              CREATE VIEW dim_product AS
+              SELECT id AS product_key, name AS product_name, category
+              FROM products;
+
+              -- 事实表（fact_）：记录每一次业务度量事件，明确声明最细表粒度（一行 = 一条已支付订单明细）
+              CREATE VIEW fact_order_item_sales AS
+              SELECT oi.order_id,
+                     oi.product_id                    AS product_key,
+                     o.customer_id                    AS customer_key,
+                     o.order_date                     AS date_key,
+                     oi.quantity,
+                     oi.unit_price,
+                     oi.quantity * oi.unit_price      AS net_revenue
+              FROM order_items AS oi
+              JOIN orders AS o ON o.id = oi.order_id
+              WHERE o.status = 'paid';
+
+              SELECT d.category, SUM(f.quantity) AS units, SUM(f.net_revenue) AS revenue
+              FROM fact_order_item_sales AS f
+              JOIN dim_product           AS d ON d.product_key = f.product_key
+              GROUP BY d.category
+              ORDER BY revenue DESC;
+            `,
+            explanation: '星型模型以一张粒度极度清晰的中心事实表连接外围一层扁平维度表，既大幅减少 JOIN 层数，又让分析师和 Text-to-SQL 一眼认清度量列（net_revenue）与分组维度列（category）。',
+            preset: {
+              status: 'success',
+              table: {
+                columns: ['category', 'units', 'revenue'],
+                rows: [
+                  ['音频', 2, 1798],
+                  ['外设', 8, 1032],
+                  ['配件', 2, 258],
+                ],
+              },
+            },
+          },
+        ],
+        tags: ['星型模型', '事实表', '维度表'],
+      },
+    ],
+    videos: [{ resourceId: 'res-sql-video-cmu-intro-db', focus: '行存（NSM）与列存（DSM）存储布局及 OLTP vs OLAP 工作负载对比' }],
+    references: [
+      { resourceId: 'res-duckdb-docs', focus: 'Why DuckDB：列式向量化执行引擎为何适合 OLAP 聚合' },
+      { resourceId: 'res-pg-docs', focus: '并发控制与物化视图章节' },
+    ],
+    caseIds: [],
+    pitfalls: [
+      {
+        title: '在一张事实表里混放两种不同粒度的行',
+        description: '既存订单明细行又存订单级优惠汇总行，一旦直接 SUM(net_revenue) 就会把汇总行重复算进去。',
+        fix: '每张事实表在建表第一天就必须写死唯一表粒度（例如“一行严格代表一个订单商品明细项”），绝不混存不同粒度的数据。',
+      },
+      {
+        title: '在列式 OLAP 引擎里高频执行单行 UPDATE / DELETE',
+        description: '列存引擎按大块压缩存储，单行随机修改需要重写整个数据块，吞吐会断崖式下跌。',
+        fix: 'OLAP 数仓采用批量追加（Append-only）或按天分区整体覆盖写入，高频单行事务留在 PostgreSQL / MySQL 等 OLTP 库中。',
+      },
+    ],
+    aiGuidance: {
+      specPrompt:
+        '请将给定的 OLTP 业务表结构重构为面向分析报表的星型模型（1 张中心事实表 + 若干维度表）：要求明确写出事实表的精确行粒度（Table Grain）、外键维度键以及可加性度量列（Additive Measures），并指出维度属性变更时的历史快照策略。',
+      commonAiTraps: [
+        'AI 常把单价、折扣率这类“不可直接跨行相加（Non-additive）”的比率列当成可累加指标直接 SUM',
+        'AI 常忽略客户搬家等缓慢变化维（SCD），直接用维度表当前城市覆盖所有历史订单归属地',
+      ],
+      reviewChecklist: [
+        '确认事实表有且仅有一种明确的行粒度声明',
+        '确认度量列区分了可加指标（金额、件数）与不可直接相加指标（单价、比率）',
+        '确认重度 OLAP 聚合查询不会直接指向线上高并发 OLTP 主库',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这段数仓宽表聚合查询里的“不可加指标直接求和”错误',
+      language: 'sql',
+      buggyCode: code`
+        -- fact_daily_shop 粒度：每家门店每天 1 行（含 orders_cnt、revenue、conversion_rate 转化率）
+        SELECT city,
+               SUM(revenue)         AS city_revenue,
+               SUM(conversion_rate) AS city_conversion_rate
+        FROM fact_daily_shop
+        GROUP BY city;
+      `,
+      hint: '一家市中心门店转化率 40%，郊区门店转化率 35%，把两家店的转化率直接 SUM 加起来等于 75% 合理吗？即使改成 AVG 呢？',
+      fixedCode: code`
+        -- 比率属于不可加指标：事实表应存储分子（paid_visitors）与分母（total_visitors），聚合时重新相除
+        SELECT city,
+               SUM(revenue)                                                 AS city_revenue,
+               ROUND(SUM(paid_visitors) * 100.0 / NULLIF(SUM(total_visitors), 0), 2) AS city_conversion_rate_pct
+        FROM fact_daily_shop
+        GROUP BY city;
+      `,
+      explanation:
+        '比率、客单价、转化率统称不可加度量（Non-additive Measures）：SUM 会算出荒谬的超过 100% 数值，简单 AVG 也会因忽略各门店客流权重而失真；事实表必须保留原始分子与分母列，在任意汇总粒度上用 SUM(分子) / SUM(分母) 重算。',
+    },
+    checklist: [
+      { id: 'oltp-olap-diff', text: '能从存储结构（行存/列存）、读写负载与范式设计三个维度对比 OLTP 与 OLAP' },
+      { id: 'star-schema-grain', text: '能设计粒度单一的星型模型事实表并区分可加与不可加度量' },
+    ],
+  },
 ];

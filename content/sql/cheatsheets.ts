@@ -16,6 +16,166 @@ const DATE_MATH_RESULT = {
 
 export const cheatsheets: ICheatsheetSection[] = [
   {
+    id: 'sql-cs-safety',
+    subjectId: 'sql',
+    order: 0,
+    title: 'SQL 安全与防删库保命红线',
+    description: '执行写操作与使用 AI 生成 SQL 前的五条强制保命红线：同条件 SELECT 预检、事务包裹、参数化防注入、AI 只读权限隔离与大表防锁表。',
+    entries: [
+      {
+        id: 'sql-cs-safe-dml-precheck',
+        title: '红线 1 & 2：UPDATE / DELETE 前先同条件 SELECT 预检 + 事务包裹',
+        description: '永远不要裸跑 UPDATE 或 DELETE：先把同一套 WHERE 条件写成 SELECT 核对影响行数，再放进显式事务中确认无误后 COMMIT。',
+        layout: 'single',
+        variants: [
+          {
+            id: 'main',
+            label: 'safe_dml.sql',
+            kind: 'good',
+            language: 'sql',
+            code: code`
+              -- 第 1 步：用完全相同的 WHERE 条件做 SELECT 预检，确认命中主键与总行数
+              SELECT id, customer_id, status, amount
+              FROM orders
+              WHERE status = 'cancelled'
+                AND order_date < '2026-11-15';
+
+              -- 第 2 步：开启显式事务执行修改
+              BEGIN;
+
+              UPDATE orders
+              SET amount = 0.00
+              WHERE status = 'cancelled'
+                AND order_date < '2026-11-15';
+
+              -- 第 3 步：核对受影响行数（与第 1 步预检一致才 COMMIT；不一致立刻 ROLLBACK！）
+              -- ROLLBACK;
+              COMMIT;
+            `,
+            explanation: '养成肌肉记忆：先写 WHERE，先跑 SELECT，再用 BEGIN 包裹 DML；误漏 WHERE 时一条 ROLLBACK 即可全身而退。',
+          },
+        ],
+        tags: ['防删库', 'UPDATE', 'DELETE', '事务', 'ROLLBACK'],
+        priority: 'core',
+        relatedLessonIds: ['sql-update-delete', 'sql-transactions-acid'],
+      },
+      {
+        id: 'sql-cs-param-anti-injection',
+        title: '红线 3：参数化查询防 SQL 注入（严禁字符串拼接）',
+        layout: 'split',
+        variants: [
+          {
+            id: 'bad',
+            label: 'f-string 拼接（高危注入）',
+            kind: 'bad',
+            language: 'python',
+            code: code`
+              # 恶意输入 city = "上海' OR '1'='1" 时条件恒为真，整表数据泄露甚至被拖库
+              sql = f"SELECT id, amount FROM orders WHERE city = '{user_city}'"
+              cursor.execute(sql)
+            `,
+            explanation: '外部输入直接拼进 SQL 文本会改变语法树结构，任何手工转义都难以防住全部变形绕过。',
+          },
+          {
+            id: 'good',
+            label: '占位符参数化绑定',
+            kind: 'good',
+            language: 'python',
+            code: code`
+              # SQLite 用 ?，psycopg / MySQL Connector 用 %s，SQLAlchemy text() 用 :city
+              cursor.execute(
+                  "SELECT id, amount FROM orders WHERE city = ?",
+                  (user_city,),
+              )
+            `,
+            explanation: 'SQL 结构与数据在协议层彻底分离，数据库把参数纯当作字面值，引号与 OR 关键字永远不会变成代码。',
+          },
+        ],
+        tags: ['SQL 注入', '参数化查询', '安全'],
+        priority: 'core',
+        relatedLessonIds: ['sql-python-sqlite3', 'sql-python-sqlalchemy'],
+      },
+      {
+        id: 'sql-cs-ai-least-privilege',
+        title: '红线 4：绝不向 AI Agent 或分析工具开放生产库写权限',
+        description: '接入 Text-to-SQL、MCP 数据库工具或 BI 助手时，必须连接只读从库并使用专用只读账号 + 查询超时熔断。',
+        layout: 'tabs',
+        variants: [
+          {
+            id: 'postgresql',
+            label: 'PostgreSQL 只读账号',
+            kind: 'dialect',
+            language: 'sql',
+            code: code`
+              -- 1. 创建专用只读角色，并强制单条 SQL 最长执行 5 秒（防止笛卡尔积拖垮库）
+              CREATE ROLE ai_reader LOGIN PASSWORD 'replace_in_vault';
+              ALTER ROLE ai_reader SET statement_timeout = '5s';
+              ALTER ROLE ai_reader SET default_transaction_read_only = on;
+
+              -- 2. 仅授予脱敏视图或指定表的 SELECT 权限，绝不授予 UPDATE / DELETE / DROP
+              GRANT USAGE ON SCHEMA public TO ai_reader;
+              GRANT SELECT ON orders, products TO ai_reader;
+            `,
+          },
+          {
+            id: 'mysql',
+            label: 'MySQL 只读账号',
+            kind: 'dialect',
+            language: 'sql',
+            code: code`
+              CREATE USER 'ai_reader'@'%' IDENTIFIED BY 'replace_in_vault';
+              -- 仅授予指定业务表或脱敏视图的只读权限，并限制最大执行时长
+              GRANT SELECT ON shop.orders TO 'ai_reader'@'%';
+              GRANT SELECT ON shop.products TO 'ai_reader'@'%';
+              -- 查询中可加 /*+ MAX_EXECUTION_TIME(5000) */ 限制毫秒超时
+            `,
+          },
+        ],
+        tags: ['AI 安全', '最小权限', '只读账号', '超时熔断'],
+        priority: 'core',
+        relatedLessonIds: ['sql-views', 'sql-update-delete'],
+      },
+      {
+        id: 'sql-cs-large-table-no-lock',
+        title: '红线 5：大表 DDL 与批量更新防锁表雪崩',
+        layout: 'tabs',
+        variants: [
+          {
+            id: 'batch-dml',
+            label: '分批主键区间更新',
+            kind: 'neutral',
+            language: 'sql',
+            code: code`
+              -- 千万行大表一次 UPDATE 会长时间持有行锁、撑爆 undo/WAL 日志并导致主从延迟
+              -- 正确做法：按主键区间小步分批提交（每批 1000～5000 行）
+              UPDATE orders
+              SET status = 'archived'
+              WHERE id >= 100001 AND id <= 102000
+                AND status = 'cancelled';
+            `,
+          },
+          {
+            id: 'online-ddl',
+            label: '在线建索引防阻塞',
+            kind: 'dialect',
+            language: 'sql',
+            code: code`
+              -- PostgreSQL：CONCURRENTLY 在线建索引，不阻塞线上读写（不能放在事务块内）
+              CREATE INDEX CONCURRENTLY idx_orders_customer_date
+              ON orders (customer_id, order_date);
+
+              -- MySQL 8.0：显式指定无锁/在线 DDL 算法，不兼容时宁可报错也不静默锁全表
+              -- ALTER TABLE orders ADD COLUMN source VARCHAR(20) DEFAULT 'web', ALGORITHM=INSTANT;
+            `,
+          },
+        ],
+        tags: ['大表操作', '防锁表', 'CONCURRENTLY', '分批更新'],
+        priority: 'core',
+        relatedLessonIds: ['sql-alter-table', 'sql-isolation-locks', 'sql-btree-index'],
+      },
+    ],
+  },
+  {
     id: 'sql-cs-query',
     subjectId: 'sql',
     order: 1,

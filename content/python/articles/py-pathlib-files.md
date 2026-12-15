@@ -1,6 +1,6 @@
 ## 为什么用 pathlib
 
-早期的 Python 代码把路径当作普通字符串，用 `os.path` 模块里的一组函数处理。`pathlib`（Python 3.4 起成为标准库）把路径变成了对象：拼接、拆分、判断、读写都是这个对象的方法，代码更短，也不容易在 Windows 和 macOS / Linux 之间出问题。
+早期的 Python 代码把:term[路径]{id=py-term-path}当作普通字符串，用 `os.path` 模块里的一组函数处理。`pathlib`（Python 3.4 起成为标准库）把路径变成了对象：拼接、拆分、判断、读写都是这个对象的方法，代码更短，也不容易在 Windows 和 macOS / Linux 之间出问题。
 
 | 任务 | 字符串 + `os.path` | `pathlib` |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ ERROR 超时
 
 ### 编码：始终写 encoding="utf-8"
 
-磁盘上的文本文件保存的是字节，**编码**规定了字符和字节之间如何转换。同一个字在不同编码下是完全不同的字节：
+磁盘上的文本文件保存的是字节，**:term[编码]{id=py-term-encoding}**规定了字符和字节之间如何转换。同一个字在不同编码下是完全不同的字节：
 
 ```python
 data = "中文".encode("gbk")
@@ -207,7 +207,7 @@ print("顶层 *.csv:", len(list(root.glob("*.csv"))), "递归 *.csv:", len(csv_f
 
 **数据先进缓冲区。** 因为有缓冲层，`f.write()` 返回时数据通常还在内存里，只有调用 `flush()`、`close()` 或缓冲区写满时才真正交给操作系统。这正是“代码示例”中手动 `open` / `close` 写法的风险：中途抛出异常时 `close()` 没有执行，缓冲区里的内容可能丢失，文件也一直被占用（Windows 上被占用的文件无法删除或移动）。
 
-**with 的保证。** `with` 语句与下面的 `try` / `finally` 等价：
+**:term[with]{id=py-term-with} 的保证。** `with` 语句与下面的 `try` / `finally` 等价：
 
 ```python
 from pathlib import Path

@@ -3,6 +3,51 @@ import { SHOP_SAMPLE_SQL } from './datasets';
 
 const SHOP_SETUP = { language: 'sql' as const, filename: 'shop.sql', code: SHOP_SAMPLE_SQL };
 
+const LIBRARY_SCHEMA = code`
+  CREATE TABLE books (
+      id     INTEGER PRIMARY KEY,
+      title  VARCHAR(100) NOT NULL,
+      author VARCHAR(50)  NOT NULL,
+      shelf  VARCHAR(10)  NOT NULL      -- 书架位置，例如 A-01
+  );
+
+  CREATE TABLE members (
+      id        INTEGER PRIMARY KEY,
+      name      VARCHAR(20) NOT NULL,
+      building  VARCHAR(20) NOT NULL,   -- 所住楼栋，方便上门提醒还书
+      joined_on DATE        NOT NULL
+  );
+
+  CREATE TABLE loans (
+      id          INTEGER PRIMARY KEY,
+      book_id     INTEGER NOT NULL REFERENCES books (id),
+      member_id   INTEGER NOT NULL REFERENCES members (id),
+      borrowed_on DATE    NOT NULL,
+      due_on      DATE    NOT NULL,
+      returned_on DATE                  -- 还没还时为 NULL
+  );
+`;
+
+const LIBRARY_ROWS = code`
+  -- 示例数据（不要修改）
+  INSERT INTO books (id, title, author, shelf) VALUES
+      (1, '小王子',   '圣埃克苏佩里', 'A-01'),
+      (2, '活着',     '余华',         'A-02'),
+      (3, '时间简史', '霍金',         'B-01');
+
+  INSERT INTO members (id, name, building, joined_on) VALUES
+      (1, '林小雨', '3 栋', '2026-11-01'),
+      (2, '周大海', '5 栋', '2026-11-20');
+
+  INSERT INTO loans (id, book_id, member_id, borrowed_on, due_on, returned_on) VALUES
+      (1, 1, 1, '2026-12-01', '2026-12-15', '2026-12-10'),
+      (2, 3, 1, '2026-12-05', '2026-12-19', NULL),
+      (3, 2, 2, '2026-12-08', '2026-12-22', NULL);
+
+  -- 查看借阅表的结构
+  PRAGMA table_info(loans);
+`;
+
 const REVIEW_ROWS = code`
   INSERT INTO reviews (id, order_id, product_id, customer_id, rating, content, status, created_at) VALUES
       (1, 101, 1, 1, 5, '手感很好，声音小', 'approved', '2026-10-06 10:00:00'),
@@ -24,7 +69,314 @@ const REVIEW_QUERY = code`
   LIMIT 3;
 `;
 
+const POINTS_SETUP = code`
+  PRAGMA foreign_keys = ON;
+`;
+
+const POINTS_SCHEMA = code`
+  CREATE TABLE members (
+      id        INTEGER PRIMARY KEY,
+      phone     VARCHAR(20) NOT NULL UNIQUE,
+      name      VARCHAR(20) NOT NULL,
+      level     VARCHAR(10) NOT NULL DEFAULT '普通' CHECK (level IN ('普通', '银卡', '金卡')),
+      joined_on DATE        NOT NULL
+  );
+
+  CREATE TABLE point_logs (
+      id         INTEGER PRIMARY KEY,
+      member_id  INTEGER     NOT NULL REFERENCES members (id),
+      points     INTEGER     NOT NULL CHECK (points <> 0),
+      reason     VARCHAR(20) NOT NULL,
+      created_on DATE        NOT NULL
+  );
+`;
+
+const POINTS_ROWS = code`
+  INSERT INTO members (id, phone, name, joined_on) VALUES
+      (1, '138****0001', '林小雨', '2026-10-02'),
+      (2, '138****0002', '周大海', '2026-11-15'),
+      (3, '138****0003', '陈晓',   '2026-12-01');
+
+  INSERT INTO point_logs (id, member_id, points, reason, created_on) VALUES
+      (1, 1, 300, '消费',         '2026-11-20'),
+      (2, 1, 300, '双倍积分活动', '2026-12-11'),
+      (3, 2, 120, '消费',         '2026-12-03'),
+      (4, 2, 120, '双倍积分活动', '2026-12-11'),
+      (5, 1, 260, '消费',         '2026-12-12'),
+      (6, 2, -50, '兑换',         '2026-12-13');
+`;
+
+const POINTS_FIX = code`
+  -- 修正：12 月 11 日的双倍积分活动已取消，撤销这两条记录
+  BEGIN;
+  DELETE FROM point_logs
+  WHERE reason = '双倍积分活动' AND created_on = '2026-12-11';
+  COMMIT;
+
+  -- 累计积分达到 500 的会员升级为银卡
+  UPDATE members
+  SET level = '银卡'
+  WHERE id IN (
+      SELECT member_id
+      FROM point_logs
+      GROUP BY member_id
+      HAVING SUM(points) >= 500
+  );
+
+  SELECT m.name, m.level, COALESCE(SUM(p.points), 0) AS total_points
+  FROM members AS m
+  LEFT JOIN point_logs AS p ON p.member_id = m.id
+  GROUP BY m.id, m.name, m.level
+  ORDER BY total_points DESC;
+`;
+
+const POINTS_STARTER_HEAD = code`
+  -- TODO: 写出 members 与 point_logs 两张表的 CREATE TABLE 语句（含约束），让下面的数据全部导入成功
+`;
+
+const POINTS_STARTER_TAIL = code`
+  -- TODO: 先用 SELECT 确认 12 月 11 日“双倍积分活动”的流水只有 2 条，再在事务中删除它们
+  -- TODO: 把累计积分不低于 500 的会员升级为银卡
+  -- TODO: 按累计积分从高到低列出每位会员的姓名、等级与累计积分，没有流水的会员显示 0
+`;
+
 export const cases: ICaseStudy[] = [
+  {
+    id: 'sql-case-library-schema',
+    subjectId: 'sql',
+    title: '社区图书角借阅库：把需求拆成三张表',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 35,
+    businessContext:
+      '小区物业在活动室开了一个图书角，目前用纸质本子登记谁借了哪本书：字迹看不清、同一个人被登记成两个名字、想找出谁逾期未还要翻好几页。物业想把登记搬进数据库，第一步只做表结构：能记录图书、借书的居民和每一次借还，并让数据库自动拦住明显的错误登记。',
+    requirements: [
+      '拆成三张表：books（图书）、members（居民）、loans（借阅记录），每张表都有主键 id',
+      'loans 用外键分别引用 books 和 members，记录“这次借的是哪本书、借书的是谁”',
+      '为每一列选择合适的类型：编号用 INTEGER，文字用 VARCHAR，日期用 DATE',
+      '书名、作者、借出日期、应还日期等必填列加 NOT NULL；归还日期允许为空，表示还没还',
+      '让题目给出的示例数据全部插入成功，最后用 PRAGMA table_info(loans) 查看借阅表的结构',
+    ],
+    hints: [
+      '先回答“一行代表什么”：books 一行是一本书，members 一行是一位居民，loans 一行是一次借阅',
+      '一位居民会借很多次，一本书也会被借很多次，所以两个外键都放在 loans 表中',
+      'INSERT 语句里列出的列名，就是你的 CREATE TABLE 必须提供的列',
+      '练习环境已经执行了 PRAGMA foreign_keys = ON，指向不存在的图书或居民的借阅记录会被拒绝',
+    ],
+    relatedLessonIds: ['sql-relational-model', 'sql-data-types'],
+    techStack: ['SQL 建表（PostgreSQL / MySQL / SQLite 通用写法）', 'SQLite PRAGMA'],
+    setupCode: {
+      language: 'sql',
+      filename: 'setup.sql',
+      code: code`
+        -- SQLite 默认不检查外键，每次连接后都要开启
+        PRAGMA foreign_keys = ON;
+      `,
+    },
+    starterCode: {
+      language: 'sql',
+      filename: 'library.sql',
+      code: `${code`
+        -- TODO: 在这里写出 books、members、loans 三张表的 CREATE TABLE 语句，
+        --       让下面的示例数据全部插入成功
+      `}\n\n${LIBRARY_ROWS}`,
+    },
+    solutionCode: {
+      language: 'sql',
+      filename: 'library.sql',
+      code: `${LIBRARY_SCHEMA}\n\n${LIBRARY_ROWS}`,
+    },
+    expectedOutput: {
+      status: 'success',
+      table: {
+        columns: ['cid', 'name', 'type', 'notnull', 'dflt_value', 'pk'],
+        rows: [
+          [0, 'id', 'INTEGER', 0, null, 1],
+          [1, 'book_id', 'INTEGER', 1, null, 0],
+          [2, 'member_id', 'INTEGER', 1, null, 0],
+          [3, 'borrowed_on', 'DATE', 1, null, 0],
+          [4, 'due_on', 'DATE', 1, null, 0],
+          [5, 'returned_on', 'DATE', 0, null, 0],
+        ],
+      },
+    },
+    dirtyDataScenarios: [
+      {
+        name: '借阅记录指向不存在的图书',
+        description: '登记时把书号 3 误写成 99：INSERT INTO loans 中 book_id 为 99。',
+        expectedBehavior: '外键拦下这次登记，SQLite 报 FOREIGN KEY constraint failed，错误数据不会进入借阅表。',
+      },
+      {
+        name: '漏填借出日期',
+        description: '登记时只填了应还日期，没有填 borrowed_on。',
+        expectedBehavior: 'NOT NULL 约束拒绝插入，SQLite 报 NOT NULL constraint failed: loans.borrowed_on。',
+      },
+      {
+        name: '书还没有归还',
+        description: '借阅记录的 returned_on 为 NULL。',
+        expectedBehavior: '可以正常插入；以后用 WHERE returned_on IS NULL 就能查出所有还没还的书。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '错误登记的发现时机',
+        baseline: '纸质登记本：写错书号、漏填日期，要等到对账时才发现',
+        target: '外键与 NOT NULL 在写入时当场拒绝',
+      },
+      {
+        metric: '重复信息',
+        baseline: '每借一次书，都重抄一遍居民姓名和楼栋',
+        target: '居民信息只在 members 中存一份，借阅表只记编号',
+      },
+    ],
+    reviewNotes: [
+      '借阅是“图书”和“居民”之间的多对多关系：一本书会被很多人借，一个人会借很多本书。单独拆出 loans 表并放两个外键，是处理多对多关系的标准做法。',
+      'returned_on 不加 NOT NULL，用 NULL 表示“还没还”，比约定一个假日期（例如 1900-01-01）更清楚，查询时用 IS NULL 判断。',
+      'PRAGMA table_info 是 SQLite 查看表结构的命令；MySQL 用 DESCRIBE loans，PostgreSQL 可以在 psql 中用 \\d loans。',
+      'SQLite 默认不检查外键，所以练习环境先执行了 PRAGMA foreign_keys = ON；MySQL 的 InnoDB 引擎与 PostgreSQL 默认就会检查外键。',
+    ],
+    tags: ['建表', '主键与外键', '数据建模'],
+  },
+  {
+    id: 'sql-case-restock-list',
+    subjectId: 'sql',
+    title: '便利店补货清单：筛选、分级与排序',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 35,
+    businessContext:
+      '一家社区便利店每天傍晚向食品供应商下第二天的补货单。店长希望系统直接给出清单：只列在售的饮料和零食中库存已经不高于安全库存的商品，标出紧急程度和建议补货量，最急的排在最前面。供应商每次最多接 5 个品种，排不进去的明天再补。',
+    requirements: [
+      '只看在售商品（status 为 on_sale），已停售的商品不补货',
+      '只看饮料和零食两个品类，并且库存不高于安全库存',
+      '输出可售天数 days_left：库存除以日均销量，保留 1 位小数',
+      '用 CASE 标注紧急程度：库存为 0 是“缺货”，撑不过 2 天（库存小于日均销量的 2 倍）是“紧急”，其余是“偏低”',
+      '建议补货量 = 安全库存 × 2 − 当前库存',
+      '按缺货、紧急、偏低的顺序排列，同一档内可售天数少的在前，最多列出 5 个品种',
+    ],
+    hints: [
+      '三个筛选条件之间都是“并且”；品类用 IN 比写两个 OR 更不容易出错',
+      '整数除以整数在 SQLite 和 PostgreSQL 中会舍去小数部分，先乘以 1.0 再除',
+      '“缺货、紧急、偏低”按文字排序得不到想要的顺序，可以在 ORDER BY 中再写一个 CASE，把档位映射成 1、2、3',
+      'LIMIT 最后执行，所以要先排好序，再截取前 5 条',
+    ],
+    relatedLessonIds: ['sql-select-basics', 'sql-where-operators', 'sql-case-when'],
+    techStack: ['SQL（PostgreSQL / MySQL / SQLite 通用写法）'],
+    setupCode: {
+      language: 'sql',
+      filename: 'setup.sql',
+      code: code`
+        CREATE TABLE inventory (
+            id           INTEGER PRIMARY KEY,
+            name         VARCHAR(50) NOT NULL,
+            category     VARCHAR(20) NOT NULL,
+            stock        INTEGER     NOT NULL,   -- 当前库存
+            safety_stock INTEGER     NOT NULL,   -- 安全库存：不高于它就该补货
+            daily_sales  INTEGER     NOT NULL,   -- 近 7 天平均每天卖出的数量
+            status       VARCHAR(20) NOT NULL    -- on_sale 在售，discontinued 已停售
+        );
+
+        INSERT INTO inventory (id, name, category, stock, safety_stock, daily_sales, status) VALUES
+            (1,  '矿泉水 550ml', '饮料',  0, 48, 20, 'on_sale'),
+            (2,  '无糖可乐',     '饮料', 30, 36, 12, 'on_sale'),
+            (3,  '燕麦牛奶',     '饮料', 18, 24, 10, 'on_sale'),
+            (4,  '原味薯片',     '零食', 50, 20,  6, 'on_sale'),
+            (5,  '海苔脆',       '零食',  8, 15,  5, 'on_sale'),
+            (6,  '辣条',         '零食',  0, 30,  9, 'discontinued'),
+            (7,  '洗洁精',       '日用',  3, 10,  2, 'on_sale'),
+            (8,  '抽纸',         '日用', 12, 12,  4, 'on_sale'),
+            (9,  '冰红茶',       '饮料', 40, 36, 15, 'on_sale'),
+            (10, '牛肉干',       '零食', 10, 12,  2, 'on_sale'),
+            (11, '苏打饼干',     '零食', 14, 16,  3, 'on_sale');
+      `,
+    },
+    starterCode: {
+      language: 'sql',
+      filename: 'restock.sql',
+      code: code`
+        -- TODO: 按需求筛选出要补货的商品，计算可售天数、紧急程度与建议补货量，
+        --       按紧急程度排序后最多保留 5 条
+        SELECT id, name, stock
+        FROM inventory;
+      `,
+    },
+    solutionCode: {
+      language: 'sql',
+      filename: 'restock.sql',
+      code: code`
+        SELECT id,
+               name,
+               stock,
+               ROUND(stock * 1.0 / daily_sales, 1) AS days_left,
+               CASE
+                   WHEN stock = 0               THEN '缺货'
+                   WHEN stock < daily_sales * 2 THEN '紧急'
+                   ELSE '偏低'
+               END                                 AS urgency,
+               safety_stock * 2 - stock            AS suggested_qty
+        FROM inventory
+        WHERE status = 'on_sale'
+          AND category IN ('饮料', '零食')
+          AND stock <= safety_stock
+        ORDER BY CASE
+                     WHEN stock = 0               THEN 1
+                     WHEN stock < daily_sales * 2 THEN 2
+                     ELSE 3
+                 END,
+                 days_left
+        LIMIT 5;
+      `,
+    },
+    expectedOutput: {
+      status: 'success',
+      table: {
+        columns: ['id', 'name', 'stock', 'days_left', 'urgency', 'suggested_qty'],
+        rows: [
+          [1, '矿泉水 550ml', 0, '0.0', '缺货', 96],
+          [5, '海苔脆', 8, '1.6', '紧急', 22],
+          [3, '燕麦牛奶', 18, '1.8', '紧急', 30],
+          [2, '无糖可乐', 30, '2.5', '偏低', 42],
+          [11, '苏打饼干', 14, '4.7', '偏低', 18],
+        ],
+      },
+    },
+    dirtyDataScenarios: [
+      {
+        name: '已停售商品的库存为 0',
+        description: '辣条已经停售，库存为 0，低于安全库存。',
+        expectedBehavior: '状态条件把它排除在外，不会因为“缺货”被排到清单第一位。',
+      },
+      {
+        name: '日用品库存不足',
+        description: '洗洁精只剩 3 瓶，抽纸正好等于安全库存，但它们由另一家供应商配送。',
+        expectedBehavior: 'IN 条件只保留饮料和零食，日用品不会出现在这张食品补货单里。',
+      },
+      {
+        name: '符合条件的商品超过 5 个',
+        description: '牛肉干库存 10、安全库存 12，同样需要补货。',
+        expectedBehavior: '它还能卖 5 天，是 6 个候选商品中最不急的一个，被 LIMIT 5 留到明天再补。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '清单准确性',
+        baseline: '店员巡店，凭印象记下缺什么',
+        target: '5 个品种全部来自库存数据，不漏补、不误补',
+      },
+      {
+        metric: '优先级',
+        baseline: '按商品编号排序，最急的商品可能被 LIMIT 截掉',
+        target: '缺货、紧急的商品优先，被截掉的是可售天数最长的商品',
+      },
+    ],
+    reviewNotes: [
+      'WHERE 的三个条件缺一不可：少了状态条件会补停售商品，少了品类条件会把日用品混进食品订单，少了库存条件会补根本不缺的货。',
+      'CASE 的条件从严到宽排列：stock = 0 必须写在第一行，否则库存为 0 的商品也满足 stock < daily_sales * 2，会被标成“紧急”。',
+      'ORDER BY 中可以直接使用 SELECT 里定义的别名 days_left，因为 ORDER BY 在 SELECT 之后执行；WHERE 里则不能使用这个别名。',
+      '整数除法：SQLite 与 PostgreSQL 中 18 / 10 的结果是 1，MySQL 中是 1.8000；先乘以 1.0 再除，三个数据库的结果才一致。',
+    ],
+    tags: ['条件筛选', 'CASE', '排序', '库存'],
+  },
   {
     id: 'sql-case-city-sales',
     subjectId: 'sql',
@@ -104,6 +456,30 @@ export const cases: ICaseStudy[] = [
         ],
       },
     },
+    dirtyDataScenarios: [
+      {
+        name: '高额退款单与取消单干扰城市达标线',
+        description: '深圳有一笔 150.00 元的 refunded 订单，上海有一笔 60.00 元的 cancelled 订单（若误计入上海总额会达到 180 元越过 150 门槛）。',
+        expectedBehavior: 'WHERE status = \'paid\' 在分组前率先剔除异常单：上海真实已支付仅 120.00 元被 HAVING 淘汰，深圳仅计入 230.00 元那一单。',
+      },
+      {
+        name: '跨数据库严格分组语法兼容性',
+        description: '同一条日报 SQL 既要在本地 SQLite 沙盒试跑，又要部署到线上 PostgreSQL 数据库执行。',
+        expectedBehavior: 'HAVING 子句完整书写 HAVING SUM(amount) >= 150 而非引用 SELECT 别名，在 PostgreSQL、MySQL、SQLite 三端零报错且结果一致。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '口径纯净度（剔除退款与取消单）',
+        baseline: '漏写 WHERE 导致上海（180 元）被误列入重点城市、深圳虚高至 380 元',
+        target: '仅北京（284.50）与深圳（230.00）精准入选',
+      },
+      {
+        metric: '三方言可执行率',
+        baseline: '依赖方言非标扩展导致迁库报错',
+        target: 'PostgreSQL / MySQL 8 / SQLite 100% 原样通过',
+      },
+    ],
     reviewNotes: [
       '先用 WHERE 排除已取消、已退款的订单再分组，统计口径才正确。',
       'HAVING 中重复写 SUM(amount) 而不是引用别名 total_amount，是为了兼容 PostgreSQL；MySQL 与 SQLite 允许在 HAVING 中使用别名。',
@@ -181,6 +557,30 @@ export const cases: ICaseStudy[] = [
         ],
       },
     },
+    dirtyDataScenarios: [
+      {
+        name: '注册后从未下单的纯新客（孙七，id=5）',
+        description: 'customers 表中的孙七在 orders 表没有任何关联记录。',
+        expectedBehavior: '保留在结果第 5 行，paid_orders 显示 0（不能因 COUNT(*) 误算成 1），paid_amount 经 COALESCE 显示 0，状态判定为“未转化”。',
+      },
+      {
+        name: '近期有退款单但无近期已支付单的老客（赵六，id=4）',
+        description: '赵六在 2026-12-03 有一笔 899 元 refunded 退款单，上一次真正 paid 停留在 2026-11-11。',
+        expectedBehavior: 'ON 条件提前排除非 paid 订单，last_paid_date 保持 2026-11-11，状态准确识别为“沉睡”而非被退款单误判成“活跃”。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '客户主表粒度对齐率',
+        baseline: '误写 INNER JOIN 或 WHERE o.status=\'paid\' 导致丢失孙七（只剩 4 人）',
+        target: '输出行数严格等于 customers 总人数 5 行，且各行 paid_amount 之和等于全库已支付 GMV 3088.00',
+      },
+      {
+        metric: '分层标签准确率',
+        baseline: 'COUNT(*) 把 0 单新客误标为沉睡，或近期退款单误标为活跃',
+        target: '活跃 3 人、沉睡 1 人（赵六）、未转化 1 人（孙七）100% 吻合',
+      },
+    ],
     reviewNotes: [
       '赵六在 12 月 3 日有一笔订单，但已经退款，不计入已支付口径，所以被归为“沉睡”，这正是要把状态条件写进 ON 的原因。',
       '孙七没有任何订单，MAX(o.order_date) 为 NULL，与日期比较的结果是 UNKNOWN，CASE 会继续检查后续分支，最终落入 ELSE。',
@@ -188,6 +588,86 @@ export const cases: ICaseStudy[] = [
       '实际项目中“今天”的日期应取自 CURRENT_DATE 等函数或由程序传入参数，这里写成常量是为了让结果可复现。',
     ],
     tags: ['客户分层', 'LEFT JOIN', 'CASE'],
+  },
+  {
+    id: 'sql-case-member-points',
+    subjectId: 'sql',
+    title: '会员积分库：建表、导入与安全修正',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 45,
+    businessContext:
+      '一家社区超市准备上线会员积分：会员按手机号注册，每次消费、兑换都记一条积分流水。上线第一周就出了事故：12 月 11 日的“双倍积分活动”临时取消，系统却照常给会员多发了积分。请设计会员表和积分流水表，导入第一周的数据，安全地撤销错发的积分，再把累计积分达到 500 的会员升级为银卡。',
+    requirements: [
+      'members 表：手机号必填且不能重复，姓名必填，等级默认为“普通”且只能是普通、银卡、金卡之一，注册日期必填',
+      'point_logs 表：每条流水必须属于一位存在的会员，积分变动不能为 0（兑换记为负数），原因与日期必填',
+      '让题目给出的 3 位会员与 6 条积分流水全部导入成功',
+      '先用相同条件 SELECT 确认 12 月 11 日“双倍积分活动”的流水只有 2 条，再在事务中删除它们',
+      '把累计积分不低于 500 的会员升级为银卡，最后按累计积分从高到低列出每位会员的姓名、等级与积分，没有流水的会员显示 0',
+    ],
+    hints: [
+      '等级的取值范围用 CHECK (level IN (...))，默认值用 DEFAULT',
+      '流水表的外键写成 member_id INTEGER NOT NULL REFERENCES members (id)；练习环境已经开启了外键检查',
+      '升级条件可以写成 WHERE id IN (SELECT member_id FROM point_logs GROUP BY member_id HAVING SUM(points) >= 500)',
+      '列出全部会员要用 LEFT JOIN；没有流水的会员 SUM 的结果是 NULL，用 COALESCE 换成 0',
+    ],
+    relatedLessonIds: ['sql-create-table', 'sql-insert', 'sql-update-delete'],
+    techStack: ['SQL（PostgreSQL / MySQL / SQLite 通用写法）'],
+    setupCode: { language: 'sql', filename: 'setup.sql', code: POINTS_SETUP },
+    starterCode: { language: 'sql', filename: 'member_points.sql', code: `${POINTS_STARTER_HEAD}\n\n${POINTS_ROWS}\n\n${POINTS_STARTER_TAIL}` },
+    solutionCode: { language: 'sql', filename: 'member_points.sql', code: `${POINTS_SCHEMA}\n\n${POINTS_ROWS}\n\n${POINTS_FIX}` },
+    expectedOutput: {
+      status: 'success',
+      table: {
+        columns: ['name', 'level', 'total_points'],
+        rows: [
+          ['林小雨', '银卡', 560],
+          ['周大海', '普通', 70],
+          ['陈晓', '普通', 0],
+        ],
+      },
+    },
+    dirtyDataScenarios: [
+      {
+        name: '流水指向不存在的会员',
+        description: '录入时把会员号 1 误写成 9。',
+        expectedBehavior: '外键拒绝写入，SQLite 报 FOREIGN KEY constraint failed。',
+      },
+      {
+        name: '积分变动为 0',
+        description: '一条“消费”流水的积分写成了 0。',
+        expectedBehavior: 'CHECK 约束拒绝写入，报 CHECK constraint failed: points <> 0。',
+      },
+      {
+        name: '等级写成了不存在的值',
+        description: '有人把等级改成“VIP”。',
+        expectedBehavior: 'CHECK 约束拒绝修改，等级只能是普通、银卡、金卡之一。',
+      },
+      {
+        name: '同一手机号重复注册',
+        description: '林小雨用同一个手机号又注册了一次。',
+        expectedBehavior: 'UNIQUE 约束拒绝写入，报 UNIQUE constraint failed: members.phone。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '错发积分的处理方式',
+        baseline: '直接手改会员的积分余额，改了多少、为什么改都无从查起',
+        target: '只删除精确圈定的 2 条流水，积分余额由流水重新汇总得出',
+      },
+      {
+        metric: '数据规则的执行',
+        baseline: '等级写错字、重复注册、0 积分流水全靠程序自觉检查',
+        target: '由 UNIQUE、CHECK 与外键约束在写入时直接拒绝',
+      },
+    ],
+    reviewNotes: [
+      '积分余额不单独存一列，而是由流水汇总得出：流水是事实，余额是计算结果。撤销错发的积分，只需处理对应的流水。',
+      '删除前先用完全相同的 WHERE 条件 SELECT 一遍，确认正好是那 2 条。真实系统里更常见的做法是追加一条负数的“冲正”流水，保留完整的审计记录。',
+      'level IN (...) 的 CHECK 约束挡住了“VIP”这类不存在的等级，手机号上的 UNIQUE 约束挡住了重复注册。',
+      '积分列没有命名为 change：CHANGE 是 MySQL 的保留字，用作列名会在 MySQL 中报语法错误。',
+    ],
+    tags: ['建表', '约束', 'INSERT', 'UPDATE', 'DELETE', '事务'],
   },
   {
     id: 'sql-case-ecommerce-analysis',
@@ -444,6 +924,30 @@ export const cases: ICaseStudy[] = [
         rows: [['SEARCH reviews USING INDEX idx_reviews_product_status_time (product_id=? AND status=?)']],
       },
     },
+    dirtyDataScenarios: [
+      {
+        name: '恶意刷评：同一订单同一商品重复提交评价或越界打分',
+        description: '接口重试或异常请求试图对 (order_id=101, product_id=1) 插入第二条评价，或传入 rating=0 / rating=6。',
+        expectedBehavior: '数据库底层 UNIQUE (order_id, product_id) 与 CHECK (rating BETWEEN 1 AND 5) 约束直接拒绝脏写入。',
+      },
+      {
+        name: '未审核评价混入详情页与高并发排序慢查询',
+        description: '订单 105 的评价处于 pending 待审核状态；同时详情页每秒上千次请求最新 3 条 approved 评价。',
+        expectedBehavior: '复合索引 (product_id, status, created_at) 一步过滤 pending 并利用索引有序性倒序取 3 条，零全表扫描、零临时排序树。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '查询执行计划复杂度',
+        baseline: 'SCAN reviews 全表扫描 + USE TEMP B-TREE FOR ORDER BY 临时文件排序',
+        target: 'SEARCH reviews USING INDEX 单次索引范围定位 + 反向有序读取 LIMIT 3',
+      },
+      {
+        metric: '脏数据落库拦截率',
+        baseline: '无约束裸表允许孤儿外键、重复刷评与非法星级落库',
+        target: '3 个外键 + 评分/状态 CHECK + 订单商品联合唯一约束 100% 数据库级兜底',
+      },
+    ],
     reviewNotes: [
       '执行计划中只剩一行 SEARCH：通过索引定位到“商品 1 + approved”的连续区间，并按 created_at 倒序读取前 3 条，不需要排序。去掉 EXPLAIN QUERY PLAN 执行查询，返回 id 为 7、6、1 的三条评价。',
       '把 status 放在 product_id 之后、created_at 之前：两个等值条件都能用上索引，排序列紧随其后，顺序才对得上。若写成 (product_id, created_at, status)，status 只能在扫描时逐行过滤。',

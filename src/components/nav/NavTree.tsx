@@ -6,13 +6,13 @@ import { AnchorLink, AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
 import { useActiveOutline } from '@/app/outline-context';
 import { useUrlState } from '@/app/url-state';
-import { PRIORITY_COLOR_VARS, PriorityBadge } from '@/components/ui/Badge';
+import { PRIORITY_COLOR_VARS, PRIORITY_TONES } from '@/components/ui/Badge';
 import { StationDot } from '@/components/ui/StationDot';
 import { SubjectIcon } from '@/components/ui/SubjectIcon';
 import { buildNavTree, type INavLesson, type INavModule, type INavSubject } from '@/features/nav/nav-tree';
 import { useActiveHeading } from '@/hooks/use-active-heading';
 import { cn } from '@/lib/cn';
-import { formatMinutes } from '@/lib/labels';
+import { PRIORITY_LABELS } from '@/lib/labels';
 import { lessonPath, subjectPath } from '@/lib/routes';
 import type { TrackId } from '@/types';
 
@@ -158,15 +158,25 @@ function ModuleNode({
         type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
-        className="group flex w-full items-baseline gap-2 rounded px-1 py-0.5 text-left"
+        className="group flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left"
       >
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink-muted group-hover:text-ink">
+        <ChevronRight
+          size={13}
+          aria-hidden
+          className={cn('shrink-0 text-ink-faint transition-transform', !collapsed && 'rotate-90')}
+        />
+        <span
+          title={item.module.title}
+          className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink-muted group-hover:text-ink"
+        >
           {item.module.title}
         </span>
-        <span className="shrink-0 text-[11px] text-ink-faint tabular-nums">{formatMinutes(item.totalMinutes)}</span>
+        <span className="shrink-0 text-[11px] text-ink-faint tabular-nums">
+          {item.completed}/{item.lessons.length}
+        </span>
       </button>
       {!collapsed && (
-        <ol className="mt-1">
+        <ol className="mt-0.5">
           {item.lessons.map((lessonItem, position) => (
             <LessonNode
               key={lessonItem.lesson.id}
@@ -183,6 +193,15 @@ function ModuleNode({
     </li>
   );
 }
+
+const COMPACT_PRIORITY_CLASSES = {
+  mvp: 'bg-mvp-soft text-mvp',
+  full: 'bg-full-soft text-full',
+  eco: 'bg-eco-soft text-eco',
+  accent: 'bg-accent-soft text-accent',
+  neutral: 'bg-subtle text-ink-muted',
+  danger: 'bg-danger-soft text-danger',
+} as const;
 
 function LessonNode({
   item,
@@ -201,33 +220,40 @@ function LessonNode({
 }) {
   const { lesson, status } = item;
   const color = PRIORITY_COLOR_VARS[lesson.priority];
+  const showCompactTag = track === 'full' && !item.tracks.includes('mvp');
+
   return (
-    <li className="relative pl-6">
+    <li className="relative pl-5">
       {/* 轨道段：连接到下一个站点；当前站点已完成时点亮 */}
       {!isLast && (
         <span
           aria-hidden
-          className="absolute top-[19px] -bottom-[7px] left-[7px] w-0.5 rounded-full"
+          className="absolute top-[18px] -bottom-[6px] left-[6px] w-0.5 rounded-full"
           style={{ background: status === 'completed' ? color : 'var(--ca-line)' }}
         />
       )}
-      <StationDot status={status} color={color} size={16} className="absolute top-[6px] left-0" />
+      <StationDot status={status} color={color} size={14} className="absolute top-[7px] left-0" />
       <AppLink
         to={lessonPath(subjectId, lesson.slug)}
         onClick={onNavigate}
+        title={lesson.title}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex items-start gap-2 rounded-md px-2 py-1.5 leading-snug',
+          'flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-5',
           active ? 'bg-accent-soft font-medium text-accent' : 'text-ink-muted hover:bg-subtle hover:text-ink',
         )}
       >
-        <span className="min-w-0 flex-1">{lesson.title}</span>
-        <span className="mt-px flex shrink-0 items-center gap-1.5">
-          {track === 'full' && <PriorityBadge priority={lesson.priority} inMvp={item.tracks.includes('mvp')} />}
-          <span className="text-[11px] text-ink-faint tabular-nums" title={`预计 ${formatMinutes(lesson.estimatedMinutes)}`}>
-            {lesson.estimatedMinutes} 分钟
+        <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
+        {showCompactTag && (
+          <span
+            className={cn(
+              'shrink-0 rounded px-1 text-[10px] leading-4 font-medium',
+              COMPACT_PRIORITY_CLASSES[PRIORITY_TONES[lesson.priority]],
+            )}
+          >
+            {lesson.priority === 'ecosystem' ? '生态' : PRIORITY_LABELS[lesson.priority]}
           </span>
-        </span>
+        )}
       </AppLink>
       {active && <LessonAnchors lessonId={lesson.id} onNavigate={onNavigate} />}
     </li>

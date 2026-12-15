@@ -111,7 +111,366 @@ const DASHBOARD_HEADER = code`
   min_day, max_day = orders["order_date"].min(), orders["order_date"].max()
 `;
 
+const CHECKOUT_STARTER = code`
+  """网店结算器：每条计价规则一个函数，每个函数都能单独测试。"""
+
+  MEMBER_RATE = 0.95                       # 会员 95 折
+  COUPON_THRESHOLD, COUPON_OFF = 200, 20   # 满 200 减 20
+  FREE_SHIPPING_LINE, SHIPPING_FEE = 99, 8 # 满 99 包邮，否则 8 元
+
+
+  def subtotal(items: list[tuple[str, float, int]]) -> float:
+      # TODO: 单价为负或数量小于 1 时抛出 ValueError，否则返回单价 × 数量之和（保留两位小数）
+      raise NotImplementedError
+
+
+  def member_price(amount: float, *, is_member: bool = False) -> float:
+      # TODO: 会员按 MEMBER_RATE 打折，非会员原价
+      raise NotImplementedError
+
+
+  def apply_coupon(amount: float) -> float:
+      # TODO: 满 COUPON_THRESHOLD 元减 COUPON_OFF 元
+      raise NotImplementedError
+
+
+  def shipping_fee(amount: float) -> float:
+      # TODO: 空单不收运费；满 FREE_SHIPPING_LINE 元包邮；否则收 SHIPPING_FEE 元
+      raise NotImplementedError
+
+
+  def checkout(items: list[tuple[str, float, int]], *, is_member: bool = False) -> dict[str, float]:
+      # TODO: 依次调用上面的函数，返回 {"goods": ..., "shipping": ..., "total": ...}
+      raise NotImplementedError
+
+
+  if __name__ == "__main__":
+      cart = [("静音键盘", 199.0, 1), ("鼠标垫", 19.9, 2)]
+      print(checkout(cart))
+      print(checkout(cart, is_member=True))
+      print(checkout([("数据线", 29.9, 1)]))
+      print(checkout([]))
+`;
+
+const CHECKOUT_SOLUTION = code`
+  """网店结算器：每条计价规则一个函数，每个函数都能单独测试。"""
+
+  MEMBER_RATE = 0.95                       # 会员 95 折
+  COUPON_THRESHOLD, COUPON_OFF = 200, 20   # 满 200 减 20
+  FREE_SHIPPING_LINE, SHIPPING_FEE = 99, 8 # 满 99 包邮，否则 8 元
+
+
+  def subtotal(items: list[tuple[str, float, int]]) -> float:
+      """购物车小计：单价 × 数量之和；单价为负或数量小于 1 时报错。"""
+      for name, price, quantity in items:
+          if price < 0 or quantity < 1:
+              raise ValueError(f"商品 {name} 的单价或数量不合法")
+      return round(sum((price * quantity for _, price, quantity in items), start=0.0), 2)
+
+
+  def member_price(amount: float, *, is_member: bool = False) -> float:
+      """会员打折，非会员原价。"""
+      return round(amount * MEMBER_RATE, 2) if is_member else amount
+
+
+  def apply_coupon(amount: float) -> float:
+      """满 COUPON_THRESHOLD 元减 COUPON_OFF 元，按折后金额判断。"""
+      return round(amount - COUPON_OFF, 2) if amount >= COUPON_THRESHOLD else amount
+
+
+  def shipping_fee(amount: float) -> float:
+      """空单不收运费；满 FREE_SHIPPING_LINE 元包邮；否则收 SHIPPING_FEE 元。"""
+      if amount == 0 or amount >= FREE_SHIPPING_LINE:
+          return 0.0
+      return float(SHIPPING_FEE)
+
+
+  def checkout(items: list[tuple[str, float, int]], *, is_member: bool = False) -> dict[str, float]:
+      goods = apply_coupon(member_price(subtotal(items), is_member=is_member))
+      fee = shipping_fee(goods)
+      return {"goods": goods, "shipping": fee, "total": round(goods + fee, 2)}
+
+
+  if __name__ == "__main__":
+      cart = [("静音键盘", 199.0, 1), ("鼠标垫", 19.9, 2)]
+      print(checkout(cart))
+      print(checkout(cart, is_member=True))
+      print(checkout([("数据线", 29.9, 1)]))
+      print(checkout([]))
+
+      assert shipping_fee(98.99) == 8.0
+      assert shipping_fee(99) == 0.0
+      assert apply_coupon(199.99) == 199.99
+      assert apply_coupon(200) == 180
+      print("全部自检通过")
+`;
+
+const LEDGER_STARTER = code`
+  from dataclasses import dataclass
+
+
+  @dataclass
+  class Product:
+      sku: str
+      name: str
+      price: float
+      stock: int = 0
+      # TODO: 用 __post_init__ 拒绝负数的单价和库存
+
+
+  # TODO: 用 frozen=True 的 dataclass 定义流水记录 Movement（sku、change、reason）
+
+
+  class Inventory:
+      """库存台账：所有出入库都经过方法，并留下流水记录。"""
+
+      def __init__(self):
+          self._products: dict[str, Product] = {}
+          # TODO: 准备保存流水的列表 self.history
+
+      # TODO: 实现 add、stock_in、sell、low_stock 方法与只读属性 total_value
+
+
+  shop = Inventory()
+  shop.add(Product("K-01", "静音键盘", 199.0, stock=10))
+  shop.add(Product("M-02", "无线鼠标", 59.0, stock=3))
+  shop.add(Product("C-03", "数据线", 19.9))
+  shop.stock_in("C-03", 20)
+  shop.sell("K-01", 4)
+  shop.sell("C-03", 18)
+  try:
+      shop.sell("M-02", 5)
+  except ValueError as err:
+      print("拒绝：", err)
+  print("库存预警：", shop.low_stock())
+  print("库存总值：", shop.total_value)
+  print("流水条数：", len(shop.history), shop.history[-1])
+`;
+
+const LEDGER_SOLUTION = code`
+  from dataclasses import dataclass
+
+
+  @dataclass
+  class Product:
+      sku: str
+      name: str
+      price: float
+      stock: int = 0
+
+      def __post_init__(self):
+          if self.price < 0 or self.stock < 0:
+              raise ValueError(f"{self.sku}：单价和库存不能为负数")
+
+
+  @dataclass(frozen=True)
+  class Movement:
+      """一条库存流水：正数为入库，负数为出库。"""
+      sku: str
+      change: int
+      reason: str
+
+
+  class Inventory:
+      """库存台账：所有出入库都经过方法，并留下流水记录。"""
+
+      def __init__(self):
+          self._products: dict[str, Product] = {}
+          self.history: list[Movement] = []
+
+      def add(self, product: Product) -> None:
+          if product.sku in self._products:
+              raise ValueError(f"商品编号重复：{product.sku}")
+          self._products[product.sku] = product
+
+      def stock_in(self, sku: str, quantity: int) -> None:
+          if quantity <= 0:
+              raise ValueError("入库数量必须为正数")
+          self._products[sku].stock += quantity
+          self.history.append(Movement(sku, quantity, "入库"))
+
+      def sell(self, sku: str, quantity: int) -> None:
+          product = self._products[sku]
+          if quantity <= 0:
+              raise ValueError("销售数量必须为正数")
+          if quantity > product.stock:
+              raise ValueError(f"{product.name} 库存不足：剩 {product.stock}，要卖 {quantity}")
+          product.stock -= quantity
+          self.history.append(Movement(sku, -quantity, "销售"))
+
+      def low_stock(self, threshold: int = 5) -> list[str]:
+          return [p.name for p in self._products.values() if p.stock <= threshold]
+
+      @property
+      def total_value(self) -> float:
+          return round(sum(p.price * p.stock for p in self._products.values()), 2)
+
+
+  shop = Inventory()
+  shop.add(Product("K-01", "静音键盘", 199.0, stock=10))
+  shop.add(Product("M-02", "无线鼠标", 59.0, stock=3))
+  shop.add(Product("C-03", "数据线", 19.9))
+  shop.stock_in("C-03", 20)
+  shop.sell("K-01", 4)
+  shop.sell("C-03", 18)
+  try:
+      shop.sell("M-02", 5)
+  except ValueError as err:
+      print("拒绝：", err)
+  print("库存预警：", shop.low_stock())
+  print("库存总值：", shop.total_value)
+  print("流水条数：", len(shop.history), shop.history[-1])
+`;
+
+const SALES_SETUP = code`
+  from pathlib import Path
+
+  Path("sales.csv").write_text(
+      "store,order_date,amount,status\n"
+      " 徐汇店,2026-11-03,128.5,paid\n"
+      '徐汇店,2026/11/15,"1,299",paid\n'
+      "徐汇店,2026-12-02,,paid\n"
+      "静安店,2026-11-08,59.9,PAID\n"
+      "静安店,2026-11-08,59.9,PAID\n"
+      "静安店,2026-12-01,300,refunded\n"
+      "静安店 ,2026-12-20,88,paid\n"
+      "浦东店,2026-12-05,450,paid\n"
+      "浦东店,2026-12-18,abc,paid\n",
+      encoding="utf-8",
+  )
+  print("已生成 sales.csv")
+`;
+
+const SALES_STARTER = code`
+  import pandas as pd
+
+  raw = pd.read_csv("sales.csv", dtype=str)
+
+  # TODO: 统一门店名称与订单状态的写法，把金额和日期转换为数字与日期类型
+  # TODO: 剔除无法识别的金额并统计行数，只保留已支付订单，删除重复记录
+  # TODO: 按门店、月份汇总单数与营业额，打印结果并保存为 monthly_summary.csv
+`;
+
+const SALES_SOLUTION = code`
+  import pandas as pd
+
+  raw = pd.read_csv("sales.csv", dtype=str)   # 先全部按文本读入，再逐列转换
+
+  df = raw.assign(
+      store=raw["store"].str.strip(),
+      status=raw["status"].str.strip().str.lower(),
+      amount=pd.to_numeric(raw["amount"].str.replace(",", ""), errors="coerce"),
+      order_date=pd.to_datetime(raw["order_date"].str.replace("/", "-"), format="%Y-%m-%d"),
+  )
+
+  bad = int(df["amount"].isna().sum())
+  paid = df[df["amount"].notna() & (df["status"] == "paid")]
+  deduped = paid.drop_duplicates()
+
+  summary = (
+      deduped.assign(month=deduped["order_date"].dt.strftime("%Y-%m"))
+      .groupby(["store", "month"], as_index=False)
+      .agg(orders=("amount", "size"), revenue=("amount", "sum"))
+      .sort_values(["store", "month"])
+  )
+
+  print(f"原始 {len(raw)} 行，金额无法识别 {bad} 行，重复 {len(paid) - len(deduped)} 行，进入汇总 {len(deduped)} 行")
+  for row in summary.itertuples(index=False):
+      print(f"{row.store} {row.month} {row.orders} 单 {row.revenue:.2f} 元")
+
+  summary.round({"revenue": 2}).to_csv("monthly_summary.csv", index=False, encoding="utf-8-sig")
+`;
+
 export const cases: ICaseStudy[] = [
+  {
+    id: 'py-case-project-workspace',
+    subjectId: 'python',
+    title: '搭建自己的 Python 练习工作区',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 30,
+    businessContext:
+      '接下来的每一课都要写代码、装第三方包、反复运行脚本。与其每次临时找个文件夹，不如现在就用 uv 建一个专门的练习项目：依赖有记录，换一台电脑也能一条命令还原。再配一个“环境体检”脚本，以后遇到“明明装了包却导入失败”时，先运行它确认问题出在哪里。',
+    requirements: [
+      '用 uv init 新建名为 py-practice 的项目，并在项目目录中用 uv add 安装 rich',
+      '在项目根目录新建 check_env.py，依次输出三项检查：Python 版本是否不低于 3.12、是否运行在项目的虚拟环境中、rich 是否已经安装',
+      '用 uv run check_env.py 运行，三项检查都显示 True',
+      '说出 pyproject.toml、uv.lock、.venv 中哪些要提交到 Git，哪些不提交',
+    ],
+    hints: [
+      'sys.version_info 可以像元组一样比较大小：sys.version_info >= (3, 12)',
+      '上一阶段的 venv_check.py 已经演示过：sys.prefix 与 sys.base_prefix 不相同，就说明正运行在虚拟环境中',
+      'importlib.util.find_spec("rich") 找不到 rich 时返回 None；要写 import importlib.util，只写 import importlib 并不保证能用 importlib.util',
+      'print 可以一次输出多个值，用逗号隔开，输出时中间自动加一个空格',
+    ],
+    relatedLessonIds: ['py-uv-venv', 'py-first-script'],
+    techStack: ['uv', 'Python 标准库'],
+    starterCode: {
+      language: 'python',
+      filename: 'check_env.py',
+      code: code`
+        # 先在终端依次执行：uv init py-practice、cd py-practice、uv add rich
+        import sys
+
+        # TODO: 输出 Python 版本是否不低于 3.12
+        # TODO: 输出当前是否运行在虚拟环境中
+        # TODO: 输出 rich 是否已经安装
+      `,
+    },
+    solutionCode: {
+      language: 'python',
+      filename: 'check_env.py',
+      code: code`
+        # 终端命令（只需执行一次）：
+        #   uv init py-practice
+        #   cd py-practice
+        #   uv add rich
+        # 之后每次体检：uv run check_env.py
+        import importlib.util
+        import sys
+
+        print("Python 版本不低于 3.12：", sys.version_info >= (3, 12))
+        print("正在虚拟环境中运行：", sys.prefix != sys.base_prefix)
+        print("已安装 rich：", importlib.util.find_spec("rich") is not None)
+      `,
+    },
+    expectedOutput: {
+      status: 'success',
+      stdout: 'Python 版本不低于 3.12： True\n正在虚拟环境中运行： True\n已安装 rich： True\n',
+    },
+    dirtyDataScenarios: [
+      {
+        name: '绕过 uv，直接用 python check_env.py 运行',
+        description: '没有使用 uv run，也没有激活虚拟环境，脚本由系统中的 Python 执行。',
+        expectedBehavior:
+          '第二项输出 False，系统 Python 中通常也没有安装 rich，第三项同样是 False。体检脚本直接指出“没有在项目环境中运行”，不必等到 import 时才看到 ModuleNotFoundError。',
+      },
+      {
+        name: '换一台电脑，克隆项目后直接运行',
+        description: '新电脑上只有 pyproject.toml、uv.lock 和 check_env.py，没有 .venv 目录。',
+        expectedBehavior: '执行 uv run check_env.py 时，uv 按 uv.lock 自动创建虚拟环境并安装同一版本的 rich，三项检查仍然全部为 True。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '新电脑还原环境的步骤',
+        baseline: '凭记忆逐个 pip install，经常漏装或装错版本',
+        target: '克隆项目后一条 uv run 命令自动还原',
+      },
+      {
+        metric: '环境问题的定位',
+        baseline: '看到 ModuleNotFoundError 就反复重装',
+        target: '先运行体检脚本，从三项结果中直接看出是哪一环出了问题',
+      },
+    ],
+    reviewNotes: [
+      '提交到 Git 的是 pyproject.toml、uv.lock、.python-version 和代码；.venv 体积大，而且与操作系统有关，不提交，uv init 生成的 .gitignore 已经把它排除在外。',
+      'importlib.util.find_spec 只检查能否找到这个包，并不真正导入它，所以缺包时检查本身不会报错。',
+      '三项都是 True 说明终端里的环境已经就绪；如果编辑器仍然提示找不到 rich，检查编辑器选择的解释器是不是项目中的 .venv。',
+      '以后每完成一个阶段的实战，都可以在这个工作区里新建一个文件夹存放代码，继续用 uv add 按需添加依赖。',
+    ],
+    tags: ['uv', '虚拟环境', '环境检查'],
+  },
   {
     id: 'py-case-order-summary',
     subjectId: 'python',
@@ -157,6 +516,30 @@ export const cases: ICaseStudy[] = [
       status: 'success',
       stdout: '已支付 3 单，合计 305.40 元\n已取消 2 单\n最高金额订单：A004\n',
     },
+    dirtyDataScenarios: [
+      {
+        name: '当天 0 笔已支付订单（全部取消或为空列表）',
+        description: 'orders 为 [] 或所有订单状态均为 cancelled，没有任何一笔 paid 订单。',
+        expectedBehavior: '不抛 TypeError / KeyError，输出“已支付 0 单，合计 0.00 元”与“最高金额订单：无”。',
+      },
+      {
+        name: '混入未知订单状态（如 refunded / pending）',
+        description: '后台升级后导出的列表中出现 status 为 refunded 的记录。',
+        expectedBehavior: '既不混入 paid 总额，也不误计入 cancelled 单数，严格按显式 elif 状态分支过滤。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '日结金额与订单数核对误差',
+        baseline: 'else 分支兜底把退款单误计入取消单',
+        target: 'paid 3 单（305.40 元）、cancelled 2 单，0 分钱偏差',
+      },
+      {
+        metric: '空数据集稳健性',
+        baseline: 'max() 空序列抛 ValueError 或下标越界',
+        target: 'top_order=None 哨兵安全降级输出“无”',
+      },
+    ],
     reviewNotes: [
       '累加变量和计数器必须在循环外初始化，否则每一轮都会被重置为 0。',
       '用 top_order is None 表示“还没有候选订单”，比把最大金额初始化为 0 更稳妥：遇到金额为负数的退款单时也不会出错。',
@@ -218,12 +601,105 @@ export const cases: ICaseStudy[] = [
       status: 'success',
       stdout: '退款: 3 条工单\n到账: 2 条工单\n物流: 2 条工单\n',
     },
+    dirtyDataScenarios: [
+      {
+        name: '单条工单内同一关键词高频刷屏',
+        description: '情绪激动的客户在一条工单里连续写 10 次“物流 物流 物流 太慢”。',
+        expectedBehavior: '单条工单先经 set 去重，该工单对“物流”只贡献 1 次工单提及计数，不会扭曲全周排行。',
+      },
+      {
+        name: '词频并列与形似订单号的普通词',
+        description: '“到账”与“物流”同为 2 条工单；工单中出现单独字母 "A" 或混合词 "A12B"。',
+        expectedBehavior: '并列词按 (-count, word) 稳定输出；is_order_no("A") 为 False（要求 A 后至少一位纯数字），不误删正常词汇。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '口径准确性（工单覆盖数 vs 总词频）',
+        baseline: '直接拆词累加导致刷屏单污染 Top3',
+        target: '严格按“提及该词的去重工单数”统计',
+      },
+      {
+        metric: '跨平台排序可复现性',
+        baseline: '依赖集合无序遍历导致并列项名次随机跳动',
+        target: '使用 (-次数, 关键词) 复合键 100% 输出确定顺序',
+      },
+    ],
     reviewNotes: [
       '先把每条工单转成集合再计数，第二条工单中出现两次的“物流”只计一次，统计的是“提及该问题的工单数”而不是“词频”。',
       'Counter.most_common(3) 在次数相同时按首次出现的顺序排列，结果依赖输入顺序；用 (-次数, 关键词) 排序可以得到稳定、可复现的结果。',
       '中文字符串的比较按 Unicode 码点进行，“到账”排在“物流”之前；如果业务要求按拼音排序，需要借助第三方库生成拼音再排序。',
     ],
     tags: ['推导式', '集合', 'Counter', '排序'],
+  },
+  {
+    id: 'py-case-checkout-calculator',
+    subjectId: 'python',
+    title: '网店结算器：把计价规则拆成函数与模块',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 45,
+    businessContext:
+      '一家小网店的结算规则越来越多：会员打 95 折、满 200 元减 20 元、满 99 元包邮。原来的结算代码是一大段 if 嵌套，每次调整活动都要改好几处，上周还因为把“满 99 元”写成了“大于 99 元”，少收了一批订单的运费。请把每条规则写成一个独立的函数，放进 checkout.py 模块，并用断言守住每一条规则的临界值。',
+    requirements: [
+      '购物车是“(商品名, 单价, 数量)”元组组成的列表；单价为负数或数量小于 1 时抛出 ValueError，并指出是哪件商品',
+      '计价顺序：小计 → 会员 95 折 → 满 200 元减 20 元（按折后金额判断）→ 满 99 元包邮，否则运费 8 元；空购物车不收运费',
+      'is_member 只能用关键字传入，防止调用时传错位置',
+      'checkout 返回包含商品金额 goods、运费 shipping、应付总额 total 的字典，金额保留两位小数',
+      '在 if __name__ == "__main__": 中打印 4 个示例购物车的结算结果，并用 assert 覆盖运费与满减的临界值',
+    ],
+    hints: [
+      '先写四个最小的函数：subtotal、member_price、apply_coupon、shipping_fee，每个只做一件事，最后由 checkout 按顺序组合',
+      '把 95 折、满 200 减 20、满 99 包邮这些数字定义成模块顶部的常量，调整活动时只改一处',
+      '在参数列表中单独写一个 *，它后面的参数就只能用关键字传入',
+      'sum(生成器, start=0.0) 能让空购物车的小计也是浮点数 0.0',
+    ],
+    relatedLessonIds: ['py-functions', 'py-function-params', 'py-modules-imports', 'py-minimal-verification'],
+    techStack: ['Python 标准库'],
+    starterCode: { language: 'python', filename: 'checkout.py', code: CHECKOUT_STARTER },
+    solutionCode: { language: 'python', filename: 'checkout.py', code: CHECKOUT_SOLUTION },
+    expectedOutput: { status: 'success', stdout: '{\'goods\': 218.8, \'shipping\': 0.0, \'total\': 218.8}\n{\'goods\': 206.86, \'shipping\': 0.0, \'total\': 206.86}\n{\'goods\': 29.9, \'shipping\': 8.0, \'total\': 37.9}\n{\'goods\': 0.0, \'shipping\': 0.0, \'total\': 0.0}\n全部自检通过\n' },
+    dirtyDataScenarios: [
+      {
+        name: '空购物车',
+        description: 'items 为空列表 []。',
+        expectedBehavior: '小计为 0.0，不收运费，应付 0.0；不报错，金额的类型也始终是浮点数。',
+      },
+      {
+        name: '数量为 0 或单价为负的商品',
+        description: '前端漏了校验，购物车中出现 ("降噪耳机", 899.0, 0)。',
+        expectedBehavior: 'subtotal 抛出 ValueError 并指出是哪件商品，而不是悄悄按 0 元结算。',
+      },
+      {
+        name: '金额恰好落在临界值上',
+        description: '折后金额正好是 99.00 元或 200.00 元。',
+        expectedBehavior: '99 元整包邮、200 元整可以使用满减：判断一律写成 >=，并有断言覆盖 98.99 / 99 与 199.99 / 200 两组临界值。',
+      },
+      {
+        name: '按位置传入会员标记',
+        description: '调用方写成 checkout(cart, True)。',
+        expectedBehavior: '立即抛出 TypeError，提醒 is_member 必须写成关键字参数，避免把会员价算给非会员。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '调整规则时的改动范围',
+        baseline: '活动规则散落在一大段 if 嵌套中，改一条要找好几处',
+        target: '每条规则一个函数、数字集中为常量，调整活动只改一行',
+      },
+      {
+        metric: '临界值覆盖',
+        baseline: '只拿一两个“正常”的购物车试一下',
+        target: '98.99 / 99、199.99 / 200 等临界值全部有断言',
+      },
+    ],
+    reviewNotes: [
+      '每个函数只负责一条规则，checkout 只负责按顺序组合它们。以后增加“新人券”，只需新增一个函数，再把它插入组合顺序中。',
+      '计价顺序本身就是业务规则：先打折再判断满减，和先满减再打折，算出的金额不同。把顺序集中写在 checkout 里，比分散在各处更不容易出错。',
+      '每一步都用 round 保留两位小数，避免浮点误差在连续计算中累积；真实的支付系统通常以“分”为单位用整数计算，或者使用 Decimal。',
+      '其他脚本导入 checkout 模块时，if __name__ == "__main__": 下的示例与断言不会执行；学完 pytest 后，可以把这些断言搬进 test_checkout.py。',
+    ],
+    tags: ['函数', '模块', '断言', '计价规则'],
   },
   {
     id: 'py-case-log-archive',
@@ -302,6 +778,30 @@ export const cases: ICaseStudy[] = [
       stdout:
         "跳过无法识别日期的文件：app-latest.log\n归档 3 个文件\n2026-10 ['app-2026-10-30.log']\n2026-11 ['app-2026-11-02.log', 'app-2026-11-28.log']\n保留： ['app-2026-12-13.log', 'app-latest.log', 'readme.txt']\n",
     },
+    dirtyDataScenarios: [
+      {
+        name: '匹配通配符但日期非法的干扰文件',
+        description: '目录中存在 app-latest.log、app-2026-13-99.log 等符合 app-*.log 模式却并非合法日期的文件。',
+        expectedBehavior: '精准捕获 ValueError 打印跳过提示并保留原位，绝不中断后续正常日志归档。',
+      },
+      {
+        name: '非日志文件与当天/临界日日志',
+        description: '目录中混有 readme.txt 以及日期恰好等于 CUTOFF（2026-12-01）的日志。',
+        expectedBehavior: '非 app-*.log 文件分毫不改；等于或晚于 CUTOFF 的近期日志继续留在 logs 目录供线上排查。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '异常文件名容错率',
+        baseline: '遇到 app-latest.log 未捕获异常直接崩溃退出',
+        target: '坏文件名 100% 安全跳过并输出明确告警，其余 3 个历史文件正常归档',
+      },
+      {
+        metric: '误移动非目标文件数',
+        baseline: '用 os.listdir 全量移动误伤说明文档与当月新日志',
+        target: '0 误移（保留区严格剩余 3 个非归档文件）',
+      },
+    ],
     reviewNotes: [
       '截止日期写成常量 CUTOFF 而不是直接使用 date.today()，脚本的行为可重复、可测试；实际部署时可以改为“今天往前 30 天”。',
       '先 sorted 再遍历，处理顺序与输出都稳定；glob 本身返回的顺序取决于文件系统，不能依赖。',
@@ -309,6 +809,75 @@ export const cases: ICaseStudy[] = [
       'Path.rename 在目标已存在时，Windows 上会报错而 Linux 上会直接覆盖；正式使用前应先检查 target.exists() 并决定跳过还是重命名。',
     ],
     tags: ['pathlib', '文件整理', '自动化'],
+  },
+  {
+    id: 'py-case-stock-ledger',
+    subjectId: 'python',
+    title: '小店库存台账：用类与 dataclass 管理商品',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 45,
+    businessContext:
+      '一家文具小店一直用 Excel 记库存：进货、卖货都靠手改数字，月底盘点总对不上，也说不清某件商品的库存是怎么变成现在这个数的。请用 Python 写一个库存台账：商品用 dataclass 表示，台账类负责入库和销售，每一次变动都留下一条流水，库存不足时拒绝出库。',
+    requirements: [
+      '用 @dataclass 定义 Product（编号、名称、单价、库存，库存默认为 0），创建时单价或库存为负数就抛出 ValueError',
+      '用 frozen=True 的 dataclass 定义流水记录 Movement（编号、变动数量、原因），创建后不可修改',
+      'Inventory 类提供 add、stock_in、sell 三个方法：商品编号不能重复，入库和销售数量必须为正数，库存不足时拒绝销售并说明原因',
+      '每次成功的入库或销售都追加一条流水，被拒绝的操作不留下流水',
+      '提供 low_stock(threshold=5) 方法列出需要补货的商品名称，并提供只读属性 total_value 计算库存总值',
+    ],
+    hints: [
+      '库存数字只在 stock_in 和 sell 两个方法里修改，外部代码不直接改 product.stock',
+      '__post_init__ 会在 dataclass 自动生成的 __init__ 执行完后被调用，适合放校验逻辑',
+      '用一个字典按编号保存商品：self._products[product.sku] = product，属性名前的下划线表示“仅供内部使用”',
+      '先检查、后修改：库存不足时先抛出异常，库存数字和流水都不应发生任何变化',
+    ],
+    relatedLessonIds: ['py-classes-objects', 'py-dataclasses'],
+    techStack: ['dataclasses', 'Python 标准库'],
+    starterCode: { language: 'python', filename: 'ledger.py', code: LEDGER_STARTER },
+    solutionCode: { language: 'python', filename: 'ledger.py', code: LEDGER_SOLUTION },
+    expectedOutput: { status: 'success', stdout: '拒绝： 无线鼠标 库存不足：剩 3，要卖 5\n库存预警： [\'无线鼠标\', \'数据线\']\n库存总值： 1410.8\n流水条数： 3 Movement(sku=\'C-03\', change=-18, reason=\'销售\')\n' },
+    dirtyDataScenarios: [
+      {
+        name: '销售数量超过库存',
+        description: '无线鼠标只剩 3 件，却要卖 5 件。',
+        expectedBehavior: '抛出 ValueError 并说明“剩 3，要卖 5”；库存仍然是 3，流水中也不出现这次操作。',
+      },
+      {
+        name: '重复录入同一编号的商品',
+        description: '编号 K-01 的商品被 add 了两次。',
+        expectedBehavior: '第二次 add 抛出 ValueError，原有商品的库存不会被覆盖。',
+      },
+      {
+        name: '用负数入库冒充出库',
+        description: 'stock_in("C-03", -5)。',
+        expectedBehavior: '抛出 ValueError：出库必须走 sell，流水中的原因才可信。',
+      },
+      {
+        name: '创建单价为负的商品',
+        description: 'Product("X-9", "测试品", -1.0)。',
+        expectedBehavior: '__post_init__ 在创建时就拒绝，不合法的商品进不了台账。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '库存变动可追溯',
+        baseline: '在 Excel 中直接改数字，看不出库存是怎么来的',
+        target: '每次变动都有一条不可修改的流水，按流水累加可以重算库存',
+      },
+      {
+        metric: '非法操作拦截',
+        baseline: '卖超、负数入库要到月底盘点才发现',
+        target: '在调用 sell / stock_in 的当下就拒绝并说明原因',
+      },
+    ],
+    reviewNotes: [
+      'Product 主要用来装数据，用 dataclass 省去了手写 __init__ 和 __repr__；Inventory 要守住“库存不能为负”这样的规则，所以写成普通类，把数据和修改它的方法放在一起。',
+      'Movement 设为 frozen=True：流水是已经发生的事实，不应被修改。需要更正时追加一条反向流水，而不是改旧记录。',
+      'sell 先检查再修改，保证失败时什么都没有变化；如果先扣库存再检查，出错时还得手动把库存加回去，很容易遗漏。',
+      'total_value 用 @property 实时计算，而不是保存成一个属性，因此永远和当前库存一致。',
+    ],
+    tags: ['类', 'dataclass', '库存'],
   },
   {
     id: 'py-case-weather-report',
@@ -417,6 +986,76 @@ export const cases: ICaseStudy[] = [
       '只捕获 requests.RequestException：网络与状态码问题按城市降级处理，而代码本身的错误（例如 KeyError）仍会暴露出来。',
     ],
     tags: ['requests', '接口调用', '错误处理'],
+  },
+  {
+    id: 'py-case-store-sales-cleanup',
+    subjectId: 'python',
+    title: '门店销售表清洗与月度汇总',
+    difficulty: 'beginner',
+    track: 'mvp',
+    estimatedMinutes: 60,
+    businessContext:
+      '一家连锁咖啡店的三家门店每月从收银系统导出销售流水，再由店长手工整理后汇总给总部。导出的表格问题不少：门店名称前后带空格，日期有的用横杠有的用斜杠，金额里有千分位逗号甚至乱码，状态大小写不统一，同一笔订单还会被重复导出。请用 pandas 写一段可以每月重复执行的清洗脚本，按门店和月份汇总已支付订单的单数与营业额。',
+    requirements: [
+      '读取 sales.csv，统一门店名称（去掉两端空格）与订单状态（去掉空格并转为小写）',
+      '金额去掉千分位逗号后转换为数字；无法识别的金额视为无效记录剔除，并打印剔除了多少行',
+      '统一日期分隔符后转换为日期类型，并生成“年-月”列',
+      '只统计状态为 paid 的订单，统一格式后删除完全重复的记录',
+      '按门店、月份输出单数与营业额（保留两位小数），并把汇总表保存为 Excel 可以直接打开的 monthly_summary.csv',
+    ],
+    hints: [
+      'pd.read_csv(path, dtype=str) 把所有列先读成文本，清洗时再逐列转换，避免类型被猜错',
+      'pd.to_numeric(..., errors="coerce") 会把无法识别的值变成 NaN，转换后立刻用 isna().sum() 统计数量',
+      '日期先 .str.replace("/", "-")，再 pd.to_datetime(..., format="%Y-%m-%d")，最后用 .dt.strftime("%Y-%m") 得到月份',
+      'groupby(["store", "month"], as_index=False).agg(orders=("amount", "size"), revenue=("amount", "sum"))',
+    ],
+    relatedLessonIds: ['py-pandas-basics', 'py-pandas-cleaning'],
+    techStack: ['pandas'],
+    setupCode: { language: 'python', filename: 'make_sales.py', code: SALES_SETUP },
+    starterCode: { language: 'python', filename: 'clean_sales.py', code: SALES_STARTER },
+    solutionCode: { language: 'python', filename: 'clean_sales.py', code: SALES_SOLUTION },
+    expectedOutput: { status: 'success', stdout: '原始 9 行，金额无法识别 2 行，重复 1 行，进入汇总 5 行\n徐汇店 2026-11 2 单 1427.50 元\n浦东店 2026-12 1 单 450.00 元\n静安店 2026-11 1 单 59.90 元\n静安店 2026-12 1 单 88.00 元\n' },
+    dirtyDataScenarios: [
+      {
+        name: '金额带千分位逗号',
+        description: '“1,299” 被双引号括起来，作为一个完整的字段。',
+        expectedBehavior: '去掉逗号后正确转换为 1299，计入徐汇店 11 月的营业额，而不是被当作无效金额剔除。',
+      },
+      {
+        name: '金额为空或乱码',
+        description: '一行金额为空，一行金额为 abc。',
+        expectedBehavior: '转换为 NaN 后剔除，并在汇总前打印“金额无法识别 2 行”，而不是悄悄当作 0 元。',
+      },
+      {
+        name: '同一笔订单导出两次',
+        description: '静安店 11 月 8 日 59.90 元的订单出现了两行。',
+        expectedBehavior: '统一格式后用 drop_duplicates 删除重复行，营业额只计一次。',
+      },
+      {
+        name: '大小写与空格不统一',
+        description: '状态写成“PAID”，门店写成“静安店 ”和“ 徐汇店”。',
+        expectedBehavior: '统一为 paid 和标准门店名之后再分组，不会多出一个带空格的“静安店 ”分组。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: '可重复执行',
+        baseline: '每月在 Excel 中手工查找替换、删除重复行',
+        target: '新一个月的数据用同一份脚本几秒钟完成清洗与汇总',
+      },
+      {
+        metric: '可对账',
+        baseline: '汇总结果说不清剔除了哪些记录',
+        target: '打印原始行数、无效行数与重复行数，每一步的行数变化都能解释',
+      },
+    ],
+    reviewNotes: [
+      '先用 dtype=str 把所有列按文本读入，pandas 就不会自作主张地猜测类型，清洗的每一步都由你的代码控制。',
+      '无法识别的金额选择剔除而不是填 0：营业额是确定收到的钱，说不清金额的订单应该单独列出来人工核实。',
+      '去重放在统一文本之后，否则“静安店”和“静安店 ”会被当成两家门店，重复订单也删不干净。',
+      '参考输出已用标准库按同一套规则重新计算核对；本站的核对环境没有安装 pandas，这段 pandas 代码没有在本站实际运行。',
+    ],
+    tags: ['pandas', '数据清洗', '分组汇总'],
   },
   {
     id: 'py-case-multi-sheet-cleaning',

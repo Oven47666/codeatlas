@@ -14,6 +14,8 @@ export interface IRunRequest {
   originalCode?: string;
   /** 片段自带的预设输出，Mock 运行器优先使用。 */
   preset?: IPresetOutput;
+  /** 可选前置初始化脚本（如案例自定义的建表与种子数据）。 */
+  setupCode?: string;
   stdin?: string;
   timeoutMs?: number;
   signal?: AbortSignal;

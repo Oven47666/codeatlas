@@ -5,6 +5,7 @@ import {
   addIssue,
   difficultySchema,
   entityIdSchema,
+  optionalTextSchema,
   reportDuplicates,
   tagsSchema,
   textSchema,
@@ -21,6 +22,18 @@ function normalizeCode(code: string): string {
     .join('\n')
     .trim();
 }
+
+export const dirtyDataScenarioSchema = z.strictObject({
+  name: textSchema,
+  description: textSchema,
+  expectedBehavior: textSchema,
+});
+
+export const evaluationMetricSchema = z.strictObject({
+  metric: textSchema,
+  baseline: optionalTextSchema,
+  target: textSchema,
+});
 
 export const caseStudySchema = z
   .strictObject({
@@ -46,6 +59,8 @@ export const caseStudySchema = z
     starterCode: codeFileSchema,
     solutionCode: codeFileSchema,
     expectedOutput: presetOutputSchema.optional(),
+    dirtyDataScenarios: z.array(dirtyDataScenarioSchema).min(1, '提供脏数据场景时至少需要一条').optional(),
+    evaluationMetrics: z.array(evaluationMetricSchema).min(1, '提供量化指标时至少需要一条').optional(),
     reviewNotes: z.array(textSchema).min(1, '至少需要一条解析要点'),
     tags: tagsSchema,
   })

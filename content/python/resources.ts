@@ -370,6 +370,38 @@ const officialSites: IResourceLink[] = [
     tags: ['官方文档', '数据应用'],
     verification: OFFICIAL,
   },
+  {
+    id: 'res-openai-api-docs',
+    title: 'OpenAI Platform 官方文档（Python SDK 与结构化输出）',
+    author: 'OpenAI',
+    language: 'en',
+    type: 'docs',
+    platform: 'website',
+    subjectIds: ['python'],
+    url: 'https://platform.openai.com/docs/',
+    reason: '大模型 API 调用、Structured Outputs、Function Calling 与速率限制重试机制的一手规范参考。',
+    status: 'verified',
+    stability: 'volatile',
+    lastVerifiedAt: '2026-12',
+    tags: ['官方文档', 'LLM', 'Tool Calling'],
+    verification: OFFICIAL,
+  },
+  {
+    id: 'res-anthropic-docs',
+    title: 'Anthropic Claude 开发者文档与 Prompt Engineering 指南',
+    author: 'Anthropic',
+    language: 'en',
+    type: 'docs',
+    platform: 'website',
+    subjectIds: ['python'],
+    url: 'https://docs.anthropic.com/',
+    reason: '系统讲解提示词工程、Tool Use 安全边界、构建高效确定性工作流与 Agent 架构的工程指南。',
+    status: 'verified',
+    stability: 'volatile',
+    lastVerifiedAt: '2026-12',
+    tags: ['官方文档', 'LLM', 'Agent', 'Eval'],
+    verification: OFFICIAL,
+  },
 ];
 
 const chineseVideos: IResourceLink[] = [
@@ -525,6 +557,10 @@ const englishVideos: IResourceLink[] = [
     '一次讲完数组创建、索引切片、数学运算、广播与线性代数，适合系统补齐 NumPy 基础。', ['视频课', '数值计算']),
   youtube('res-py-video-fcc-fastapi', 'freeCodeCamp', 'FastAPI 完整课程', 'freeCodeCamp Python API Development FastAPI Course',
     '长篇项目课：从路由、Pydantic 校验讲到 PostgreSQL、SQLAlchemy、认证与部署。', ['视频课', 'Web']),
+  youtube('res-py-video-arjan-llm-structured', 'ArjanCodes', '在 Python 中用 Pydantic 构建可靠的大模型应用', 'ArjanCodes Python LLM Pydantic structured output',
+    '从软件工程视角演示如何给不可靠的大模型输出套上类型安全校验、重试与评测防线。', ['视频课', 'LLM', 'Pydantic']),
+  youtube('res-py-video-dave-ebelaar-ai-patterns', 'Dave Ebbelaar', '纯 Python 构建生产级 AI 工作流（无重型框架）', 'Dave Ebbelaar Building AI Agents in Pure Python',
+    '不依赖黑盒封装框架，用几十行纯 Python + Pydantic 拆清 API 调用、结构化输出、Tool Calling 与条件路由。', ['视频课', 'LLM', '工作流']),
 ];
 
 export const resources: IResourceLink[] = [...officialSites, ...chineseVideos, ...coreyVideos, ...englishVideos];

@@ -153,6 +153,30 @@ export const cases: ICaseStudy[] = [
       status: 'success',
       stdout: 'res-tpl-commonmark-help：通过\nres-tpl-markdown-crash-course：通过\nres-tpl-gfm-spec：通过\n',
     },
+    dirtyDataScenarios: [
+      {
+        name: '把平台搜索结果页当成已核验直链',
+        description: 'status 写成 verified，但 url 指向 YouTube 或 B 站搜索结果页。',
+        expectedBehavior: 'Schema 直接拦截报错，要求改为 needs_link 并填写精确 searchQuery。',
+      },
+      {
+        name: 'needs_link 却夹带未核验的视频直链',
+        description: 'status 为 needs_link，但 url 填入了未经人工核对的具体视频地址。',
+        expectedBehavior: 'Schema 拒绝未核验直链，仅允许留空 url 或填写平台标准搜索页。',
+      },
+    ],
+    evaluationMetrics: [
+      {
+        metric: 'Schema 校验通过率',
+        baseline: '0 / 3 条通过',
+        target: '3 / 3 条全部通过（0 错误）',
+      },
+      {
+        metric: '未核验直链残留数',
+        baseline: '2 条违规链接',
+        target: '0 条伪造或未核验直链',
+      },
+    ],
     reviewNotes: [
       'verified 表示“有人确认过这个链接就是这份资料”，因此必须是 https 直链，并且不能是搜索页。',
       '具体某一集视频在核对之前写成 needs_link：卡片照样可以使用，按钮会打开平台搜索页，以后核对过再回填直链。',

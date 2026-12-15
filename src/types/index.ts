@@ -7,6 +7,7 @@ export * from './rules';
 export * from './code';
 export * from './subject';
 export * from './module';
+export * from './pedagogy';
 export * from './lesson';
 export * from './resource';
 export * from './case-study';

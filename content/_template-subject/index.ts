@@ -1,6 +1,7 @@
 import { defineSubjectPackage } from '@/types';
 import { cases } from './cases';
 import { cheatsheets } from './cheatsheets';
+import { glossary } from './glossary';
 import { deepLessons } from './lessons/deep';
 import { startLessons } from './lessons/start';
 import { resources } from './resources';
@@ -21,4 +22,5 @@ export default defineSubjectPackage({
   cases,
   cheatsheets,
   resources,
+  glossary,
 });

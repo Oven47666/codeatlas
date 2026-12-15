@@ -34,6 +34,8 @@ export const modules: IModule[] = [
     summary: '最小要求路线的第一个模块：认识知识页的结构，学会编写资料条目。',
     track: 'mvp',
     outcomes: ['能说出知识页每个区块来自哪个字段', '能写出符合防幻觉规则的资料条目'],
+    // 阶段综合实战：学完这个阶段后独立完成的小项目，必须是本学科的 mvp 案例，一个案例只对应一个阶段。
+    capstoneCaseId: 'tpl-case-resource-fix',
   },
   {
     id: 'tpl-mod-deep',

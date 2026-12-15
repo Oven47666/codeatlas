@@ -14,6 +14,8 @@ export interface ICodeRunner {
   readonly id: string;
   readonly capabilities: IRunnerCapabilities;
   supports(language: CodeLanguage): boolean;
+  /** 该语言是否支持在当前运行器中真实动态执行（用于决定是否开启可编辑试运行沙盒）。 */
+  supportsRealExecution?(language: CodeLanguage): boolean;
   /** 执行代码。实现不得抛错：失败、超时、取消、不支持都通过 IRunResult.status 表达。 */
   run(request: IRunRequest): Promise<IRunResult>;
   dispose?(): void;

@@ -11,6 +11,9 @@ import { buildLessonOutline, LESSON_SECTIONS, RESERVED_SECTION_IDS } from '../le
 import { extractHeadings } from '../article/headings';
 import { buildNavTree } from '../nav/nav-tree';
 import { findResumeLesson } from '../nav/resume';
+import { DEFAULT_SEARCH_FILTERS, SearchEngine } from '../search/search-engine';
+import { buildSearchDocuments } from '../search/search-index';
+import { makeDemoPackage } from '../../test-fixtures/demo-package';
 
 /** 阶段 2 界面背后的纯逻辑：用真实的 Python / SQL 内容包做回归。 */
 const index = buildCatalogIndex(assembleCatalog([pythonPackage, sqlPackage]));
@@ -106,10 +109,25 @@ describe('知识页大纲', () => {
     if (!lesson) throw new Error('缺少 sql-select-basics');
     const headings = extractHeadings('## 代码示例\n\n### lesson-code\n\n## WHERE：过滤行', { reservedIds: RESERVED_SECTION_IDS });
     const outline = buildLessonOutline(lesson, headings);
-    expect(outline[0]).toEqual({ id: LESSON_SECTIONS.explain.id, text: '图文讲解', level: 1 });
-    expect(outline.slice(1, 4).map((item) => item.level)).toEqual([2, 3, 2]);
+    // 已补齐教学设计的知识点先显示“学前导读”，正文标题紧跟在“图文讲解”之下
+    expect(outline[0]).toEqual({ id: LESSON_SECTIONS.primer.id, text: LESSON_SECTIONS.primer.title, level: 1 });
+    expect(outline[1]).toEqual({ id: LESSON_SECTIONS.explain.id, text: '图文讲解', level: 1 });
+    expect(outline.slice(2, 5).map((item) => item.level)).toEqual([2, 3, 2]);
     expect(headings.map((heading) => heading.id)).toContain('lesson-code-1');
     expect(new Set(outline.map((item) => item.id)).size).toBe(outline.length);
+  });
+
+  it('包含 aiGuidance 与 debugChallenge 时自动纳入大纲与离线检索索引', () => {
+    const demoIndex = buildCatalogIndex(assembleCatalog([makeDemoPackage()]));
+    const demoLesson = demoIndex.lessonById.get('demo-basics');
+    if (!demoLesson) throw new Error('缺少 demo-basics');
+    const outline = buildLessonOutline(demoLesson, []);
+    expect(outline.map((item) => item.id)).toContain(LESSON_SECTIONS.aiGuidance.id);
+    expect(outline.map((item) => item.id)).toContain(LESSON_SECTIONS.debugChallenge.id);
+
+    const engine = new SearchEngine(buildSearchDocuments(demoIndex));
+    expect(engine.search('修复未闭合的字符串打印', DEFAULT_SEARCH_FILTERS).map((hit) => hit.doc.id)).toContain('debug:demo-basics');
+    expect(engine.search('空订单列表', DEFAULT_SEARCH_FILTERS).map((hit) => hit.doc.id)).toContain('case:demo-case-loops');
   });
 });
 
@@ -140,8 +158,11 @@ describe('聚合页筛选', () => {
       expect(ids).toEqual(expect.arrayContaining(['py-case-order-summary', 'sql-case-city-sales']));
     }
     expect(filterCases(index.catalog.cases, index.subjectById, { subjectId: 'sql', track: 'mvp', keyword: '' }).map((item) => item.id)).toEqual([
+      'sql-case-library-schema',
+      'sql-case-restock-list',
       'sql-case-city-sales',
       'sql-case-customer-orders',
+      'sql-case-member-points',
     ]);
   });
 

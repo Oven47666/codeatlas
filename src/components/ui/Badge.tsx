@@ -5,9 +5,11 @@ import {
   PRIORITY_LABELS,
   RESOURCE_LANGUAGE_LABELS,
   RESOURCE_LANGUAGE_NAMES,
+  STABILITY_DESCRIPTIONS,
+  STABILITY_LABELS,
   TRACK_SHORT_LABELS,
 } from '@/lib/labels';
-import type { Difficulty, Priority, ResourceLanguage, TrackId } from '@/types';
+import type { Difficulty, KnowledgeStability, Priority, ResourceLanguage, TrackId } from '@/types';
 
 /**
  * 徽章色板（与设计令牌对应）：
@@ -81,6 +83,29 @@ export function LanguageBadge({ language }: { language: ResourceLanguage }) {
   return (
     <Badge tone={language === 'zh' ? 'accent' : 'neutral'} title={`${RESOURCE_LANGUAGE_NAMES[language]}资料`}>
       [{RESOURCE_LANGUAGE_LABELS[language]}]
+    </Badge>
+  );
+}
+
+export const STABILITY_TONES: Record<KnowledgeStability, BadgeTone> = {
+  evergreen: 'mvp',
+  evolving: 'accent',
+  volatile: 'eco',
+};
+
+/** 知识保鲜度徽标：常青底层 / 演进生态 / 高频变动 + 可选复核月份。 */
+export function StabilityBadge({
+  stability = 'evergreen',
+  lastVerifiedAt,
+}: {
+  stability?: KnowledgeStability | undefined;
+  lastVerifiedAt?: string | undefined;
+}) {
+  const label = STABILITY_LABELS[stability];
+  const text = lastVerifiedAt ? `${label} · ${lastVerifiedAt} 复核` : label;
+  return (
+    <Badge tone={STABILITY_TONES[stability]} title={STABILITY_DESCRIPTIONS[stability]}>
+      {text}
     </Badge>
   );
 }

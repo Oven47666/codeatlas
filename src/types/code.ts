@@ -1,4 +1,5 @@
 import type { CodeLanguage, SnippetId } from './common';
+import type { ILineNote } from './pedagogy';
 
 /** 代码变体类型：neutral = 普通示例；bad / good = 错误写法与推荐写法；dialect = 多数据库方言等平行写法。 */
 export const CODE_VARIANT_KINDS = ['neutral', 'bad', 'good', 'dialect'] as const;
@@ -52,6 +53,8 @@ export interface ICodeVariant extends ICodeFile {
   explanation?: string;
   /** 存在时代码区显示“模拟运行”按钮。 */
   preset?: IPresetOutput;
+  /** 代码逐行解析：每行为什么存在、删掉会怎样（按行号升序，范围不重叠）。 */
+  lineNotes?: ILineNote[];
 }
 
 /** 可复制代码片段：知识点代码区与速查表共用的结构。 */

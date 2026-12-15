@@ -1,8 +1,11 @@
-import { Clock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Clock, Hammer } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CodeBlock } from '@/components/code/CodeBlock';
-import { RunButton, RunOutputPanel, useCodeRun } from '@/components/code/RunOutput';
-import { DifficultyBadge, TrackBadge } from '@/components/ui/Badge';
+import { EditTrialToggleButton, LiveTrialEditor, RunButton, RunOutputPanel, useCodeRun } from '@/components/code/RunOutput';
+import { useCatalog } from '@/app/catalog-context';
+import { capstoneLabel } from '@/components/lesson/Pedagogy';
+import { Badge, DifficultyBadge, TrackBadge } from '@/components/ui/Badge';
+import { getStageNumber } from '@/features/catalog/catalog-index';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { formatMinutes } from '@/lib/labels';
 import type { ICaseStudy } from '@/types';
@@ -30,16 +33,86 @@ function CollapsedBlock({ title, hint, children }: { title: string; hint: string
   );
 }
 
+function StarterCode({ caseStudy }: { caseStudy: ICaseStudy }) {
+  const sourceKey = `case-starter:${caseStudy.id}`;
+  const source = useMemo(
+    () => ({
+      language: caseStudy.starterCode.language,
+      code: caseStudy.starterCode.code,
+      sourceKey,
+      setupCode: caseStudy.setupCode?.code,
+    }),
+    [caseStudy.starterCode.language, caseStudy.starterCode.code, caseStudy.setupCode?.code, sourceKey],
+  );
+  const { state, isLive, run, reset } = useCodeRun(source);
+  const [editing, setEditing] = useState(false);
+  const [draftCode, setDraftCode] = useState(caseStudy.starterCode.code);
+
+  useEffect(() => {
+    setDraftCode(caseStudy.starterCode.code);
+    setEditing(false);
+  }, [sourceKey, caseStudy.starterCode.code]);
+
+  if (!isLive) {
+    return (
+      <CodeBlock
+        code={caseStudy.starterCode.code}
+        language={caseStudy.starterCode.language}
+        filename={caseStudy.starterCode.filename}
+      />
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-line">
+      <CodeBlock
+        bare
+        code={caseStudy.starterCode.code}
+        language={caseStudy.starterCode.language}
+        filename={caseStudy.starterCode.filename}
+        toolbar={
+          <>
+            <EditTrialToggleButton active={editing} onToggle={() => setEditing((value) => !value)} />
+            <RunButton
+              running={state.phase === 'running'}
+              live
+              language={caseStudy.starterCode.language}
+              onRun={() => run(editing ? draftCode : caseStudy.starterCode.code)}
+            />
+          </>
+        }
+      />
+      {editing && (
+        <LiveTrialEditor
+          language={caseStudy.starterCode.language}
+          originalCode={caseStudy.starterCode.code}
+          draftCode={draftCode}
+          running={state.phase === 'running'}
+          onChangeDraft={setDraftCode}
+          onRunDraft={() => run(draftCode)}
+          onResetDraft={() => {
+            setDraftCode(caseStudy.starterCode.code);
+            reset();
+          }}
+        />
+      )}
+      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} />}
+    </div>
+  );
+}
+
 function SolutionCode({ caseStudy }: { caseStudy: ICaseStudy }) {
-  const source = caseStudy.expectedOutput
-    ? {
-        language: caseStudy.solutionCode.language,
-        code: caseStudy.solutionCode.code,
-        sourceKey: `case:${caseStudy.id}`,
-        preset: caseStudy.expectedOutput,
-      }
-    : null;
-  const { state, run, reset } = useCodeRun(source);
+  const source = useMemo(
+    () => ({
+      language: caseStudy.solutionCode.language,
+      code: caseStudy.solutionCode.code,
+      sourceKey: `case:${caseStudy.id}`,
+      preset: caseStudy.expectedOutput,
+      setupCode: caseStudy.setupCode?.code,
+    }),
+    [caseStudy.id, caseStudy.solutionCode.language, caseStudy.solutionCode.code, caseStudy.expectedOutput, caseStudy.setupCode?.code],
+  );
+  const { state, isLive, canRun, run, reset } = useCodeRun(source);
   return (
     <div className="overflow-hidden rounded-lg border border-line">
       <CodeBlock
@@ -47,7 +120,16 @@ function SolutionCode({ caseStudy }: { caseStudy: ICaseStudy }) {
         code={caseStudy.solutionCode.code}
         language={caseStudy.solutionCode.language}
         filename={caseStudy.solutionCode.filename}
-        toolbar={source ? <RunButton running={state.phase === 'running'} onRun={run} /> : undefined}
+        toolbar={
+          canRun ? (
+            <RunButton
+              running={state.phase === 'running'}
+              live={isLive}
+              language={caseStudy.solutionCode.language}
+              onRun={() => run()}
+            />
+          ) : undefined
+        }
       />
       {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} />}
     </div>
@@ -57,9 +139,17 @@ function SolutionCode({ caseStudy }: { caseStudy: ICaseStudy }) {
 /** 实战案例：业务背景、需求、起始代码；思考提示、参考答案与复盘默认折叠。 */
 export function CaseStudyView({ caseStudy, headingLevel = 3 }: { caseStudy: ICaseStudy; headingLevel?: 2 | 3 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const index = useCatalog();
+  const stageModule = index.capstoneModuleByCase.get(caseStudy.id);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
+        {stageModule && (
+          <Badge tone="mvp" title={`学完「${stageModule.title}」阶段后独立完成的综合项目`}>
+            <Hammer size={11} aria-hidden />
+            {capstoneLabel(getStageNumber(index, stageModule))}
+          </Badge>
+        )}
         <TrackBadge track={caseStudy.track} />
         <DifficultyBadge difficulty={caseStudy.difficulty} />
         <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
@@ -90,6 +180,51 @@ export function CaseStudyView({ caseStudy, headingLevel = 3 }: { caseStudy: ICas
         </div>
       </Block>
 
+      {caseStudy.dirtyDataScenarios && caseStudy.dirtyDataScenarios.length > 0 && (
+        <Block title="脏数据与边界验收清单">
+          <ul className="grid gap-2.5 sm:grid-cols-2">
+            {caseStudy.dirtyDataScenarios.map((scenario) => (
+              <li key={scenario.name} className="rounded-lg border border-line bg-surface p-3">
+                <p className="text-[13.5px] font-semibold text-ink">{scenario.name}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
+                  <span className="font-medium text-eco">异常输入：</span>
+                  {scenario.description}
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink">
+                  <span className="font-medium text-mvp">期望处理：</span>
+                  {scenario.expectedBehavior}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
+
+      {caseStudy.evaluationMetrics && caseStudy.evaluationMetrics.length > 0 && (
+        <Block title="量化对比与验收指标">
+          <div className="scrollbar-thin overflow-x-auto rounded-lg border border-line bg-surface">
+            <table className="w-full border-collapse text-[13.5px]">
+              <thead className="bg-subtle/60 text-left text-[12.5px] text-ink-muted">
+                <tr>
+                  <th className="px-3 py-2 font-medium">验收指标</th>
+                  <th className="px-3 py-2 font-medium">脆弱基线 / 常见反模式</th>
+                  <th className="px-3 py-2 font-medium">目标达标线</th>
+                </tr>
+              </thead>
+              <tbody>
+                {caseStudy.evaluationMetrics.map((item) => (
+                  <tr key={item.metric} className="border-t border-line align-top">
+                    <td className="px-3 py-2 font-medium text-ink">{item.metric}</td>
+                    <td className="px-3 py-2 text-ink-muted">{item.baseline ?? '—'}</td>
+                    <td className="px-3 py-2 font-medium text-mvp">{item.target}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Block>
+      )}
+
       {caseStudy.setupCode && (
         <Block title="准备数据">
           <CodeBlock
@@ -101,11 +236,7 @@ export function CaseStudyView({ caseStudy, headingLevel = 3 }: { caseStudy: ICas
       )}
 
       <Block title="起始代码">
-        <CodeBlock
-          code={caseStudy.starterCode.code}
-          language={caseStudy.starterCode.language}
-          filename={caseStudy.starterCode.filename}
-        />
+        <StarterCode caseStudy={caseStudy} />
       </Block>
 
       <div className="mt-5">

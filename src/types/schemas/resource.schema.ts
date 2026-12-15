@@ -13,8 +13,10 @@ import {
   entityIdSchema,
   httpsUrlSchema,
   isoDateSchema,
+  isoYearMonthSchema,
   optionalTextSchema,
   reportDuplicates,
+  stabilitySchema,
   tagsSchema,
   textSchema,
 } from './primitives';
@@ -45,6 +47,8 @@ export const resourceLinkSchema = z
     searchQuery: z.string().trim().max(CONTENT_LIMITS.searchQueryMaxLength).optional(),
     reason: textSchema,
     status: z.enum(RESOURCE_STATUSES),
+    stability: stabilitySchema.optional(),
+    lastVerifiedAt: isoYearMonthSchema.optional(),
     tags: tagsSchema,
     verification: resourceVerificationSchema.optional(),
   })

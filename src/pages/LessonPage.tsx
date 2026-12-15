@@ -11,6 +11,8 @@ import { CaseStudyView } from '@/components/case/CaseStudyView';
 import { CodeSnippetView } from '@/components/code/CodeSnippetView';
 import { LessonNotes } from '@/components/progress/LessonNotes';
 import {
+  AiGuidanceCard,
+  DebugChallengeCard,
   LessonChecklist,
   LessonHeader,
   LessonPager,
@@ -19,11 +21,18 @@ import {
   SectionHeading,
   TrackMismatchNotice,
 } from '@/components/lesson/LessonParts';
+import { KnowledgeConnectionsView, LessonPrimer, StageCapstoneCard } from '@/components/lesson/Pedagogy';
 import { ResourceCard } from '@/components/resource/ResourceCard';
 import { EmptyState, useDocumentTitle } from '@/components/ui/Page';
 import { extractHeadings } from '@/features/article/headings';
-import { getAdjacentLessons, getLessonTracks, lessonSlugKey } from '@/features/catalog/catalog-index';
-import { buildLessonOutline, LESSON_SECTIONS, RESERVED_SECTION_IDS } from '@/features/lesson/lesson-outline';
+import {
+  getAdjacentLessons,
+  getLessonTracks,
+  getStageNumber,
+  isLastLessonOfModule,
+  lessonSlugKey,
+} from '@/features/catalog/catalog-index';
+import { buildLessonOutline, hasLessonPrimer, LESSON_SECTIONS, RESERVED_SECTION_IDS } from '@/features/lesson/lesson-outline';
 import { casePath, snippetAnchorId } from '@/lib/routes';
 import type { ILesson, IResourceLink, IResourceRef, LanguageFilter } from '@/types';
 import { NotFoundPage } from './NotFoundPage';
@@ -147,7 +156,13 @@ export function LessonPage() {
   if (!lesson) return <NotFoundPage message={`没有找到知识点「${lessonSlug}」。`} />;
 
   const tracks = getLessonTracks(index, lesson.id);
-  const { previous, next } = getAdjacentLessons(index, lesson, tracks.includes(state.track) ? state.track : 'full');
+  const pagerTrack = tracks.includes(state.track) ? state.track : 'full';
+  const { previous, next } = getAdjacentLessons(index, lesson, pagerTrack);
+  const module = index.moduleById.get(lesson.moduleId);
+  const capstone =
+    module?.capstoneCaseId && isLastLessonOfModule(index, lesson, pagerTrack)
+      ? index.caseById.get(module.capstoneCaseId)
+      : undefined;
   const cases = lesson.caseIds.map((id) => index.caseById.get(id)).filter((item) => item !== undefined);
   const hasResources = lesson.videos.length + lesson.references.length > 0;
 
@@ -156,6 +171,18 @@ export function LessonPage() {
       <article className="min-w-0 flex-1">
         <TrackMismatchNotice tracks={tracks} />
         <LessonHeader lesson={lesson} tracks={tracks} />
+
+        {hasLessonPrimer(lesson) && (
+          <section aria-labelledby={LESSON_SECTIONS.primer.id} className="mb-14">
+            <SectionHeading
+              id={LESSON_SECTIONS.primer.id}
+              aside={<span className="text-[12.5px] text-ink-faint">先弄懂比方和生词，再读正文会轻松很多</span>}
+            >
+              {LESSON_SECTIONS.primer.title}
+            </SectionHeading>
+            <LessonPrimer lesson={lesson} />
+          </section>
+        )}
 
         <section aria-labelledby={LESSON_SECTIONS.explain.id}>
           <SectionHeading id={LESSON_SECTIONS.explain.id}>{LESSON_SECTIONS.explain.title}</SectionHeading>
@@ -167,7 +194,7 @@ export function LessonPage() {
             </div>
           )}
           {article.status === 'ready' && (
-            <MarkdownArticle markdown={article.markdown} reservedIds={RESERVED_SECTION_IDS} track={state.track} />
+            <MarkdownArticle markdown={article.markdown} reservedIds={RESERVED_SECTION_IDS} track={state.track} lessonId={lesson.id} />
           )}
           {article.status === 'planned' && (
             <EmptyState title="图文讲解正在撰写">
@@ -186,10 +213,22 @@ export function LessonPage() {
           <PitfallList pitfalls={lesson.pitfalls} />
         </section>
 
+        {lesson.aiGuidance && (
+          <section aria-labelledby={LESSON_SECTIONS.aiGuidance.id} className="mt-14">
+            <SectionHeading
+              id={LESSON_SECTIONS.aiGuidance.id}
+              aside={<span className="text-[12.5px] text-ink-faint">把约束写进提示词，用验收口诀守住最后一道关</span>}
+            >
+              {LESSON_SECTIONS.aiGuidance.title}
+            </SectionHeading>
+            <AiGuidanceCard guidance={lesson.aiGuidance} />
+          </section>
+        )}
+
         <section aria-labelledby={LESSON_SECTIONS.code.id} className="mt-14">
           <SectionHeading
             id={LESSON_SECTIONS.code.id}
-            aside={<span className="text-[12.5px] text-ink-faint">离线模式下“模拟运行”回放预先写好的真实输出</span>}
+            aside={<span className="text-[12.5px] text-ink-faint">SQL 支持本地内存沙盒真运行，其余语言回放预设真实输出</span>}
           >
             {LESSON_SECTIONS.code.title}
           </SectionHeading>
@@ -199,6 +238,15 @@ export function LessonPage() {
             ))}
           </div>
         </section>
+
+        {lesson.debugChallenge && (
+          <section aria-labelledby={LESSON_SECTIONS.debugChallenge.id} className="mt-14">
+            <SectionHeading id={LESSON_SECTIONS.debugChallenge.id}>
+              {LESSON_SECTIONS.debugChallenge.title}
+            </SectionHeading>
+            <DebugChallengeCard challenge={lesson.debugChallenge} />
+          </section>
+        )}
 
         {hasResources && (
           <section aria-labelledby={LESSON_SECTIONS.resources.id} className="mt-14">
@@ -227,6 +275,13 @@ export function LessonPage() {
           </section>
         )}
 
+        {lesson.connections && (
+          <section aria-labelledby={LESSON_SECTIONS.connections.id} className="mt-14">
+            <SectionHeading id={LESSON_SECTIONS.connections.id}>{LESSON_SECTIONS.connections.title}</SectionHeading>
+            <KnowledgeConnectionsView connections={lesson.connections} />
+          </section>
+        )}
+
         <section aria-labelledby={LESSON_SECTIONS.checklist.id} className="mt-14">
           <SectionHeading id={LESSON_SECTIONS.checklist.id}>{LESSON_SECTIONS.checklist.title}</SectionHeading>
           <LessonChecklist lesson={lesson} />
@@ -236,6 +291,10 @@ export function LessonPage() {
           <SectionHeading id={LESSON_SECTIONS.notes.id}>{LESSON_SECTIONS.notes.title}</SectionHeading>
           <LessonNotes key={lesson.id} lessonId={lesson.id} />
         </section>
+
+        {module && capstone && (
+          <StageCapstoneCard module={module} caseStudy={capstone} stageNumber={getStageNumber(index, module)} />
+        )}
 
         <LessonPager previous={previous} next={next} />
       </article>

@@ -4,17 +4,31 @@ import { CONTENT_LIMITS, CONTENT_PATH_PATTERN } from '../rules';
 import { codeSnippetSchema } from './code.schema';
 import {
   addIssue,
+  codeLanguageSchema,
+  codeSchema,
   difficultySchema,
   entityIdSchema,
+  isoYearMonthSchema,
   optionalTextSchema,
   orderSchema,
   prioritySchema,
   reportDuplicates,
+  stabilitySchema,
   tagsSchema,
   textSchema,
 } from './primitives';
+import { depthItemSchema, knowledgeConnectionsSchema, plainIntroSchema } from './pedagogy.schema';
 
 const limits = CONTENT_LIMITS;
+
+function normalizeCodeText(code: string): string {
+  return code
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
+    .trim();
+}
 
 export const pitfallSchema = z.strictObject({
   title: textSchema,
@@ -32,6 +46,27 @@ export const resourceRefSchema = z.strictObject({
   focus: optionalTextSchema,
 });
 
+export const aiGuidanceSchema = z.strictObject({
+  specPrompt: textSchema,
+  commonAiTraps: z.array(textSchema).min(1, '至少需要 1 条 AI 常见暗坑').max(8),
+  reviewChecklist: z.array(textSchema).min(1, '至少需要 1 条人工验收口诀').max(8),
+});
+
+export const debugChallengeSchema = z
+  .strictObject({
+    title: textSchema,
+    buggyCode: codeSchema,
+    language: codeLanguageSchema,
+    hint: textSchema,
+    fixedCode: codeSchema,
+    explanation: textSchema,
+  })
+  .superRefine((challenge, ctx) => {
+    if (normalizeCodeText(challenge.buggyCode) === normalizeCodeText(challenge.fixedCode)) {
+      addIssue(ctx, ['fixedCode'], '修复后代码不能与带暗坑的问题代码完全相同');
+    }
+  });
+
 export const lessonSchema = z
   .strictObject({
     id: entityIdSchema,
@@ -42,6 +77,10 @@ export const lessonSchema = z
     title: textSchema,
     summary: textSchema,
     keyTakeaway: textSchema,
+    plainIntro: plainIntroSchema.optional(),
+    keyTerms: z.array(entityIdSchema).min(1).max(8, '开课前的生词最多 8 个，再多说明这一课拆得不够细').optional(),
+    depthGuide: z.array(depthItemSchema).min(2, '学习深度清单至少需要 2 项').max(12).optional(),
+    connections: knowledgeConnectionsSchema.optional(),
     difficulty: difficultySchema,
     estimatedMinutes: z
       .number()
@@ -49,6 +88,8 @@ export const lessonSchema = z
       .min(limits.estimatedMinutes.min)
       .max(limits.estimatedMinutes.max),
     priority: prioritySchema,
+    stability: stabilitySchema.optional(),
+    lastVerifiedAt: isoYearMonthSchema.optional(),
     tags: tagsSchema.min(1, '至少需要一个标签（用于检索）'),
     prerequisites: z.array(entityIdSchema),
     contentStatus: z.enum(CONTENT_STATUSES),
@@ -67,6 +108,8 @@ export const lessonSchema = z
       .array(pitfallSchema)
       .min(limits.pitfalls.min, `至少需要 ${limits.pitfalls.min} 条避坑说明`)
       .max(limits.pitfalls.max),
+    aiGuidance: aiGuidanceSchema.optional(),
+    debugChallenge: debugChallengeSchema.optional(),
     checklist: z
       .array(checklistItemSchema)
       .min(limits.checklist.min, `自检清单需要 ${limits.checklist.min}-${limits.checklist.max} 条`)
@@ -88,6 +131,24 @@ export const lessonSchema = z
     }
     reportDuplicates(ctx, ['prerequisites'], lesson.prerequisites, '前置知识点');
     reportDuplicates(ctx, ['caseIds'], lesson.caseIds, '案例 ID ');
+    if (lesson.keyTerms) reportDuplicates(ctx, ['keyTerms'], lesson.keyTerms, '术语 ID ');
+    if (lesson.depthGuide) {
+      reportDuplicates(
+        ctx,
+        ['depthGuide'],
+        lesson.depthGuide.map((item) => item.topic),
+        '学习深度条目',
+      );
+      if (!lesson.depthGuide.some((item) => item.depth === 'master')) {
+        addIssue(ctx, ['depthGuide'], '学习深度清单至少要有一项“必须掌握”(master)，否则学习者不知道本课的重点');
+      }
+    }
+    lesson.connections?.buildsOn.forEach((link, index) => {
+      if (link.lessonId === lesson.id) addIssue(ctx, ['connections', 'buildsOn', index, 'lessonId'], '知识关联不能指向自身');
+    });
+    lesson.connections?.usedIn.forEach((link, index) => {
+      if (link.lessonId === lesson.id) addIssue(ctx, ['connections', 'usedIn', index, 'lessonId'], '知识关联不能指向自身');
+    });
     reportDuplicates(
       ctx,
       ['checklist'],

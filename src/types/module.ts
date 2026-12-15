@@ -1,4 +1,4 @@
-import type { ModuleId, SubjectId, TrackId } from './common';
+import type { CaseId, ModuleId, SubjectId, TrackId } from './common';
 
 /**
  * 知识阶段模块。
@@ -19,4 +19,9 @@ export interface IModule {
   track: TrackId;
   /** 阶段学习成果，用于路线卡片展示。 */
   outcomes: string[];
+  /**
+   * 阶段综合实战：学完本阶段后独立完成的小项目（同学科案例 ID）。
+   * 案例只能被一个模块用作阶段实战；mvp 模块必须引用 mvp 案例。
+   */
+  capstoneCaseId?: CaseId;
 }

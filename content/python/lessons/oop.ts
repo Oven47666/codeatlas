@@ -11,12 +11,38 @@ export const oopLessons: ILesson[] = [
     summary: '类是创建对象的模板：__init__ 初始化实例属性，方法通过 self 读写这个实例的数据，@property 提供按需计算的属性。',
     keyTakeaway:
       '当一组数据总是和操作它的函数一起出现时，就把它们组织成类；实例属性在 __init__ 中定义，类属性只放所有实例共享的常量。',
+    plainIntro: {
+      analogy: '类像一份“购物车设计图纸”，实例是按图纸造出来的真实购物车：张三的购物车和李四的购物车各自装着自己的商品（self.items），互不串货；方法则是每辆车自带的“加商品”“算总价”按钮。',
+      definition: 'class 把相关的数据（属性）与操作数据的函数（方法）封装在一起；__init__ 在创建实例时初始化各自独立的实例属性，self 指向当前正在操作的那个实例，@property 把无参计算方法伪装成只读属性。',
+    },
+    keyTerms: ['py-term-method', 'py-term-function', 'py-term-variable', 'py-term-dict'],
+    depthGuide: [
+      { topic: '定义带 __init__ 和实例方法的类，理解 self 的含义', depth: 'master', note: '知道 cart.add(...) 会自动把 cart 当作第一个参数传给 self' },
+      { topic: '实例属性与类属性的区别（绝不把可变列表/字典放进类属性）', depth: 'master', note: '避免所有实例共享同一个容器导致跨对象串数据' },
+      { topic: '@property 按需计算派生属性（如 cart.total）', depth: 'understand', note: '避免把衍生值存成静态字段导致更新滞后' },
+      { topic: '特殊魔术方法（__repr__、__eq__、__len__）与 @classmethod', depth: 'lookup', note: '需要自定义打印格式或替代构造函数时查阅文档' },
+      { topic: '把一堆散落的字典操作重构为清晰的领域类', depth: 'delegate', note: '先跟 AI 约定类的核心状态不变量与公开方法列表，再让它生成并配合单测验收' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'py-functions', relation: '类中的方法本质上就是第一个参数为 self 的函数' },
+        { lessonId: 'py-dict-set', relation: '实例内部常使用字典或列表保存业务状态（如购物车明细）' },
+      ],
+      usedIn: [
+        { scenario: '用 @dataclass 省掉手写 __init__、__repr__ 与 __eq__ 的样板代码', lessonId: 'py-dataclasses' },
+        { scenario: '阶段综合实战：用类封装商品库存台账的入库、出库与余额校验', caseId: 'py-case-stock-ledger' },
+        { scenario: '进阶学习组合优于继承与抽象基类设计', lessonId: 'py-inheritance-composition' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 45,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['class', '对象', '__init__', 'self', 'property'],
     prerequisites: ['py-functions', 'py-dict-set'],
-    contentStatus: 'planned',
+    contentStatus: 'published',
+    contentPath: 'python/articles/py-classes-objects.md',
     codeSnippets: [
       {
         id: 'py-class-cart',
@@ -90,6 +116,25 @@ export const oopLessons: ILesson[] = [
             id: 'good',
             label: '在 __init__ 中创建',
             kind: 'good',
+            lineNotes: [
+              { line: 1, why: '声明 Team 类，用来把“团队名”和“成员名单”以及加入动作打包在一起。', ifRemoved: '类体里的 def 失去缩进宿主，直接报 IndentationError。' },
+              { line: 2, why: '构造方法 __init__ 在每次执行 Team(...) 时自动运行，self 指向刚创建的那个团队实例。', ifRemoved: 'Team("前端") 会报 TypeError：Team() takes no arguments。' },
+              {
+                line: 3,
+                endLine: 4,
+                why: '在 __init__ 中通过 self.xxx 挂载实例属性，保证每个团队都拿到各自独立的新列表 []。',
+                ifRemoved: '第 7 行调用 self.members.append 时报 AttributeError。',
+              },
+              {
+                line: 6,
+                endLine: 7,
+                why: '定义实例方法 join，只向当前这个 self 实例的 members 列表追加成员。',
+                ifRemoved: '第 10 行调用 frontend.join("小王") 报 AttributeError。',
+              },
+              { line: 9, why: '按同一图纸创建两个互不干扰的团队实例：frontend 与 backend。', ifRemoved: '第 10 行找不到 frontend，报 NameError。' },
+              { line: 10, why: '只把“小王”加入前端团队，等价于 Team.join(frontend, "小王")。', ifRemoved: '两个团队的成员名单都保持为空 []。' },
+              { line: 11, why: '打印两个实例的名单，确认前端有“小王”而后端仍为空，彻底隔离。', ifRemoved: '程序静默结束，看不到隔离验证结果。' },
+            ],
             language: 'python',
             code: code`
               class Team:
@@ -116,7 +161,7 @@ export const oopLessons: ILesson[] = [
       { resourceId: 'res-py-video-heima-oop', focus: '类的定义、成员方法与构造方法章节' },
     ],
     references: [{ resourceId: 'res-py-docs-zh', focus: '教程第 9 章「类」9.3 节「初探类」' }],
-    caseIds: [],
+    caseIds: ['py-case-stock-ledger'],
     pitfalls: [
       {
         title: '把可变对象定义成类属性',
@@ -129,6 +174,63 @@ export const oopLessons: ILesson[] = [
         fix: '实例方法的第一个参数总是 self；不需要访问实例的工具函数可以写成模块级函数或 @staticmethod。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请用 Python 编写一个表示业务状态对象的类（如库存账户或购物车）：1) 所有可变状态（list / dict / set）必须在 __init__ 内通过 self.xxx 初始化，禁止声明为类属性；2) 派生汇总指标（如总金额、可用库存）写成 @property 而非手动维护同步字段；3) 修改状态的方法必须先校验业务不变量（如数量 > 0、余额不可为负），非法时主动 raise ValueError。',
+      commonAiTraps: [
+        'AI 常把类里每个字段都顺手写成类属性（如 records = []），导致多实例间互相串数据',
+        'AI 常为了省事把外部传入的可变列表直接赋值给 self.items = items 而不做拷贝，外部一改列表就偷偷破坏了对象内部不变量',
+      ],
+      reviewChecklist: [
+        '检查类体顶层只放不可变常量，没有任何 list / dict / set 可变类属性',
+        '检查所有实例方法都以 self 为首参，且修改状态前做足了非法值拦截',
+        '检查是否把本该用 @property 实时算的汇总值存成了容易不同步的普通属性',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这段“会员钱包”类里的跨实例串数据与负余额漏洞',
+      language: 'python',
+      buggyCode: code`
+        class Wallet:
+            history = []
+
+            def __init__(self, owner: str, balance: float = 0.0):
+                self.owner = owner
+                self.balance = balance
+
+            def spend(self, amount: float) -> None:
+                self.balance -= amount
+                self.history.append(-amount)
+
+        w1, w2 = Wallet("张三", 100.0), Wallet("李四", 50.0)
+        w1.spend(30.0)
+        print(w2.owner, w2.history)
+      `,
+      hint: '1) 为什么李四没花一分钱，w2.history 里却出现了 -30.0？2) 如果有人调用 w2.spend(-100) 或 w2.spend(999) 会发生什么？',
+      fixedCode: code`
+        class Wallet:
+            def __init__(self, owner: str, balance: float = 0.0):
+                if balance < 0:
+                    raise ValueError("初始余额不能为负数")
+                self.owner = owner
+                self.balance = balance
+                self.history: list[float] = []
+
+            def spend(self, amount: float) -> None:
+                if amount <= 0:
+                    raise ValueError("消费金额必须大于 0")
+                if amount > self.balance:
+                    raise ValueError("余额不足")
+                self.balance = round(self.balance - amount, 2)
+                self.history.append(-amount)
+
+        w1, w2 = Wallet("张三", 100.0), Wallet("李四", 50.0)
+        w1.spend(30.0)
+        print(w2.owner, w2.history)
+      `,
+      explanation:
+        'history = [] 定义在类体顶层成了所有 Wallet 实例共享的列表，张三消费直接污染了李四的流水；必须挪进 __init__ 写成 self.history = []。同时 spend() 缺少金额 > 0 与余额充足性校验，传入负数甚至会倒加余额。',
+    },
     checklist: [
       { id: 'init-self', text: '能写出带 __init__ 与方法的类，并说明 self 指什么' },
       { id: 'instance-vs-class', text: '能区分实例属性与类属性' },
@@ -145,12 +247,38 @@ export const oopLessons: ILesson[] = [
     summary: '@dataclass 根据类型标注自动生成 __init__、__repr__ 与 __eq__；用 field、frozen、order 等参数控制默认值、不可变性与排序。',
     keyTakeaway:
       '只用来存放数据的类优先写成 dataclass；可变的默认值必须写成 field(default_factory=list)，需要作为字典键或防止被修改时加 frozen=True。',
+    plainIntro: {
+      analogy: '手写普通类像自己拿尺子画表格线再抄字段；@dataclass 像直接声明表头字段，Python 自动帮你把初始化、好看的打印格式和按内容相等判断一次配齐。',
+      definition: '标准库 dataclasses.dataclass 装饰器根据类字段的类型标注自动生成 __init__、__repr__ 与 __eq__；配合 field(default_factory=...) 安全初始化可变默认值，用 frozen=True / order=True 开启不可变性与比较排序。',
+    },
+    keyTerms: ['py-term-type', 'py-term-method', 'py-term-hashable', 'py-term-dict'],
+    depthGuide: [
+      { topic: '用 @dataclass 声明业务记录字段与默认值', depth: 'master', note: '比裸 dict 有字段提示、能清晰打印且支持按值比较' },
+      { topic: '用 field(default_factory=list) 替代可变默认值', depth: 'master', note: '直接写 tags: list[str] = [] 会立刻报 ValueError' },
+      { topic: 'frozen=True、order=True、asdict() 与 __post_init__ 校验', depth: 'understand', note: '知道何时需要不可变值对象，以及 dataclass 不会自动做运行时类型转换' },
+      { topic: 'slots=True、kw_only=True、replace() 等进阶选项', depth: 'lookup', note: '大批量对象省内存或构造不可变副本时查阅标准库文档' },
+      { topic: '为多表业务实体生成 dataclass 模型与序列化辅助方法', depth: 'delegate', note: '让 AI 定义字段后，重点核对默认值工厂、frozen 需求与边界校验' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'py-classes-objects', relation: 'dataclass 生成的就是标准 Python 类，省去了重复手写 __init__ / __repr__ / __eq__ 的样板' },
+        { lessonId: 'py-function-params', relation: 'field(default_factory=list) 与函数默认参数不能写 [] 的原因完全相同' },
+      ],
+      usedIn: [
+        { scenario: '阶段综合实战：用 dataclass 建模库存记录与变动流水', caseId: 'py-case-stock-ledger' },
+        { scenario: '理解需要外部输入运行时强校验时为何升级使用 Pydantic', lessonId: 'py-pydantic' },
+        { scenario: '用 dataclass 统计大模型调用的 Token 消耗与费用熔断', lessonId: 'py-llm-api-resilience' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 30,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['dataclass', 'field', 'frozen', '类型标注', 'asdict'],
     prerequisites: ['py-classes-objects'],
-    contentStatus: 'planned',
+    contentStatus: 'published',
+    contentPath: 'python/articles/py-dataclasses.md',
     codeSnippets: [
       {
         id: 'py-dataclass-order',
@@ -179,6 +307,30 @@ export const oopLessons: ILesson[] = [
             id: 'dataclass',
             label: '@dataclass',
             kind: 'good',
+            lineNotes: [
+              { line: 1, why: '从标准库 dataclasses 导入装饰器、字段配置函数 field 与转字典工具 asdict。', ifRemoved: '第 3、8、12 行均报 NameError。' },
+              {
+                line: 3,
+                endLine: 4,
+                why: '@dataclass 会扫描下面的类型标注字段，自动生成 __init__、__repr__ 与 __eq__ 方法。',
+                ifRemoved: '去掉 @dataclass 后 Order 没有自动构造方法，第 10 行传参直接报 TypeError。',
+              },
+              {
+                line: 5,
+                endLine: 6,
+                why: '声明两个必填字段 order_id 与 amount，没有默认值因此必须排在带默认值字段前面。',
+                ifRemoved: '构造 Order("A1", 59.9) 时参数个数不匹配报 TypeError。',
+              },
+              { line: 7, why: '不可变字符串可直接写默认值 "paid"，创建实例时不传即自动填充。', ifRemoved: 'order.status 不存在，asdict(order)["status"] 报 KeyError。' },
+              {
+                line: 8,
+                why: '可变列表必须用 field(default_factory=list)，每次实例化都会调用 list() 生成独立空列表。',
+                ifRemoved: '如果改成 tags: list[str] = []，类定义瞬间就会抛出 ValueError。',
+              },
+              { line: 10, why: '用自动生成的 __init__ 创建订单实例，省掉手写一堆 self.xxx = xxx。', ifRemoved: '第 11–12 行找不到 order，报 NameError。' },
+              { line: 11, why: '自动生成的 __repr__ 直接打印所有字段名和值，调试时一目了然。', ifRemoved: '看不到可读的对象输出。' },
+              { line: 12, why: '自动生成的 __eq__ 按字段值比较返回 True；asdict() 递归转成普通字典便于导出 JSON。', ifRemoved: '无法验证值相等比较与字典转换效果。' },
+            ],
             language: 'python',
             code: code`
               from dataclasses import asdict, dataclass, field
@@ -243,7 +395,7 @@ export const oopLessons: ILesson[] = [
     ],
     videos: [{ resourceId: 'res-py-video-arjan-dataclasses', focus: '完整观看' }],
     references: [{ resourceId: 'res-py-docs-zh', focus: '标准库 dataclasses 模块文档' }],
-    caseIds: [],
+    caseIds: ['py-case-stock-ledger'],
     pitfalls: [
       {
         title: '直接把列表写成字段默认值',
@@ -256,6 +408,56 @@ export const oopLessons: ILesson[] = [
         fix: '需要校验时在 __post_init__ 中检查并转换；处理外部输入（接口请求、配置文件）时使用 Pydantic。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请使用 Python 标准库 @dataclass 建模以下业务记录：1) 可变默认值（list / dict / set）一律使用 field(default_factory=...)；2) 作为配置或字典键的值对象开启 frozen=True；3) 字段合法性校验（如价格 >= 0、非空编号）写在 __post_init__ 中主动 raise ValueError；4) 不要把 dataclass 误当作运行时自动类型转换器，外部字符串解析请显式转换或改用 Pydantic。',
+      commonAiTraps: [
+        'AI 常把带默认值的字段排在无默认值字段前面（引发 TypeError: non-default argument follows default argument），或在 frozen=True 的 __post_init__ 中直接写 self.x = ... 导致 FrozenInstanceError',
+        'AI 常误以为声明 amount: float 后传 "19.9" 会自动转成浮点数，结果运行时才在算术运算处崩溃',
+      ],
+      reviewChecklist: [
+        '确认所有可变默认字段都用了 field(default_factory=...) 且无默认值字段在前（或开启 kw_only=True）',
+        '确认需要运行时范围校验的字段在 __post_init__ 里做了显式检查',
+        '确认当需要序列化外部不可信 JSON 并自动校验类型时，没有错把 dataclass 当 Pydantic 用',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这段商品规格 dataclass 定义里的字段顺序与可变默认值两处启动即报错缺陷',
+      language: 'python',
+      buggyCode: code`
+        from dataclasses import dataclass
+
+        @dataclass
+        class Product:
+            status: str = "active"
+            sku: str
+            price: float
+            tags: list[str] = []
+
+        p = Product(sku="K-01", price=199.0)
+        print(p)
+      `,
+      hint: '1) Python 规定带默认值的字段能排在必填字段前面吗？2) dataclass 允许直接把 [] 写成字段默认值吗？',
+      fixedCode: code`
+        from dataclasses import dataclass, field
+
+        @dataclass
+        class Product:
+            sku: str
+            price: float
+            status: str = "active"
+            tags: list[str] = field(default_factory=list)
+
+            def __post_init__(self) -> None:
+                if self.price < 0:
+                    raise ValueError("商品价格不能为负数")
+
+        p = Product(sku="K-01", price=199.0)
+        print(p)
+      `,
+      explanation:
+        '原代码甚至过不了类定义阶段：1) 带默认值的 status 排在无默认值的 sku、price 前面，会直接触发 TypeError（把必填字段移到前面或加 kw_only=True）；2) tags: list[str] = [] 会被 dataclass 直接拒绝并抛出 ValueError，必须改为 field(default_factory=list)。顺手补充 __post_init__ 还能挡住负价格脏数据。',
+    },
     checklist: [
       { id: 'define-dataclass', text: '能用 @dataclass 定义带默认值的数据类' },
       { id: 'default-factory', text: '能为列表、字典字段正确设置默认值' },

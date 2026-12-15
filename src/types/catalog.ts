@@ -3,6 +3,7 @@ import type { ICheatsheetSection } from './cheatsheet';
 import type { LessonId } from './common';
 import type { ILesson } from './lesson';
 import type { IModule } from './module';
+import type { IGlossaryTerm } from './pedagogy';
 import type { IResourceLink } from './resource';
 import type { ISubject } from './subject';
 
@@ -20,6 +21,8 @@ export interface ISubjectPackage {
   cases: ICaseStudy[];
   cheatsheets: ICheatsheetSection[];
   resources: IResourceLink[];
+  /** 术语表（前置知识补充与通俗解释）；可省略，视为空。 */
+  glossary?: IGlossaryTerm[];
 }
 
 /** 全站内容目录：导航、搜索与聚合页的单一数据源（索引数据，不含正文）。 */
@@ -31,6 +34,7 @@ export interface IContentCatalog {
   cases: ICaseStudy[];
   cheatsheets: ICheatsheetSection[];
   resources: IResourceLink[];
+  glossary: IGlossaryTerm[];
 }
 
 /** 按需加载的知识点正文（Markdown + 指令语法，如 `:::deep-dive`）。 */

@@ -1,11 +1,13 @@
 import { defineSubjectPackage } from '@/types';
 import { cases } from './cases';
 import { cheatsheets } from './cheatsheets';
+import { glossary } from './glossary';
 import { aggregateLessons } from './lessons/aggregate';
 import { analyticsLessons } from './lessons/analytics';
 import { internalsLessons } from './lessons/internals';
 import { joinLessons } from './lessons/join';
 import { modelingLessons } from './lessons/modeling';
+import { modernSqlLessons } from './lessons/modern-sql';
 import { modifyLessons } from './lessons/modify';
 import { pythonLessons } from './lessons/python';
 import { queryLessons } from './lessons/query';
@@ -27,8 +29,10 @@ export default defineSubjectPackage({
     ...modelingLessons,
     ...internalsLessons,
     ...pythonLessons,
+    ...modernSqlLessons,
   ],
   cases,
   cheatsheets,
+  glossary,
   resources,
 });

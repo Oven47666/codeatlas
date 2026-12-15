@@ -9,4 +9,5 @@ export const moduleSchema = z.strictObject({
   summary: textSchema,
   track: trackIdSchema,
   outcomes: z.array(textSchema).min(1, '至少需要一条阶段学习成果'),
+  capstoneCaseId: entityIdSchema.optional(),
 });

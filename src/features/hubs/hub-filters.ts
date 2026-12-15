@@ -86,6 +86,8 @@ export function filterCases(
       ...caseStudy.requirements,
       ...caseStudy.techStack,
       ...caseStudy.tags,
+      ...(caseStudy.dirtyDataScenarios?.flatMap((scenario) => [scenario.name, scenario.description]) ?? []),
+      ...(caseStudy.evaluationMetrics?.map((item) => item.metric) ?? []),
     ]);
   });
 }

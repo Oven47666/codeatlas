@@ -85,6 +85,9 @@ describe('学科模板', () => {
       new Set(['core', 'advanced']),
     );
     expect(new Set(pkg.resources.map((resource) => resource.status))).toEqual(new Set(['verified', 'needs_link']));
+    expect(pkg.lessons.some((lesson) => lesson.aiGuidance !== undefined && lesson.debugChallenge !== undefined)).toBe(true);
+    expect(pkg.lessons.some((lesson) => lesson.stability !== undefined && lesson.lastVerifiedAt !== undefined)).toBe(true);
+    expect(pkg.cases.some((caseStudy) => (caseStudy.dirtyDataScenarios?.length ?? 0) > 0 && (caseStudy.evaluationMetrics?.length ?? 0) > 0)).toBe(true);
     expect(SUBJECT_ICON_NAMES).toContain(pkg.subject.icon);
   });
 });
@@ -97,6 +100,7 @@ describe('renderScaffold', () => {
       'articles/git-page-anatomy.md',
       'cases.ts',
       'cheatsheets.ts',
+      'glossary.ts',
       'index.ts',
       'lessons/deep.ts',
       'lessons/start.ts',

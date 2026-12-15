@@ -1,16 +1,25 @@
 import type { z } from 'zod';
-import type { ICaseStudy } from '../case-study';
+import type { ICaseStudy, IDirtyDataScenario, IEvaluationMetric } from '../case-study';
 import type { IContentCatalog, ISubjectPackage } from '../catalog';
 import type { ICheatsheetEntry, ICheatsheetSection } from '../cheatsheet';
 import type { ICodeFile, ICodeSnippet, ICodeVariant, IPresetOutput, IResultTable } from '../code';
-import type { IChecklistItem, ILesson, IPitfall, IResourceRef } from '../lesson';
+import type { IAiGuidance, IChecklistItem, IDebugChallenge, ILesson, IPitfall, IResourceRef } from '../lesson';
 import type { IModule } from '../module';
+import type {
+  IApplicationLink,
+  IDepthItem,
+  IGlossaryTerm,
+  IKnowledgeConnections,
+  IKnowledgeLink,
+  ILineNote,
+  IPlainIntro,
+} from '../pedagogy';
 import type { IBookmark, ILessonProgress, INote, IProgressBackup, IProgressSnapshot } from '../progress';
 import type { IResourceLink, IResourceVerification } from '../resource';
 import type { IRunResult } from '../runner';
 import type { ISubject } from '../subject';
 import type { IUrlState } from '../url-state';
-import type { caseStudySchema } from './case-study.schema';
+import type { caseStudySchema, dirtyDataScenarioSchema, evaluationMetricSchema } from './case-study.schema';
 import type { contentCatalogSchema, subjectPackageSchema } from './catalog.schema';
 import type { cheatsheetEntrySchema, cheatsheetSectionSchema } from './cheatsheet.schema';
 import type {
@@ -20,8 +29,24 @@ import type {
   presetOutputSchema,
   resultTableSchema,
 } from './code.schema';
-import type { checklistItemSchema, lessonSchema, pitfallSchema, resourceRefSchema } from './lesson.schema';
+import type {
+  aiGuidanceSchema,
+  checklistItemSchema,
+  debugChallengeSchema,
+  lessonSchema,
+  pitfallSchema,
+  resourceRefSchema,
+} from './lesson.schema';
 import type { moduleSchema } from './module.schema';
+import type {
+  applicationLinkSchema,
+  depthItemSchema,
+  glossaryTermSchema,
+  knowledgeConnectionsSchema,
+  knowledgeLinkSchema,
+  lineNoteSchema,
+  plainIntroSchema,
+} from './pedagogy.schema';
 import type {
   bookmarkSchema,
   lessonProgressSchema,
@@ -52,9 +77,20 @@ export type ContractChecks = [
   Expect<Matches<typeof pitfallSchema, IPitfall>>,
   Expect<Matches<typeof checklistItemSchema, IChecklistItem>>,
   Expect<Matches<typeof resourceRefSchema, IResourceRef>>,
+  Expect<Matches<typeof aiGuidanceSchema, IAiGuidance>>,
+  Expect<Matches<typeof debugChallengeSchema, IDebugChallenge>>,
+  Expect<Matches<typeof glossaryTermSchema, IGlossaryTerm>>,
+  Expect<Matches<typeof plainIntroSchema, IPlainIntro>>,
+  Expect<Matches<typeof depthItemSchema, IDepthItem>>,
+  Expect<Matches<typeof knowledgeLinkSchema, IKnowledgeLink>>,
+  Expect<Matches<typeof applicationLinkSchema, IApplicationLink>>,
+  Expect<Matches<typeof knowledgeConnectionsSchema, IKnowledgeConnections>>,
+  Expect<Matches<typeof lineNoteSchema, ILineNote>>,
   Expect<Matches<typeof resourceLinkSchema, IResourceLink>>,
   Expect<Matches<typeof resourceVerificationSchema, IResourceVerification>>,
   Expect<Matches<typeof caseStudySchema, ICaseStudy>>,
+  Expect<Matches<typeof dirtyDataScenarioSchema, IDirtyDataScenario>>,
+  Expect<Matches<typeof evaluationMetricSchema, IEvaluationMetric>>,
   Expect<Matches<typeof cheatsheetSectionSchema, ICheatsheetSection>>,
   Expect<Matches<typeof cheatsheetEntrySchema, ICheatsheetEntry>>,
   Expect<Matches<typeof codeSnippetSchema, ICodeSnippet>>,

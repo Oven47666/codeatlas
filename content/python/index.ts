@@ -1,7 +1,9 @@
 import { defineSubjectPackage } from '@/types';
 import { cases } from './cases';
 import { cheatsheets } from './cheatsheets';
+import { glossary } from './glossary';
 import { advancedLessons } from './lessons/advanced';
+import { aiEngineeringLessons } from './lessons/ai-engineering';
 import { basicsLessons } from './lessons/basics';
 import { collectionsLessons } from './lessons/collections';
 import { dataLessons } from './lessons/data';
@@ -31,8 +33,10 @@ export default defineSubjectPackage({
     ...advancedLessons,
     ...engineeringLessons,
     ...webLessons,
+    ...aiEngineeringLessons,
   ],
   cases,
   cheatsheets,
+  glossary,
   resources,
 });

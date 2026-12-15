@@ -2,6 +2,156 @@ import { code, type ICheatsheetSection } from '@/types';
 
 export const cheatsheets: ICheatsheetSection[] = [
   {
+    id: 'py-cs-safety',
+    subjectId: 'python',
+    order: 0,
+    title: 'Python 工程安全与 AI 协作保命红线',
+    description: '日常写自动化脚本与使用 AI 生成 Python 代码时的五条保命红线：密钥隔离、批处理 dry_run 演练、路径穿越防护、锁文件最小权限与小步 Git Diff 审查。',
+    entries: [
+      {
+        id: 'py-cs-secret-env-guard',
+        title: '红线 1：.env 密钥绝不入库，严禁硬编码或粘贴给外部模型',
+        layout: 'split',
+        variants: [
+          {
+            id: 'bad',
+            label: '硬编码密钥（高危泄露）',
+            kind: 'bad',
+            language: 'python',
+            code: code`
+              # 一旦 git commit 推送，即使后续删掉该行，密钥仍永久留在 Git 历史记录中
+              API_KEY = "sk-live-98a7f6..."
+            `,
+            explanation: '公开仓库里的硬编码密钥通常在几分钟内就会被自动化扫描爬虫盗刷。',
+          },
+          {
+            id: 'good',
+            label: '环境变量读取 + 启动强校验',
+            kind: 'good',
+            language: 'python',
+            code: code`
+              import os
+              from dotenv import load_dotenv
+
+              load_dotenv()  # 本地读取 .env（必须列入 .gitignore，仓库只提交 .env.example）
+              api_key = os.environ.get("OPENAI_API_KEY")
+              if not api_key:
+                  raise RuntimeError("缺少环境变量 OPENAI_API_KEY，请参照 .env.example 配置")
+            `,
+            explanation: '代码与配置彻底分离，排错发给 AI 时也只发脱敏代码与 .env.example，绝不带真实密钥。',
+          },
+        ],
+        tags: ['.env', '密钥安全', '环境变量'],
+        priority: 'core',
+        relatedLessonIds: ['py-uv-venv', 'py-env-secrets'],
+      },
+      {
+        id: 'py-cs-dry-run-batch',
+        title: '红线 2：文件批处理、重命名与删除默认开启 dry_run=True',
+        description: 'AI 写的批量脚本一旦路径匹配过宽（如 rglob("*")），1 秒就能删空目录；必须先在 dry_run 演练模式核对清单。',
+        layout: 'single',
+        variants: [
+          {
+            id: 'main',
+            label: 'safe_cleanup.py',
+            kind: 'good',
+            language: 'python',
+            filename: 'safe_cleanup.py',
+            code: code`
+              from pathlib import Path
+
+              def remove_temp_logs(log_dir: Path, *, dry_run: bool = True) -> list[Path]:
+                  targets = sorted(log_dir.glob("app-*.tmp.log"))
+                  for path in targets:
+                      if dry_run:
+                          print(f"[DRY-RUN 预演] 将删除: {path}")
+                      else:
+                          path.unlink()
+                  return targets
+
+              # 第 1 步：默认预演，肉眼核对将受影响的文件数量与路径
+              remove_temp_logs(Path("logs"))
+              # 第 2 步：确认无误后，才显式传入 dry_run=False 真正执行
+              # remove_temp_logs(Path("logs"), dry_run=False)
+            `,
+          },
+        ],
+        tags: ['dry_run', '批处理安全', '防误删'],
+        priority: 'core',
+        relatedLessonIds: ['py-pathlib-files', 'py-function-params'],
+      },
+      {
+        id: 'py-cs-path-traversal-guard',
+        title: '红线 3：pathlib 路径穿越防护（resolve + is_relative_to）',
+        layout: 'split',
+        variants: [
+          {
+            id: 'bad',
+            label: '直接拼接外部文件名',
+            kind: 'bad',
+            language: 'python',
+            code: code`
+              from pathlib import Path
+
+              def read_upload(filename: str) -> str:
+                  # 传入 "../../.env" 或 "/etc/passwd" 时会越过 uploads 目录读取敏感文件！
+                  return (Path("uploads") / filename).read_text(encoding="utf-8")
+            `,
+            explanation: 'Path("/") / "/etc/passwd" 会直接丢弃左侧基础路径；含 .. 的相对路径也会逃逸出工作目录。',
+          },
+          {
+            id: 'good',
+            label: '解析绝对路径并校验边界',
+            kind: 'good',
+            language: 'python',
+            code: code`
+              from pathlib import Path
+
+              def read_upload(filename: str, base_dir: Path = Path("uploads")) -> str:
+                  root = base_dir.resolve()
+                  target = (root / filename).resolve()
+                  if not target.is_relative_to(root):
+                      raise ValueError(f"拒绝越界路径访问: {filename!r}")
+                  return target.read_text(encoding="utf-8")
+            `,
+            explanation: 'resolve() 消解全部 .. 与符号链接，is_relative_to(root) 强制目标必须位于沙盒根目录内部。',
+          },
+        ],
+        tags: ['pathlib', '路径穿越', 'is_relative_to', '安全'],
+        priority: 'core',
+        relatedLessonIds: ['py-pathlib-files', 'py-exceptions'],
+      },
+      {
+        id: 'py-cs-lockfile-and-ai-diff',
+        title: '红线 4 & 5：锁文件防篡改、最小权限与小步 Git Commit 审查 AI Diff',
+        layout: 'single',
+        variants: [
+          {
+            id: 'main',
+            label: 'ai-safe-workflow.sh',
+            kind: 'neutral',
+            language: 'bash',
+            code: code`
+              # 1. 让 AI 大改前先提交干净快照，随时可一键 git checkout 回退
+              git status && git add -A && git commit -m "chore: AI 修改前的基线快照"
+
+              # 2. 部署与 CI 一律按 uv.lock 严格还原，警惕 AI 幻觉拼错包名（供应链投毒）
+              uv sync --frozen
+
+              # 3. 逐行审查 AI 产出的变更并跑通测试，确认无误再做小步提交
+              git diff
+              uv run pytest
+            `,
+            explanation: 'AI 常编造看似合理但实为恶意的第三方包名（Slopsquatting）：添加新包前先在 PyPI 官网核实维护者与下载量。',
+          },
+        ],
+        tags: ['uv.lock', 'Git Diff', '供应链安全', 'AI 协作'],
+        priority: 'core',
+        relatedLessonIds: ['py-uv-venv', 'py-dependency-management'],
+      },
+    ],
+  },
+  {
     id: 'py-cs-env',
     subjectId: 'python',
     order: 1,

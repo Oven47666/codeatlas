@@ -7,14 +7,14 @@ import { visit } from 'unist-util-visit';
 import { assembleCatalog } from '../../src/core/catalog';
 import { checkCatalogIntegrity } from '../../src/core/catalog-integrity';
 import { buildTrackIndex, getTrackLessonIds } from '../../src/core/tracks';
-import { ARTICLE_DIRECTIVES, isArticleDirective } from '../../src/features/article/directives';
+import { ARTICLE_DIRECTIVES, isArticleDirective, TERM_DIRECTIVE } from '../../src/features/article/directives';
 import { assignHeadingIds, type IHastData } from '../../src/features/article/headings';
 import { resolveCodeLanguage } from '../../src/features/highlight/highlighter';
 import { RESERVED_SECTION_IDS } from '../../src/features/lesson/lesson-outline';
 import { cheatsheetAnchorId, resourceAnchorId, snippetAnchorId } from '../../src/lib/routes';
-import { PRIORITIES } from '../../src/types/common';
-import { TEMPLATE_MARKER } from '../../src/types/rules';
-import type { IContentCatalog, ILesson, ISubjectPackage, Priority } from '../../src/types';
+import { KNOWLEDGE_STABILITIES, PRIORITIES } from '../../src/types/common';
+import { TEMPLATE_MARKER, YEAR_MONTH_PATTERN } from '../../src/types/rules';
+import type { ICodeVariant, IContentCatalog, ILesson, ISubjectPackage, KnowledgeStability, Priority } from '../../src/types';
 import { subjectPackageSchema } from '../../src/types/schemas/catalog.schema';
 import { findPlaceholder } from '../../src/types/schemas/primitives';
 import type { ISubjectBaseline } from './baselines';
@@ -27,11 +27,13 @@ import type { ISubjectBaseline } from './baselines';
  * 2. 完整性：全站 ID / slug 唯一，前置知识点、案例、资料引用没有死链，依赖不成环，轨道规则自洽；
  * 3. 正文：published 知识点的 Markdown 存在、有 H2、指令已注册、站内链接与锚点可达；
  * 4. 资料：在 Schema 之外再查搜索词是否精准、链接与搜索词是否重复、核验日期是否合理；
- * 5. 体量：已登记底线的学科，模块数与知识点数不得低于底线。
+ * 5. 体量：已登记底线的学科，模块数与知识点数不得低于底线；
+ * 6. 教学设计：已发布的最小要求知识点具备“先打比方、生词表、学习深度、逐行解析、知识关联”，
+ *    有正文的最小要求阶段配有阶段综合实战，逐行解析覆盖每一行有效代码。
  */
 
 export type Severity = 'error' | 'warning';
-export type CheckStage = 'package' | 'schema' | 'integrity' | 'article' | 'resource' | 'baseline';
+export type CheckStage = 'package' | 'schema' | 'integrity' | 'article' | 'resource' | 'freshness' | 'baseline' | 'pedagogy';
 
 export interface IValidationIssue {
   severity: Severity;
@@ -78,17 +80,41 @@ export interface ISubjectStats {
   subjectId: string;
   name: string;
   modules: { mvp: number; full: number };
-  lessons: { total: number; mvp: number; published: number; byPriority: Record<Priority, number> };
+  lessons: {
+    total: number;
+    mvp: number;
+    published: number;
+    coveragePercent: number;
+    byPriority: Record<Priority, number>;
+    byStability: Record<KnowledgeStability, number>;
+  };
   snippets: number;
   cases: { mvp: number; full: number };
   cheatsheet: { sections: number; entries: number };
   resources: { verified: number; needsLink: number };
+  /** 教学设计：术语数、具备全部支架的已发布 MVP 知识点、配有阶段实战的 MVP 阶段。 */
+  pedagogy: {
+    glossaryTerms: number;
+    readyLessons: number;
+    publishedMvpLessons: number;
+    capstoneStages: number;
+    mvpStages: number;
+  };
   baseline: ISubjectBaseline | undefined;
+}
+
+export interface IContentHealthSummary {
+  totalLessons: number;
+  publishedLessons: number;
+  coveragePercent: number;
+  verifiedResources: number;
+  needsLinkResources: number;
 }
 
 export interface IValidationReport {
   issues: IValidationIssue[];
   subjects: ISubjectStats[];
+  healthSummary: IContentHealthSummary;
   /** 通过契约校验的内容包数量。 */
   validPackages: number;
   packageCount: number;
@@ -151,6 +177,60 @@ const packageFile = (dir: string): string => `content/${dir}/index.ts`;
 
 function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+/** 解析 `YYYY-MM` 字符串为年月整数，格式不合法时返回 null。 */
+export function parseYearMonth(value: string): { year: number; month: number } | null {
+  if (!YEAR_MONTH_PATTERN.test(value)) return null;
+  const [yearPart, monthPart] = value.split('-');
+  const year = Number(yearPart);
+  const month = Number(monthPart);
+  return Number.isInteger(year) && Number.isInteger(month) ? { year, month } : null;
+}
+
+/** 计算两个 `YYYY-MM` 之间相差的整月数（`toYm - fromYm`）。 */
+export function monthsBetween(fromYm: string, toYm: string): number | null {
+  const from = parseYearMonth(fromYm);
+  const to = parseYearMonth(toYm);
+  if (!from || !to) return null;
+  return (to.year - from.year) * 12 + (to.month - from.month);
+}
+
+function toCoveragePercent(published: number, total: number): number {
+  return total === 0 ? 0 : Math.round((published / total) * 1000) / 10;
+}
+
+const VOLATILE_STALE_MONTHS = 6;
+
+/** 逐行解析需要覆盖的“有效代码行”：跳过空行、整行注释与只有右括号的收尾行。 */
+const SKIPPABLE_LINE = /^(?:#|--|\/\/)|^[)\]}]+[;,]?$/;
+
+export function findUnexplainedLines(variant: Pick<ICodeVariant, 'code' | 'lineNotes'>): number[] {
+  if (!variant.lineNotes) return [];
+  const covered = new Set<number>();
+  for (const note of variant.lineNotes) {
+    for (let line = note.line; line <= (note.endLine ?? note.line); line += 1) covered.add(line);
+  }
+  const missing: number[] = [];
+  variant.code.split(/\r?\n/).forEach((text, index) => {
+    const trimmed = text.trim();
+    if (trimmed === '' || SKIPPABLE_LINE.test(trimmed)) return;
+    if (!covered.has(index + 1)) missing.push(index + 1);
+  });
+  return missing;
+}
+
+/** 已发布的最小要求知识点还缺哪些教学支架（返回中文名称列表）。 */
+export function missingPedagogy(lesson: ILesson): string[] {
+  const missing: string[] = [];
+  if (!lesson.plainIntro) missing.push('先打个比方（plainIntro）');
+  if (!lesson.keyTerms?.length) missing.push('开课生词（keyTerms）');
+  if (!lesson.depthGuide?.length) missing.push('学习深度（depthGuide）');
+  if (!lesson.codeSnippets.some((snippet) => snippet.variants.some((variant) => variant.lineNotes?.length))) {
+    missing.push('至少一段代码的逐行解析（lineNotes）');
+  }
+  if (!lesson.connections) missing.push('知识关联（connections）');
+  return missing;
 }
 
 interface IParsedArticle {
@@ -330,6 +410,8 @@ export function validateContent(input: IValidationInput): IValidationReport {
     return { severity: 'error', message: `无法识别的站内链接 ${url}` };
   };
 
+  const termIds = new Set(catalog.glossary.map((term) => term.id));
+
   const checkArticle = (path: string, article: IParsedArticle, owner: ILesson | undefined): void => {
     const file = `content/${path}`;
     const at = (line: number | undefined): string => (line === undefined ? '正文' : `第 ${line} 行`);
@@ -350,6 +432,13 @@ export function validateContent(input: IValidationInput): IValidationReport {
             add('error', line, `未注册的容器指令 :::${node.name}，可用的指令：${ARTICLE_DIRECTIVES.join('、')}`);
           }
           break;
+        case 'textDirective': {
+          if (node.name !== TERM_DIRECTIVE) break;
+          const termId = node.attributes?.id;
+          if (!termId) add('error', line, '行内术语缺少 id，应写成 :term[显示文字]{id=术语ID}');
+          else if (!termIds.has(termId)) add('error', line, `行内术语引用的 "${termId}" 不在术语表（glossary）中`);
+          break;
+        }
         case 'leafDirective':
           if (isArticleDirective(node.name)) {
             add('warning', line, `::${node.name} 是单行指令，不会被渲染为组件；容器指令需要写成 :::${node.name} 并以 ::: 结束`);
@@ -439,8 +528,111 @@ export function validateContent(input: IValidationInput): IValidationReport {
     }
   });
 
-  // 5. 体量底线与统计
+  // 4.5 知识保鲜度检查（lastVerifiedAt 格式与 volatile 过期提醒）
+  const currentMonth = today.slice(0, 7);
+  const checkFreshness = (
+    entityLabel: string,
+    file: string,
+    location: string,
+    stability: KnowledgeStability | undefined,
+    lastVerifiedAt: string | undefined,
+  ): void => {
+    if (lastVerifiedAt === undefined) return;
+    const diffMonths = monthsBetween(lastVerifiedAt, currentMonth);
+    if (diffMonths === null) {
+      report({
+        severity: 'error',
+        stage: 'freshness',
+        file,
+        location,
+        message: `${entityLabel}的 lastVerifiedAt "${lastVerifiedAt}" 格式不合法，必须为 YYYY-MM（如 2026-12）`,
+      });
+      return;
+    }
+    if (diffMonths < 0) {
+      report({
+        severity: 'error',
+        stage: 'freshness',
+        file,
+        location,
+        message: `${entityLabel}的复核月份 ${lastVerifiedAt} 晚于当前月份（${currentMonth}），请填写实际复核月份`,
+      });
+      return;
+    }
+    if ((stability ?? 'evergreen') === 'volatile' && diffMonths > VOLATILE_STALE_MONTHS) {
+      report({
+        severity: 'warning',
+        stage: 'freshness',
+        file,
+        location,
+        message: `${entityLabel}标注为高频变动（volatile），上次复核于 ${lastVerifiedAt}，距当前（${currentMonth}）已超过 ${VOLATILE_STALE_MONTHS} 个月（${diffMonths} 个月），建议复核更新`,
+      });
+    }
+  };
+
+  catalog.lessons.forEach((lesson, index) => {
+    checkFreshness(
+      `知识点 "${lesson.id}"`,
+      packageFile(lesson.subjectId),
+      describePath(catalog, ['lessons', index, 'lastVerifiedAt']),
+      lesson.stability,
+      lesson.lastVerifiedAt,
+    );
+  });
+  catalog.resources.forEach((resource, index) => {
+    checkFreshness(
+      `资料 "${resource.id}"`,
+      packageFile(resource.subjectIds[0] ?? ''),
+      describePath(catalog, ['resources', index, 'lastVerifiedAt']),
+      resource.stability,
+      resource.lastVerifiedAt,
+    );
+  });
+
+  // 4.8 教学设计完整度
   const trackIndex = buildTrackIndex(catalog);
+  const mvpLessonIds = new Set(
+    catalog.subjects.flatMap((subject) => getTrackLessonIds(trackIndex, subject.id, 'mvp')),
+  );
+  const pedagogyIssue = (file: string, location: string, message: string): void => {
+    report({ severity: 'warning', stage: 'pedagogy', file, location, message });
+  };
+  catalog.lessons.forEach((lesson, index) => {
+    const file = packageFile(lesson.subjectId);
+    if (lesson.contentStatus === 'published' && mvpLessonIds.has(lesson.id)) {
+      const missing = missingPedagogy(lesson);
+      if (missing.length > 0) {
+        pedagogyIssue(file, describePath(catalog, ['lessons', index]), `已发布的最小要求知识点还缺：${missing.join('、')}`);
+      }
+    }
+    lesson.codeSnippets.forEach((snippet, j) => {
+      snippet.variants.forEach((variant, k) => {
+        const missing = findUnexplainedLines(variant);
+        if (missing.length > 0) {
+          pedagogyIssue(
+            file,
+            describePath(catalog, ['lessons', index, 'codeSnippets', j, 'variants', k, 'lineNotes']),
+            `逐行解析漏掉了第 ${missing.join('、')} 行：每一行有效代码都要说明为什么存在、删掉会怎样（空行、整行注释和单独的右括号可以跳过）`,
+          );
+        }
+      });
+    });
+  });
+  catalog.modules.forEach((module, index) => {
+    if (module.track !== 'mvp' || module.capstoneCaseId !== undefined) return;
+    const hasPublished = catalog.lessons.some(
+      (lesson) => lesson.moduleId === module.id && lesson.contentStatus === 'published' && mvpLessonIds.has(lesson.id),
+    );
+    if (hasPublished) {
+      pedagogyIssue(
+        packageFile(module.subjectId),
+        describePath(catalog, ['modules', index, 'capstoneCaseId']),
+        `阶段「${module.title}」已有发布的正文，但还没有阶段综合实战（capstoneCaseId）：学完这个阶段后应能独立做出一个有用的小东西`,
+      );
+    }
+  });
+
+  // 5. 体量底线与统计
   const subjects: ISubjectStats[] = catalog.subjects.map((subject) => {
     const modules = catalog.modules.filter((module) => module.subjectId === subject.id);
     const lessons = catalog.lessons.filter((lesson) => lesson.subjectId === subject.id);
@@ -448,7 +640,16 @@ export function validateContent(input: IValidationInput): IValidationReport {
     const sections = catalog.cheatsheets.filter((section) => section.subjectId === subject.id);
     const resources = catalog.resources.filter((resource) => resource.subjectIds.includes(subject.id));
     const byPriority = Object.fromEntries(PRIORITIES.map((priority) => [priority, 0])) as Record<Priority, number>;
-    for (const lesson of lessons) byPriority[lesson.priority] += 1;
+    const byStability = Object.fromEntries(
+      KNOWLEDGE_STABILITIES.map((stability) => [stability, 0]),
+    ) as Record<KnowledgeStability, number>;
+    for (const lesson of lessons) {
+      byPriority[lesson.priority] += 1;
+      byStability[lesson.stability ?? 'evergreen'] += 1;
+    }
+    const published = lessons.filter((lesson) => lesson.contentStatus === 'published').length;
+    const publishedMvp = lessons.filter((lesson) => lesson.contentStatus === 'published' && mvpLessonIds.has(lesson.id));
+    const mvpModules = modules.filter((module) => module.track === 'mvp');
 
     return {
       subjectId: subject.id,
@@ -460,8 +661,10 @@ export function validateContent(input: IValidationInput): IValidationReport {
       lessons: {
         total: lessons.length,
         mvp: getTrackLessonIds(trackIndex, subject.id, 'mvp').length,
-        published: lessons.filter((lesson) => lesson.contentStatus === 'published').length,
+        published,
+        coveragePercent: toCoveragePercent(published, lessons.length),
         byPriority,
+        byStability,
       },
       snippets: lessons.reduce((sum, lesson) => sum + lesson.codeSnippets.length, 0),
       cases: {
@@ -475,6 +678,13 @@ export function validateContent(input: IValidationInput): IValidationReport {
       resources: {
         verified: resources.filter((resource) => resource.status === 'verified').length,
         needsLink: resources.filter((resource) => resource.status === 'needs_link').length,
+      },
+      pedagogy: {
+        glossaryTerms: catalog.glossary.filter((term) => term.subjectId === subject.id).length,
+        readyLessons: publishedMvp.filter((lesson) => missingPedagogy(lesson).length === 0).length,
+        publishedMvpLessons: publishedMvp.length,
+        capstoneStages: mvpModules.filter((module) => module.capstoneCaseId !== undefined).length,
+        mvpStages: mvpModules.length,
       },
       baseline: input.baselines[subject.id],
     };
@@ -506,9 +716,20 @@ export function validateContent(input: IValidationInput): IValidationReport {
     }
   }
 
+  const totalLessons = catalog.lessons.length;
+  const publishedLessons = catalog.lessons.filter((lesson) => lesson.contentStatus === 'published').length;
+  const healthSummary: IContentHealthSummary = {
+    totalLessons,
+    publishedLessons,
+    coveragePercent: toCoveragePercent(publishedLessons, totalLessons),
+    verifiedResources: catalog.resources.filter((resource) => resource.status === 'verified').length,
+    needsLinkResources: catalog.resources.filter((resource) => resource.status === 'needs_link').length,
+  };
+
   return {
     issues,
     subjects,
+    healthSummary,
     validPackages: packages.length,
     packageCount: input.packages.length,
     articleCount: input.articles.size,

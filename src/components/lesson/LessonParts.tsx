@@ -1,11 +1,14 @@
-import { ArrowLeft, ArrowRight, Check, Clock, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bug, Check, Clock, Lightbulb, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAdapters, useProgressSnapshot } from '@/app/adapters-context';
 import { AnchorLink, AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
 import { useUrlState } from '@/app/url-state';
+import { CodeBlock } from '@/components/code/CodeBlock';
+import { CopyButton } from '@/components/code/CopyButton';
 import { BookmarkButton } from '@/components/progress/BookmarkButton';
-import { DifficultyBadge, PriorityBadge, TrackBadge } from '@/components/ui/Badge';
+import { Badge, DifficultyBadge, PriorityBadge, StabilityBadge, TrackBadge } from '@/components/ui/Badge';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { getLessonStatus } from '@/core/progress/stats';
 import type { IOutlineItem } from '@/features/lesson/lesson-outline';
@@ -13,7 +16,7 @@ import { useActiveHeading } from '@/hooks/use-active-heading';
 import { cn } from '@/lib/cn';
 import { formatMinutes, TRACK_LABELS } from '@/lib/labels';
 import { lessonPath, subjectPath } from '@/lib/routes';
-import type { ILesson, IPitfall, LessonStatus, TrackId } from '@/types';
+import type { IAiGuidance, IDebugChallenge, ILesson, IPitfall, LessonStatus, TrackId } from '@/types';
 
 export function SectionHeading({ id, children, aside }: { id: string; children: ReactNode; aside?: ReactNode }) {
   return (
@@ -54,6 +57,7 @@ export function LessonHeader({ lesson, tracks }: { lesson: ILesson; tracks: read
         {tracks.includes('mvp') ? <TrackBadge track="mvp" /> : <TrackBadge track="full" />}
         <PriorityBadge priority={lesson.priority} inMvp={false} />
         <DifficultyBadge difficulty={lesson.difficulty} />
+        <StabilityBadge stability={lesson.stability} lastVerifiedAt={lesson.lastVerifiedAt} />
         <span className="inline-flex items-center gap-1 text-[12.5px] text-ink-muted">
           <Clock size={13} aria-hidden />
           约 {formatMinutes(lesson.estimatedMinutes)}
@@ -141,6 +145,134 @@ export function PitfallList({ pitfalls }: { pitfalls: readonly IPitfall[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** AI 协作与排雷卡：一键复制 Spec Prompt、AI 常见暗坑、人工验收口诀。 */
+export function AiGuidanceCard({ guidance }: { guidance: IAiGuidance }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="border-b border-line bg-accent-soft/35 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+            <Sparkles size={15} className="shrink-0 text-accent" aria-hidden />
+            <span>规范化提示词（Spec Prompt）</span>
+          </div>
+          <CopyButton
+            text={guidance.specPrompt}
+            idleLabel="复制 Prompt"
+            ariaIdleLabel="复制 Spec Prompt"
+            className="border border-line bg-surface"
+          />
+        </div>
+        <pre className="mt-2.5 whitespace-pre-wrap rounded-md border border-line bg-code px-3.5 py-2.5 font-mono text-[12.5px] leading-relaxed text-ink">
+          {guidance.specPrompt}
+        </pre>
+      </div>
+
+      <div className="grid divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
+        <div className="p-4">
+          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink">
+            <TriangleAlert size={15} className="shrink-0 text-eco" aria-hidden />
+            AI 常见暗坑
+          </p>
+          <ul className="mt-2.5 space-y-2 text-[13.5px] leading-relaxed text-ink-muted">
+            {guidance.commonAiTraps.map((trap) => (
+              <li key={trap} className="flex items-start gap-2">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-eco" />
+                <span>{trap}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="p-4">
+          <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-ink">
+            <ShieldCheck size={15} className="shrink-0 text-mvp" aria-hidden />
+            人工验收口诀
+          </p>
+          <ol className="mt-2.5 space-y-2 text-[13.5px] leading-relaxed text-ink">
+            {guidance.reviewChecklist.map((item, idx) => (
+              <li key={item} className="flex items-start gap-2">
+                <span className="mt-px inline-flex size-4.5 shrink-0 items-center justify-center rounded-full bg-mvp-soft text-[11px] font-semibold text-mvp tabular-nums">
+                  {idx + 1}
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 交互式“给 AI 代码找茬”挑战：默认展示带暗坑代码，折叠提示、修复后对照代码与解析。 */
+export function DebugChallengeCard({ challenge }: { challenge: IDebugChallenge }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+        <Bug size={16} className="shrink-0 text-danger" aria-hidden />
+        <h3 className="text-[15.5px] font-semibold text-ink">{challenge.title}</h3>
+        <Badge tone="danger">待排雷代码</Badge>
+      </div>
+
+      <div className="p-4">
+        <p className="mb-2.5 text-[13.5px] text-ink-muted">
+          下面这段代码能跑通或看似合理，但藏着典型的静默暗坑。先独立找出问题，再展开提示或修复对照：
+        </p>
+        <CodeBlock code={challenge.buggyCode} language={challenge.language} filename="buggy-snippet" />
+
+        <div className="mt-3 space-y-2.5">
+          <Disclosure
+            className="rounded-lg border border-line"
+            summaryClassName="rounded-lg px-3.5 py-2.5 hover:bg-subtle/60"
+            bodyClassName="border-t border-line bg-subtle/30 px-3.5 py-3"
+            summary={
+              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-ink">
+                <Lightbulb size={14} className="text-eco" aria-hidden />
+                排雷提示
+              </span>
+            }
+            aside={<span className="shrink-0 text-xs text-ink-faint">点击展开线索</span>}
+          >
+            <p className="text-[14px] leading-relaxed text-ink">{challenge.hint}</p>
+          </Disclosure>
+
+          <Disclosure
+            className="rounded-lg border border-line"
+            summaryClassName="rounded-lg px-3.5 py-2.5 hover:bg-subtle/60"
+            bodyClassName="border-t border-line px-3.5 py-3.5"
+            summary={
+              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-ink">
+                <ShieldCheck size={14} className="text-mvp" aria-hidden />
+                修复后代码与根因解析
+              </span>
+            }
+            aside={<span className="shrink-0 text-xs text-ink-faint">展开前后对照</span>}
+          >
+            <div className="grid gap-3 lg:grid-cols-2">
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5">
+                  <Badge tone="danger">暗坑原代码</Badge>
+                </div>
+                <CodeBlock code={challenge.buggyCode} language={challenge.language} />
+              </div>
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5">
+                  <Badge tone="mvp">修复后代码</Badge>
+                </div>
+                <CodeBlock code={challenge.fixedCode} language={challenge.language} />
+              </div>
+            </div>
+            <div className="mt-3.5 rounded-md border-l-[3px] border-mvp bg-mvp-soft/40 px-3.5 py-2.5 text-[14px] leading-relaxed text-ink">
+              <span className="font-semibold text-mvp">根因解析：</span>
+              {challenge.explanation}
+            </div>
+          </Disclosure>
+        </div>
+      </div>
+    </div>
   );
 }
 

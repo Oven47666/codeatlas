@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { loadEnv } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -17,6 +18,40 @@ import { defineConfig } from 'vitest/config';
  *   内容更新时只有对应学科的 chunk 哈希变化，框架库缓存不失效。
  */
 const CONTENT_DIR = fileURLToPath(new URL('./content/', import.meta.url)).replaceAll('\\', '/');
+const SQL_WASM_SOURCE = fileURLToPath(new URL('./node_modules/sql.js/dist/sql-wasm.wasm', import.meta.url));
+const SQL_WASM_ASSET_PATH = 'assets/sql-wasm.wasm';
+
+/**
+ * 本地化输出与开发态托管 sql.js 的 WebAssembly 二进制文件（sql-wasm.wasm）：
+ * - 开发服务器（npm run dev）直接从本地 node_modules 返回 application/wasm，无任何外网 CDN 请求；
+ * - 生产构建（vite build）自动输出为 dist/assets/sql-wasm.wasm，运行时通过 import.meta.env.BASE_URL 解析，
+ *   同时兼容离线 `npx serve dist`（相对 base './'）与 GitHub Pages 子路径（如 `/codeatlas/`）。
+ */
+function sqlJsWasmPlugin(): Plugin {
+  return {
+    name: 'codeatlas-sqljs-wasm',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = req.url?.split('?')[0] ?? '';
+        if (!pathname.endsWith(`/${SQL_WASM_ASSET_PATH}`)) {
+          next();
+          return;
+        }
+        const wasmBytes = readFileSync(SQL_WASM_SOURCE);
+        res.setHeader('Content-Type', 'application/wasm');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.end(wasmBytes);
+      });
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: SQL_WASM_ASSET_PATH,
+        source: readFileSync(SQL_WASM_SOURCE),
+      });
+    },
+  };
+}
 
 /** 学科内容包的分包名；正文 Markdown 按需懒加载，不并入启动 chunk。 */
 function contentChunkName(moduleId: string): string | null {
@@ -28,7 +63,7 @@ function contentChunkName(moduleId: string): string | null {
 
 export default defineConfig(({ mode }) => ({
   base: loadEnv(mode, process.cwd(), 'VITE_').VITE_BASE || './',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), sqlJsWasmPlugin()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

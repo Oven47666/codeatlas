@@ -1,6 +1,20 @@
 import type { ICodeFile, IPresetOutput } from './code';
 import type { CaseId, Difficulty, LessonId, SubjectId, TrackId } from './common';
 
+/** 脏数据与边界场景验收项。 */
+export interface IDirtyDataScenario {
+  name: string;
+  description: string;
+  expectedBehavior: string;
+}
+
+/** 量化复盘对比指标。 */
+export interface IEvaluationMetric {
+  metric: string;
+  baseline?: string;
+  target: string;
+}
+
 /** 实战案例：知识页底部的小案例与 Project Hub 的综合项目共用此结构。 */
 export interface ICaseStudy {
   /** 全站唯一，例如 `py-case-multi-sheet-cleaning`。 */
@@ -27,6 +41,10 @@ export interface ICaseStudy {
   solutionCode: ICodeFile;
   /** 参考答案的预期输出（模拟运行展示）。 */
   expectedOutput?: IPresetOutput;
+  /** 脏数据与边界验收清单（可选）。 */
+  dirtyDataScenarios?: IDirtyDataScenario[];
+  /** 量化对比与复盘指标（可选）。 */
+  evaluationMetrics?: IEvaluationMetric[];
   /** 解析与复盘要点（默认折叠）。 */
   reviewNotes: string[];
   tags: string[];

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { CODE_LANGUAGES, type CodeLanguage } from '../../src/types/common';
-import { ICON_NAME_PATTERN, ID_PATTERN } from '../../src/types/rules';
+import { ICON_NAME_PATTERN, ID_PATTERN, YEAR_MONTH_PATTERN } from '../../src/types/rules';
 import type { ISubjectPackage } from '../../src/types';
 
 /**
@@ -36,6 +36,8 @@ export interface IScaffoldOptions {
   order: number;
   /** 学科简介；省略时保留模板说明文字，由作者稍后改写。 */
   description?: string;
+  /** 可选复核月份（YYYY-MM），提供时同步替换模板中的 lastVerifiedAt。 */
+  verifiedMonth?: string;
 }
 
 /** 模板中的一个文本文件；path 为相对模板目录、以 / 分隔的路径。 */
@@ -129,6 +131,9 @@ export function checkScaffoldOptions(
     problems.push(`--language "${language}" 不在支持列表中。可用的语言：${CODE_LANGUAGES.join('、')}`);
   }
   if (!Number.isInteger(order) || order < 1) problems.push(`--order 必须是正整数，当前为 ${String(order)}`);
+  if (options.verifiedMonth !== undefined && !YEAR_MONTH_PATTERN.test(options.verifiedMonth)) {
+    problems.push(`--verified-month "${options.verifiedMonth}" 不合法：必须是 YYYY-MM 格式，例如 2026-12`);
+  }
 
   return problems;
 }
@@ -164,6 +169,9 @@ export function renderScaffold(templateFiles: readonly IScaffoldFile[], options:
   const { id, prefix } = options;
   return templateFiles.map((file) => {
     let content = rewriteTemplateTokens(file.content, id, prefix);
+    if (options.verifiedMonth !== undefined) {
+      content = content.replace(/lastVerifiedAt: '\d{4}-\d{2}'/g, `lastVerifiedAt: '${options.verifiedMonth}'`);
+    }
     if (file.path === 'subject.ts') {
       content = setSubjectField(content, 'name', tsString(options.name.trim()));
       content = setSubjectField(content, 'icon', tsString(options.icon));

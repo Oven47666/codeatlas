@@ -17,9 +17,33 @@ export const startLessons: ILesson[] = [
     summary: '对照这一页认识知识页的各个区块，以及它们分别来自内容目录里的哪个字段。',
     keyTakeaway:
       '知识页的结构由引擎统一渲染：作者只需要填写结构化数据、撰写 Markdown 正文，不需要修改任何页面组件。',
+    // 学前导读：先打个比方（类比在前、专业说法在后），再列开课生词与学习深度。
+    plainIntro: {
+      analogy:
+        '【模板】知识页像一份填空式的菜谱卡：卡片的版式是印好的，作者只往“食材”“步骤”“小贴士”这些格子里填内容，不需要自己画表格。',
+      definition:
+        '知识页由引擎按 ILesson 的字段统一渲染：结构化字段决定页头、代码区、避坑与自检等区块，Markdown 正文只负责“图文讲解”这一块。',
+    },
+    keyTerms: ['tpl-term-structured-data', 'tpl-term-validate'],
+    depthGuide: [
+      { topic: '每个区块对应哪个字段', depth: 'master', note: '这是编写内容的基本功，后面每一课都会用到' },
+      { topic: 'code 标签的去缩进规则', depth: 'understand', note: '知道它会去掉公共缩进即可' },
+      { topic: '各字段的数量上下限', depth: 'lookup', note: '写错时 npm run validate 会给出提示' },
+      { topic: '把草稿整理成 ILesson 对象', depth: 'delegate', note: '让 AI 起草，你逐项核对字段与真实输出' },
+    ],
+    // 知识关联：buildsOn 写“它建立在哪些旧知识上”，usedIn 写“以后会用在哪里”（可链接到知识点或案例）。
+    connections: {
+      buildsOn: [],
+      usedIn: [
+        { scenario: '编写资料条目时，同样按字段填写，并遵守防幻觉规则', lessonId: 'tpl-resource-rules' },
+        { scenario: '阶段综合实战中修好一组不合格的资料条目', caseId: 'tpl-case-resource-fix' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 15,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['内容编写', '知识页', 'Markdown'],
     prerequisites: [],
     contentStatus: 'published',
@@ -135,6 +159,31 @@ export const startLessons: ILesson[] = [
             `,
             explanation:
               '只有“mvp 模块中的 core 知识点”进入最小要求路线；其余知识点只出现在全知识路线。同一个知识点在两条路线中共用一份学习进度。',
+            // 代码逐行解析：每一行有效代码都要说明“为什么存在、删掉会怎样”（空行、整行注释、单独的右括号可以跳过）。
+            lineNotes: [
+              {
+                line: 1,
+                endLine: 2,
+                why: '先列出路线与级别的全部取值，函数参数只能传这几个值，拼错时编辑器会立刻标红。',
+                ifRemoved: '下面的函数签名找不到 TrackId 与 Priority，类型检查直接报错。',
+              },
+              {
+                line: 5,
+                why: '函数接收模块所在路线与知识点级别，返回这个知识点出现在哪些路线中。',
+                ifRemoved: '没有函数，下面三次调用都无处可去。',
+              },
+              {
+                line: 6,
+                why: '只有“mvp 模块 + core 级别”同时成立时才进入两条路线，其余情况只进入全知识路线。',
+                ifRemoved: '函数没有返回值，三次输出都会变成 undefined。',
+              },
+              {
+                line: 9,
+                endLine: 11,
+                why: '用三组典型输入验证规则：只有第一组进入最小要求路线。',
+                ifRemoved: '规则不会被执行，运行后什么也看不到，也就无法确认规则写对了。',
+              },
+            ],
             preset: {
               status: 'success',
               stdout: "[ 'mvp', 'full' ]\n[ 'full' ]\n[ 'full' ]\n",
@@ -163,6 +212,43 @@ export const startLessons: ILesson[] = [
         fix: '在本机实际运行代码，把输出原样复制进 preset（包括末尾的换行）；报错示例的 stderr 同样使用真实的报错信息。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请按 CodeAtlas 的 ILesson 结构编写一个入门知识点：包含 keyTakeaway、1 组 bad/good 对照代码片段（附真实运行 preset）、2 条 pitfalls 与 3 条 checklist；外部视频一律标为 needs_link 并提供“作者 + 主题”的精确 searchQuery，禁止编造视频链接。',
+      commonAiTraps: [
+        'AI 常把未核验的具体视频直链标为 verified，或编造看似合理的视频编号',
+        'AI 常在代码片段中留下半截省略注释而不写完整实现，触发反偷懒校验失败',
+      ],
+      reviewChecklist: [
+        '核对 contentStatus 与 contentPath 是否配对一致',
+        '本机运行全部示例代码，确认 preset 与真实输出逐字一致',
+        '运行 npm run validate 确认 0 个错误',
+      ],
+    },
+    debugChallenge: {
+      title: '【模板】找出导致内容校验失败的两处契约问题',
+      language: 'typescript',
+      buggyCode: code`
+        const lessonDraft = {
+          contentStatus: 'planned',
+          contentPath: 'demo/articles/demo-intro.md',
+          checklist: [{ id: 'only-one', text: '只有一条自检项' }],
+        };
+      `,
+      hint: '检查 planned 状态是否允许携带 contentPath，以及 checklist 的最少条数限制。',
+      fixedCode: code`
+        const lessonDraft = {
+          contentStatus: 'published',
+          contentPath: 'demo/articles/demo-intro.md',
+          checklist: [
+            { id: 'can-explain', text: '能解释核心概念' },
+            { id: 'can-verify', text: '能独立通过校验' },
+          ],
+        };
+      `,
+      explanation:
+        'planned 知识点不得提前填写悬空的 contentPath（发布正文时再改为 published 并填写路径）；同时每篇知识点的 checklist 必须保持在 2-3 条之间。',
+    },
     checklist: [
       { id: 'can-map-sections', text: '能说出知识页上每个区块来自内容文件中的哪个字段' },
       { id: 'can-publish-article', text: '能把一个 planned 知识点发布为带正文的知识点' },

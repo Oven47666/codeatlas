@@ -62,6 +62,37 @@ describe('知识点', () => {
     expect(issues(lessonSchema, { ...lesson, prerequisites: [lesson.id] })).toContain('不能包含自身');
     expect(issues(lessonSchema, { ...lesson, prerequisites: ['a', 'a'] })).toContain('重复');
   });
+
+  it('校验知识保鲜度 stability 与 lastVerifiedAt（YYYY-MM 格式）', () => {
+    const lesson = baseLesson();
+    expect(issues(lessonSchema, { ...lesson, stability: 'volatile', lastVerifiedAt: '2026-12' })).toBe('');
+    expect(issues(lessonSchema, { ...lesson, lastVerifiedAt: '2026-13' })).toContain('YYYY-MM');
+    expect(issues(lessonSchema, { ...lesson, lastVerifiedAt: '2026-12-01' })).toContain('YYYY-MM');
+    expect(issues(lessonSchema, { ...lesson, stability: 'outdated' })).not.toBe('');
+  });
+
+  it('校验 AI 协作排雷卡与代码找茬契约', () => {
+    const lesson = baseLesson();
+    expect(
+      issues(lessonSchema, {
+        ...lesson,
+        aiGuidance: { specPrompt: '提示词', commonAiTraps: [], reviewChecklist: ['核对点'] },
+      }),
+    ).toContain('至少需要 1 条 AI 常见暗坑');
+    expect(
+      issues(lessonSchema, {
+        ...lesson,
+        debugChallenge: {
+          title: '找茬测试',
+          language: 'python',
+          buggyCode: 'x = 1\n',
+          hint: '提示',
+          fixedCode: 'x = 1',
+          explanation: '解析',
+        },
+      }),
+    ).toContain('不能与带暗坑的问题代码完全相同');
+  });
 });
 
 describe('代码片段', () => {
@@ -99,5 +130,17 @@ describe('实战案例', () => {
     const caseStudy = makeDemoCase();
     expect(issues(caseStudySchema, caseStudy)).toBe('');
     expect(issues(caseStudySchema, { ...caseStudy, solutionCode: caseStudy.starterCode })).toContain('完全相同');
+  });
+
+  it('支持脏数据边界清单与量化复盘指标校验', () => {
+    const caseStudy = makeDemoCase();
+    expect(issues(caseStudySchema, { ...caseStudy, dirtyDataScenarios: [] })).toContain('至少需要一条');
+    expect(issues(caseStudySchema, { ...caseStudy, evaluationMetrics: [] })).toContain('至少需要一条');
+    expect(
+      issues(caseStudySchema, {
+        ...caseStudy,
+        evaluationMetrics: [{ metric: '耗时', target: '< 50ms' }],
+      }),
+    ).toBe('');
   });
 });

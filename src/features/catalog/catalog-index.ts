@@ -4,6 +4,7 @@ import type {
   ICaseStudy,
   ICheatsheetSection,
   IContentCatalog,
+  IGlossaryTerm,
   ILesson,
   IModule,
   IResourceLink,
@@ -12,6 +13,7 @@ import type {
   ModuleId,
   ResourceId,
   SubjectId,
+  TermId,
   TrackId,
 } from '@/types';
 
@@ -39,6 +41,9 @@ export interface ICatalogIndex {
   readonly cheatsheetsBySubject: ReadonlyMap<SubjectId, readonly ICheatsheetSection[]>;
   /** 资料 → 引用它的知识点。 */
   readonly lessonsByResource: ReadonlyMap<ResourceId, readonly LessonId[]>;
+  readonly termById: ReadonlyMap<TermId, IGlossaryTerm>;
+  /** 案例 → 以它为阶段综合实战的模块。 */
+  readonly capstoneModuleByCase: ReadonlyMap<CaseId, IModule>;
 }
 
 function groupBy<T, K>(items: readonly T[], key: (item: T) => K): Map<K, T[]> {
@@ -92,7 +97,23 @@ export function buildCatalogIndex(catalog: IContentCatalog): ICatalogIndex {
     casesBySubject: groupBy(catalog.cases, (caseStudy) => caseStudy.subjectId),
     cheatsheetsBySubject,
     lessonsByResource,
+    termById: new Map(catalog.glossary.map((term) => [term.id, term])),
+    capstoneModuleByCase: new Map(
+      catalog.modules.flatMap((module) => (module.capstoneCaseId ? [[module.capstoneCaseId, module] as const] : [])),
+    ),
   };
+}
+
+/** 模块在学科路线中的阶段序号（从 1 开始），找不到时返回 null。 */
+export function getStageNumber(index: ICatalogIndex, module: IModule): number | null {
+  const position = (index.modulesBySubject.get(module.subjectId) ?? []).findIndex((item) => item.id === module.id);
+  return position === -1 ? null : position + 1;
+}
+
+/** 本知识点是否为所在模块在当前轨道下的最后一课（用于在阶段末尾提示综合实战）。 */
+export function isLastLessonOfModule(index: ICatalogIndex, lesson: ILesson, track: TrackId): boolean {
+  const lessons = getModuleLessons(index, lesson.moduleId, track);
+  return lessons.length > 0 && lessons[lessons.length - 1]?.id === lesson.id;
 }
 
 /** 某学科在指定轨道下的有序知识点。 */

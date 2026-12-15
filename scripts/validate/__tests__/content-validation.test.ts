@@ -318,6 +318,40 @@ describe('validateContent：体量底线', () => {
   });
 });
 
+describe('validateContent：知识保鲜度与健康度汇总', () => {
+  it('volatile 节点或资料距当前超过 6 个月时输出非阻断警告，未超期或 evergreen 不告警', () => {
+    const pkg = fixturePackage({
+      lessons: [
+        fixtureLesson({ id: 'demo-stale-ai', slug: 'stale-ai', order: 1, stability: 'volatile', lastVerifiedAt: '2026-05' }),
+        fixtureLesson({ id: 'demo-fresh-ai', slug: 'fresh-ai', order: 2, stability: 'volatile', lastVerifiedAt: '2026-07', codeSnippets: [{ ...fixtureLesson().codeSnippets[0]!, id: 'demo-fresh-print' }] }),
+        fixtureLesson({ id: 'demo-evergreen', slug: 'evergreen', order: 3, stability: 'evergreen', lastVerifiedAt: '2024-01', codeSnippets: [{ ...fixtureLesson().codeSnippets[0]!, id: 'demo-evergreen-print' }] }),
+      ],
+      resources: [fixtureResource({ stability: 'volatile', lastVerifiedAt: '2026-01' })],
+    });
+    const report = run([{ dir: 'demo', value: pkg }]);
+    expect(errorsOf(report)).toEqual([]);
+    const freshnessWarnings = warningsOf(report).filter((issue) => issue.stage === 'freshness');
+    expect(freshnessWarnings).toHaveLength(2);
+    expect(messages(freshnessWarnings)).toContain('demo-stale-ai');
+    expect(messages(freshnessWarnings)).toContain('demo-docs');
+    expect(report.healthSummary).toEqual({
+      totalLessons: 3,
+      publishedLessons: 0,
+      coveragePercent: 0,
+      verifiedResources: 1,
+      needsLinkResources: 0,
+    });
+  });
+
+  it('lastVerifiedAt 晚于当前月份时报错', () => {
+    const pkg = fixturePackage({
+      lessons: [fixtureLesson({ stability: 'evolving', lastVerifiedAt: '2027-01' })],
+    });
+    const report = run([{ dir: 'demo', value: pkg }]);
+    expect(errorsOf(report)).toEqual([expect.objectContaining({ stage: 'freshness' })]);
+  });
+});
+
 describe('describePath', () => {
   it('为数组元素标注实体 id', () => {
     const root = { lessons: [{ id: 'a' }, { id: 'b', codeSnippets: [{ id: 's', variants: [{}] }] }] };

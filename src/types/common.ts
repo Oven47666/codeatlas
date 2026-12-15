@@ -14,11 +14,18 @@ export type CaseId = EntityId;
 export type ResourceId = EntityId;
 export type SnippetId = EntityId;
 export type CheatsheetSectionId = EntityId;
+export type TermId = EntityId;
 
 /** ISO 8601 日期时间（UTC），例如 `2026-12-14T08:00:00.000Z`。 */
 export type IsoDateTime = string;
 /** 日历日期，格式 `YYYY-MM-DD`。 */
 export type IsoDate = string;
+/** 年月标识，格式 `YYYY-MM`，例如 `2026-12`。 */
+export type IsoYearMonth = string;
+
+/** 知识保鲜度：evergreen = 常青底层（默认）；evolving = 演进生态；volatile = 高频变动。 */
+export const KNOWLEDGE_STABILITIES = ['evergreen', 'evolving', 'volatile'] as const;
+export type KnowledgeStability = (typeof KNOWLEDGE_STABILITIES)[number];
 
 /** 学习轨道：mvp = 最小要求路线；full = 全知识体系 + 第三方库生态。 */
 export const TRACK_IDS = ['mvp', 'full'] as const;

@@ -11,9 +11,36 @@ export const queryLessons: ILesson[] = [
     title: 'SELECT 基础：筛选、排序与分页',
     summary: '用 SELECT 选择列、WHERE 过滤行、ORDER BY 排序、LIMIT / OFFSET 分页，并理解它们的执行顺序。',
     keyTakeaway: 'SQL 按 FROM → WHERE → SELECT → ORDER BY → LIMIT 的逻辑顺序执行，所以 WHERE 里不能使用 SELECT 中定义的别名。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
+    plainIntro: {
+      analogy: '写 SELECT 就像向图书管理员提要求：“从订单柜里（FROM）找出已经付款的（WHERE），只要编号、城市和金额（SELECT），按金额从高到低排（ORDER BY），给我前 3 条（LIMIT）。”管理员干活的顺序和你说话的顺序并不一样。',
+      definition: 'SELECT 语句从表中读取数据：FROM 指定表，WHERE 过滤行，SELECT 选择列，ORDER BY 排序，LIMIT 限制行数。逻辑执行顺序是 FROM → WHERE → SELECT → ORDER BY → LIMIT。',
+    },
+    keyTerms: ['sql-term-query', 'sql-term-execution-order', 'sql-term-null', 'sql-term-alias'],
+    depthGuide: [
+      { topic: 'SELECT、FROM、WHERE、ORDER BY、LIMIT 的写法', depth: 'master' },
+      { topic: '逻辑执行顺序', depth: 'master', note: '能用它解释“WHERE 里为什么不能用别名”' },
+      { topic: '用 IS NULL 判断空值', depth: 'master' },
+      { topic: 'AND 与 OR 的优先级', depth: 'understand', note: '下一课会专门展开' },
+      { topic: '各数据库的分页写法差异', depth: 'lookup', note: 'LIMIT / OFFSET 与 FETCH FIRST，用时查本课的对照表' },
+      { topic: '把口头需求翻译成第一版查询', depth: 'delegate', note: '让 AI 写完后，先数一数结果行数、抽两行人工核对，再交给别人' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'sql-relational-model', relation: '查询的对象是表；先知道表里一行代表什么，才知道结果的每一行是什么意思' },
+        { lessonId: 'sql-practice-env', relation: '在练习环境里加载好示例数据，才能运行本课的查询' },
+      ],
+      usedIn: [
+        { scenario: 'WHERE 中更多的筛选写法：IN、BETWEEN、LIKE', lessonId: 'sql-where-operators' },
+        { scenario: '分组统计之前，先用 WHERE 过滤掉不该参与统计的行', lessonId: 'sql-group-by' },
+        { scenario: '阶段综合实战：筛选并排序出需要补货的商品清单', caseId: 'sql-case-restock-list' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 30,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['SELECT', 'WHERE', 'ORDER BY', 'LIMIT', '执行顺序', 'NULL'],
     prerequisites: ['sql-practice-env'],
     contentStatus: 'published',
@@ -28,6 +55,30 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'top_orders.sql',
             kind: 'neutral',
+            lineNotes: [
+              { line: 1, why: '只取需要的三列，结果更清楚，传输的数据也更少。', ifRemoved: '语句没有了 SELECT 关键字，执行时报语法错误。' },
+              {
+                line: 2,
+                why: '指明数据来自 orders 表。逻辑上它最先执行，后面的每一步都在这张表的行上进行。',
+                ifRemoved: 'SQLite 报 no such column: id：数据库不知道这些列来自哪张表。',
+              },
+              {
+                line: 3,
+                endLine: 4,
+                why: '两个条件用 AND 连接，“已支付”与“金额不低于 100”同时满足的行才保留；字符串值用单引号括起来。',
+                ifRemoved: '7 号订单（深圳 150 元，已退款）也会进入前 3 名，结果变成 4、5、7 号订单。',
+              },
+              {
+                line: 5,
+                why: '按金额从高到低排序；DESC 表示降序，省略时默认升序。',
+                ifRemoved: '还是这 3 行，但不再按金额排列（SQLite 这里按 1、4、5 号返回）；数据一多，LIMIT 取到的就不一定是金额最高的几笔。',
+              },
+              {
+                line: 6,
+                why: '排好序之后只取前 3 行。LIMIT 是最后执行的一步。',
+                ifRemoved: '示例数据里恰好只有 3 笔订单符合条件，结果看不出变化；在真实的大表里会返回全部符合条件的订单。',
+              },
+            ],
             language: 'sql',
             filename: 'top_orders.sql',
             code: code`
@@ -148,7 +199,7 @@ export const queryLessons: ILesson[] = [
       { resourceId: 'res-sql-yupi-sqlmother', focus: '基础查询相关关卡，学完本节后闯关巩固' },
       { resourceId: 'res-pg-docs', focus: 'Tutorial 2.5 节 Querying a Table' },
     ],
-    caseIds: [],
+    caseIds: ['sql-case-restock-list'],
     pitfalls: [
       {
         title: '在 WHERE 中使用 SELECT 别名',
@@ -166,6 +217,40 @@ export const queryLessons: ILesson[] = [
         fix: '分页查询总是按唯一列（例如主键）排序，或在排序列后追加主键作为第二排序键。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请基于 orders 表（列：id 主键, city, amount, status）编写单表查询 SQL：1) 显式列出所需字段，禁止 SELECT *；2) 空值判断统一使用 IS NULL / IS NOT NULL；3) 分页查询必须在 ORDER BY 末尾追加唯一主键 id 作为平局决胜排序键，保证翻页无重复无漏行。',
+      commonAiTraps: [
+        'AI 常在 WHERE 子句里直接引用 SELECT 中刚定义的列别名，在 PostgreSQL 与 MySQL 中当场报错',
+        'AI 常写出 ORDER BY created_at DESC LIMIT 10 OFFSET 20 却不加主键兜底，同一秒内有多笔订单时翻页会随机漏单或重单',
+      ],
+      reviewChecklist: [
+        '确认没有无脑 SELECT *，只取下游真正消费的列',
+        '确认 WHERE 中不存在 column = NULL 或 != NULL，且未引用 SELECT 别名',
+        '确认带 LIMIT / OFFSET 的查询包含唯一键（如 id）作为最终排序兜底',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这条分页取数 SQL 在同金额订单翻页时漏单与空值失效的两处暗坑',
+      language: 'sql',
+      buggyCode: code`
+        SELECT id, city, amount
+        FROM orders
+        WHERE status != NULL
+        ORDER BY amount DESC
+        LIMIT 2 OFFSET 2;
+      `,
+      hint: '1) status != NULL 的求值结果永远是什么？2) 当多笔订单金额相等时，仅按 amount 排序第 1 页和第 2 页的边界顺序确定吗？',
+      fixedCode: code`
+        SELECT id, city, amount
+        FROM orders
+        WHERE status IS NOT NULL
+        ORDER BY amount DESC, id ASC
+        LIMIT 2 OFFSET 2;
+      `,
+      explanation:
+        '第一处：在 SQL 三值逻辑中 status != NULL 永远求值为 UNKNOWN，导致整条查询返回 0 行，必须写成 status IS NOT NULL；第二处：amount 并非唯一列，不追加唯一主键 id ASC 作为次级排序键时，翻页顺序未定义，极易出现第一页看过的行在第二页再次出现。',
+    },
     checklist: [
       { id: 'exec-order', text: '能写出 FROM、WHERE、SELECT、ORDER BY、LIMIT 的逻辑执行顺序' },
       { id: 'null-compare', text: '能正确筛选出某列为 NULL 的行' },
@@ -181,12 +266,37 @@ export const queryLessons: ILesson[] = [
     title: 'WHERE 条件进阶：IN、BETWEEN、LIKE 与逻辑运算',
     summary: '组合多个筛选条件：IN 匹配列表、BETWEEN 匹配区间、LIKE 做模式匹配，并掌握 AND / OR 的优先级。',
     keyTakeaway: 'AND 的优先级高于 OR：同时出现时一律用括号写明意图；NOT IN 的列表里只要混入 NULL，整个条件就查不到任何行。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
+    plainIntro: {
+      analogy: 'WHERE 条件像网购的筛选面板：“城市”勾选北京和深圳（IN），“价格”拖到 100 到 200（BETWEEN），“名称”里搜“键盘”（LIKE）。面板上的条件默认要同时满足；想表达“这个或那个”时，就得自己加括号说清楚。',
+      definition: 'IN 判断值是否在列表中，BETWEEN 判断是否落在闭区间内，LIKE 做模式匹配。逻辑运算的优先级是 NOT 高于 AND 高于 OR；涉及 NULL 的比较结果为 UNKNOWN，WHERE 只保留结果为 TRUE 的行。',
+    },
+    keyTerms: ['sql-term-precedence', 'sql-term-three-valued', 'sql-term-wildcard'],
+    depthGuide: [
+      { topic: 'AND 与 OR 混用时一律加括号', depth: 'master' },
+      { topic: 'IN、BETWEEN 的写法与边界', depth: 'master', note: 'BETWEEN 包含两端的值' },
+      { topic: '时间范围写成“>= 开始 AND < 结束”', depth: 'master' },
+      { topic: 'NOT IN 遇到 NULL 时查不到任何行的原因', depth: 'understand' },
+      { topic: 'LIKE 的转义写法与各数据库的大小写规则', depth: 'lookup' },
+      { topic: '把很长的筛选条件改写整齐', depth: 'delegate', note: '让 AI 改写后，对比改写前后的结果行数是否一致' },
+    ],
+    connections: {
+      buildsOn: [{ lessonId: 'sql-select-basics', relation: '本课扩展的是上一课 WHERE 子句里能写的条件' }],
+      usedIn: [
+        { scenario: 'CASE WHEN 后面的条件与 WHERE 条件写法完全一样', lessonId: 'sql-case-when' },
+        { scenario: 'LEFT JOIN 时，对右表的条件写在 ON 还是 WHERE 会得到不同的结果', lessonId: 'sql-left-join' },
+        { scenario: '阶段综合实战：按品类和库存条件筛选出要补货的商品', caseId: 'sql-case-restock-list' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 25,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['WHERE', 'IN', 'BETWEEN', 'LIKE', 'AND', 'OR'],
     prerequisites: ['sql-select-basics'],
-    contentStatus: 'planned',
+    contentStatus: 'published',
+    contentPath: 'sql/articles/sql-where-operators.md',
     codeSnippets: [
       {
         id: 'sql-where-in-between',
@@ -197,6 +307,25 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'in_between.sql',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                endLine: 2,
+                why: '从 orders 表中取出编号、城市和金额三列。',
+                ifRemoved: '语句只剩 WHERE 和 ORDER BY，执行时报语法错误。',
+              },
+              {
+                line: 3,
+                why: 'IN 判断城市是否在列表中，等价于 city = \'北京\' OR city = \'深圳\'，但不用担心 OR 的优先级问题。',
+                ifRemoved: '第 4 行的 AND 前面没有了 WHERE，执行时报语法错误；如果把 AND 改成 WHERE，上海 120 元的订单也会出现在结果里。',
+              },
+              {
+                line: 4,
+                why: 'BETWEEN 包含两端，等价于 amount >= 100 AND amount <= 200。',
+                ifRemoved: '北京 85.50 元和深圳 230 元的订单也会被查出来，结果从 2 行变成 4 行。',
+              },
+              { line: 5, why: '按编号排序，让结果顺序固定，方便核对。', ifRemoved: '结果的行顺序不再有保证，每次运行都可能不同。' },
+            ],
             language: 'sql',
             code: code`
               SELECT id, city, amount
@@ -315,7 +444,7 @@ export const queryLessons: ILesson[] = [
       { resourceId: 'res-sqlbolt', focus: 'SQL Lesson 2–3：带条件的查询' },
       { resourceId: 'res-liaoxuefeng', focus: 'SQL 教程 › 条件查询' },
     ],
-    caseIds: [],
+    caseIds: ['sql-case-restock-list'],
     pitfalls: [
       {
         title: 'NOT IN 的列表中含有 NULL',
@@ -334,6 +463,47 @@ export const queryLessons: ILesson[] = [
         fix: "时间范围使用左闭右开：created_at >= '2026-12-01' AND created_at < '2027-01-01'。",
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请编写多条件筛选的 SQL WHERE 子句：1) 凡是 AND 与 OR 同时出现，必须显式使用圆括号括清结合顺序（同列多值匹配优先合并为 IN）；2) 时间戳与日期时间区间过滤一律使用左闭右开 [start, next_period_start)，禁止对时间戳列使用 BETWEEN；3) 排除子查询结果集合时统一使用 NOT EXISTS，禁止对可能含 NULL 的列使用 NOT IN。',
+      commonAiTraps: [
+        'AI 常生成 WHERE col NOT IN (SELECT nullable_col FROM ...) 导致子查询中一旦出现单条 NULL 就全表返回 0 行',
+        'AI 极常对 DATETIME / TIMESTAMPTZ 列生成 BETWEEN \'2026-12-01\' AND \'2026-12-31\'，漏掉月末最后一天全天 24 小时的业务数据',
+      ],
+      reviewChecklist: [
+        '检查所有 AND / OR 混用处是否已加显式圆括号',
+        '检查所有时间区间过滤是否采用 >= 起点 AND < 下周期起点的左闭右开写法',
+        '检查是否存在 NOT IN (子查询)，如有则确认已改为 NOT EXISTS 或显式剔除了 NULL',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这条“排除已绑定推荐人的老客、筛选 11 月上海或北京订单”查询的三处条件暗坑',
+      language: 'sql',
+      buggyCode: code`
+        -- shop 库中 customers.referrer_id 存在 NULL；order_date 假设升级为带时分秒时间戳
+        SELECT o.id, c.city, o.order_date
+        FROM orders AS o
+        JOIN customers AS c ON c.id = o.customer_id
+        WHERE c.city = '上海' OR c.city = '北京'
+          AND o.order_date BETWEEN '2026-11-01' AND '2026-11-30'
+          AND c.id NOT IN (SELECT referrer_id FROM customers);
+      `,
+      hint: '1) NOT IN 子查询里的 referrer_id 有 NULL，结果会剩几行？2) OR 前面的上海客户受后面日期条件约束吗？3) BETWEEN 能覆盖 11 月 30 日白天吗？',
+      fixedCode: code`
+        SELECT o.id, c.city, o.order_date
+        FROM orders AS o
+        JOIN customers AS c ON c.id = o.customer_id
+        WHERE c.city IN ('上海', '北京')
+          AND o.order_date >= '2026-11-01'
+          AND o.order_date <  '2026-12-01'
+          AND NOT EXISTS (
+              SELECT 1 FROM customers AS sub WHERE sub.referrer_id = c.id
+          )
+        ORDER BY o.id;
+      `,
+      explanation:
+        '原查询踩中了 WHERE 子句三大经典地雷：1) customers.referrer_id 含 NULL，导致 NOT IN 子查询恒为 UNKNOWN 直接返回 0 行（改用 NOT EXISTS 彻底免疫 NULL）；2) c.city = \'上海\' OR ... 未加括号导致上海所有月份、所有人的订单全部越过后续 AND 条件；3) 时间范围改用左闭右开 [\'2026-11-01\', \'2026-12-01\') 才不会漏掉 11 月最后一天的数据。',
+    },
     checklist: [
       { id: 'in-between', text: '能用 IN 与 BETWEEN 简化多个条件' },
       { id: 'and-or', text: '能判断 AND 与 OR 混用时的实际含义，并用括号写明意图' },
@@ -349,12 +519,37 @@ export const queryLessons: ILesson[] = [
     title: 'CASE WHEN：在查询中写条件分支',
     summary: 'CASE 表达式按条件返回不同的值，可用于分档、状态翻译和自定义排序，是 SQL 中的 if / else。',
     keyTakeaway: 'CASE 从上到下依次判断，命中第一个为真的 WHEN 就返回；没有命中且没写 ELSE 时结果是 NULL，所以分档时总要写 ELSE。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
+    plainIntro: {
+      analogy: 'CASE WHEN 像快递分拣口：包裹从上往下经过一排检查点，“是大件吗？”“是易碎品吗？”，在第一个答“是”的口子分出去；所有检查点都不符合的，走最后的默认口。',
+      definition: 'CASE 表达式按条件返回不同的值：从上到下判断 WHEN，返回第一个为真的 THEN；都不满足时返回 ELSE，没有写 ELSE 则返回 NULL。它可以写在 SELECT、ORDER BY 和聚合函数里。',
+    },
+    keyTerms: ['sql-term-case', 'sql-term-alias', 'sql-term-null'],
+    depthGuide: [
+      { topic: '搜索型 CASE WHEN 的写法', depth: 'master' },
+      { topic: '分档时条件从严到宽排列，并且写上 ELSE', depth: 'master' },
+      { topic: '简单型 CASE 与搜索型的区别', depth: 'understand' },
+      { topic: '在 ORDER BY 中用 CASE 自定义排序', depth: 'understand' },
+      { topic: '各数据库的 IF()、IIF() 等简写函数', depth: 'lookup', note: '跨数据库时统一用 CASE 最稳妥' },
+      { topic: '把一长串业务规则翻译成 CASE 分支', depth: 'delegate', note: '让 AI 翻译后，为每个分支各造一条边界数据，检查分档结果' },
+    ],
+    connections: {
+      buildsOn: [{ lessonId: 'sql-where-operators', relation: 'WHEN 后面的条件和 WHERE 条件写法相同，也遵守 AND / OR 的优先级' }],
+      usedIn: [
+        { scenario: '把 CASE 放进 SUM、COUNT 里，一条查询同时算出多个口径', lessonId: 'sql-conditional-aggregation' },
+        { scenario: '按分档结果分组，统计大额、中额、小额订单各有多少', lessonId: 'sql-group-by' },
+        { scenario: '阶段综合实战：给商品标上“缺货 / 紧急 / 偏低”的补货紧急程度', caseId: 'sql-case-restock-list' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 25,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['CASE', '条件表达式', '分档', '自定义排序'],
     prerequisites: ['sql-where-operators'],
-    contentStatus: 'planned',
+    contentStatus: 'published',
+    contentPath: 'sql/articles/sql-case-when.md',
     codeSnippets: [
       {
         id: 'sql-case-level',
@@ -365,6 +560,29 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'amount_level.sql',
             kind: 'neutral',
+            lineNotes: [
+              { line: 1, why: 'SELECT 开始列出要输出的列，先取订单编号。', ifRemoved: '语句没有了 SELECT 关键字，执行时报语法错误。' },
+              { line: 2, why: '同时输出原始金额，方便核对分档是否正确。', ifRemoved: '结果只剩编号和档位，无法核对分档对不对。' },
+              {
+                line: 3,
+                why: 'CASE 开始一个条件表达式，整个 CASE … END 计算出一个值，作为结果中的一列。',
+                ifRemoved: 'WHEN 失去所属的 CASE，执行时报语法错误。',
+              },
+              { line: 4, why: '从上往下判断，最严格的条件放在最前面：先判断是否达到 200。', ifRemoved: '230 元的订单会命中下一行，被归为“中额”。' },
+              {
+                line: 5,
+                why: '走到这里说明金额已经小于 200，所以只需要写 >= 100。',
+                ifRemoved: '120、199、150 元的订单都落到 ELSE，被归为“小额”。',
+              },
+              { line: 6, why: '兜底分档：前面的条件都不满足时返回“小额”。', ifRemoved: '2、3、6 号订单的档位变成 NULL。' },
+              {
+                line: 7,
+                why: 'END 结束 CASE；AS 给这一列起名 amount_level，显示在结果的表头。',
+                ifRemoved: 'CASE 没有结束，执行时报语法错误。',
+              },
+              { line: 8, why: '数据来自 orders 表。', ifRemoved: 'SQLite 报 no such column: id：数据库不知道这些列来自哪张表。' },
+              { line: 9, why: '按编号排序，让结果顺序固定。', ifRemoved: '结果的行顺序不再有保证。' },
+            ],
             language: 'sql',
             code: code`
               SELECT id,
@@ -474,13 +692,79 @@ export const queryLessons: ILesson[] = [
         ],
         tags: ['ORDER BY', '自定义排序'],
       },
+      {
+        id: 'sql-case-order-trap',
+        title: '分档顺序写反导致大额单消失',
+        layout: 'split',
+        variants: [
+          {
+            id: 'bad',
+            label: '先写宽泛阈值 >= 100',
+            kind: 'bad',
+            language: 'sql',
+            code: code`
+              SELECT id,
+                     amount,
+                     CASE
+                         WHEN amount >= 100 THEN '中额'
+                         WHEN amount >= 200 THEN '大额'
+                         ELSE '小额'
+                     END AS tier
+              FROM orders
+              WHERE id IN (1, 4)
+              ORDER BY id;
+            `,
+            explanation: '230.00 的 4 号订单在第一条 WHEN amount >= 100 就已经为真并提前返回了“中额”，第二条 >= 200 永远不会被执行。',
+            preset: {
+              status: 'success',
+              table: {
+                columns: ['id', 'amount', 'tier'],
+                rows: [
+                  [1, '120.00', '中额'],
+                  [4, '230.00', '中额'],
+                ],
+              },
+            },
+          },
+          {
+            id: 'good',
+            label: '按阈值从严到宽排列',
+            kind: 'good',
+            language: 'sql',
+            code: code`
+              SELECT id,
+                     amount,
+                     CASE
+                         WHEN amount >= 200 THEN '大额'
+                         WHEN amount >= 100 THEN '中额'
+                         ELSE '小额'
+                     END AS tier
+              FROM orders
+              WHERE id IN (1, 4)
+              ORDER BY id;
+            `,
+            explanation: '先把 >= 200 的大额单筛出，落到第二条分支的天然满足 100 <= amount < 200，逻辑严密且无死分支。',
+            preset: {
+              status: 'success',
+              table: {
+                columns: ['id', 'amount', 'tier'],
+                rows: [
+                  [1, '120.00', '中额'],
+                  [4, '230.00', '大额'],
+                ],
+              },
+            },
+          },
+        ],
+        tags: ['CASE', '短路求值'],
+      },
     ],
     videos: [{ resourceId: 'res-sql-video-alex-case', focus: '完整观看' }],
     references: [
       { resourceId: 'res-pg-docs', focus: '9.18 节 Conditional Expressions › CASE' },
       { resourceId: 'res-mode-sql', focus: 'SQL CASE 一课' },
     ],
-    caseIds: [],
+    caseIds: ['sql-case-restock-list'],
     pitfalls: [
       {
         title: 'WHEN 的顺序写反',
@@ -493,6 +777,50 @@ export const queryLessons: ILesson[] = [
         fix: '让所有分支返回同一类型，需要时显式使用 CAST。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请使用标准 SQL 搜索型 CASE WHEN ... END 编写分档或条件标签查询：1) 禁止使用 MySQL 专属的 IF() 或 Oracle DECODE()，确保 PostgreSQL / MySQL / SQLite 三端通用；2) 阶梯区间阈值必须从最严格到最宽松单调排列，并显式写出 ELSE 兜底分支；3) 空值分支必须写 WHEN col IS NULL 而非简单型 CASE col WHEN NULL；4) 同一 CASE 所有分支返回相同数据类型。',
+      commonAiTraps: [
+        'AI 常在未声明数据库方言时随手写出 IF(amount >= 100, \'达标\', \'未达标\')，放到 PostgreSQL 上直接报 function if(...) does not exist',
+        'AI 常写 COUNT(CASE WHEN status = \'paid\' THEN 1 ELSE 0 END) 误以为能统计已支付单数，实际上 COUNT 也会把 ELSE 0 算作非空值，结果等于全表总行数！',
+      ],
+      reviewChecklist: [
+        '核对区间阶梯 WHEN 的上下顺序不会提前截胡更严格的条件',
+        '核对每个分档 CASE 都有显式 ELSE，且各分支返回类型一致',
+        '核对若在 COUNT 内嵌 CASE 做条件计数，绝不能写 ELSE 0（应省略 ELSE 或改用 SUM）',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这条用 CASE 统计已支付订单数并识别无推荐人客户的 SQL 里的两处经典暗坑',
+      language: 'sql',
+      buggyCode: code`
+        SELECT c.name,
+               CASE c.referrer_id
+                   WHEN NULL THEN '自然注册'
+                   ELSE '老客推荐'
+               END AS channel,
+               COUNT(CASE WHEN o.status = 'paid' THEN 1 ELSE 0 END) AS paid_cnt
+        FROM customers AS c
+        LEFT JOIN orders AS o ON o.customer_id = c.id
+        GROUP BY c.id, c.name
+        ORDER BY c.id;
+      `,
+      hint: '1) 简单型 CASE c.referrer_id WHEN NULL 会命中 referrer_id 为空的张三和孙七吗？2) COUNT(0) 算不算 1 个非空值？',
+      fixedCode: code`
+        SELECT c.name,
+               CASE
+                   WHEN c.referrer_id IS NULL THEN '自然注册'
+                   ELSE '老客推荐'
+               END AS channel,
+               COUNT(CASE WHEN o.status = 'paid' THEN 1 END) AS paid_cnt
+        FROM customers AS c
+        LEFT JOIN orders AS o ON o.customer_id = c.id
+        GROUP BY c.id, c.name
+        ORDER BY c.id;
+      `,
+      explanation:
+        '第一处：简单型 CASE c.referrer_id WHEN NULL 等价于 c.referrer_id = NULL（恒为 UNKNOWN），导致自然注册的张三和孙七也全被误判进 ELSE 成了“老客推荐”，必须改用搜索型 WHEN c.referrer_id IS NULL；第二处：COUNT 统计一切非 NULL 值，0 也是非 NULL，写 ELSE 0 会把取消单、退款单甚至孙七左连接补出的空行全部算成 1 单！去掉 ELSE 0（让未命中分支默认返回 NULL）或外层换用 SUM 才正确。',
+    },
     checklist: [
       { id: 'searched-case', text: '能用搜索型 CASE 实现区间分档' },
       { id: 'case-else', text: '知道没有 ELSE 时未命中的行会得到 NULL' },
@@ -508,12 +836,38 @@ export const queryLessons: ILesson[] = [
     title: '常用内置函数：字符串、数值、日期与空值处理',
     summary: '字符串拼接与截取、四舍五入、日期计算，以及 COALESCE / NULLIF 处理空值；同时标出三种数据库的写法差异。',
     keyTakeaway: '数值函数与 COALESCE、NULLIF 基本通用，字符串拼接与日期函数的方言差异最大：写跨库 SQL 时先查清目标数据库的写法。',
+    plainIntro: {
+      analogy: '内置函数像厨房里的削皮刀和定时器：查出数据顺手把大小写统一、把金额四舍五入、把日期往前推 7 天、把空值换成默认值。只是不同数据库（PostgreSQL / MySQL / SQLite）给字符串拼接和日期工具起了不同的名字。',
+      definition: '对单行字段做即时加工的标量函数，涵盖文本处理（UPPER/LENGTH/拼接）、数值舍入（ROUND）、日期加减与截断，以及跨库通用的空值处理组合 COALESCE 与 NULLIF。',
+    },
+    keyTerms: ['sql-term-query', 'sql-term-alias', 'sql-term-null', 'sql-term-execution-order'],
+    depthGuide: [
+      { topic: 'COALESCE 给空值兜底，NULLIF(分母, 0) 防止除以零报错', depth: 'master', note: '三大数据库完全通用，几乎每张业务报表都会用到' },
+      { topic: '整数相除截断陷阱（5 / 7 = 0）与显式转小数（* 1.0 或 CAST）', depth: 'master', note: '计算转化率、占比时必检项' },
+      { topic: '字符串拼接（|| vs CONCAT）与日期加减的三大数据库方言差异', depth: 'understand', note: '记住差异最集中在字符串和日期，跨库前先核对目标方言' },
+      { topic: '各数据库完整的正则提取、时区转换与格式化占位符（%Y vs YYYY）', depth: 'lookup', note: '无需死背，用到时对照官方文档或速查表' },
+      { topic: '把一段 PostgreSQL 日期统计表达式改写为 MySQL / SQLite 等价写法', depth: 'delegate', note: '明确告知 AI 目标数据库与版本号，并用 2–3 条跨年/闰年样例运行核对' },
+    ],
+    connections: {
+      buildsOn: [
+        { lessonId: 'sql-case-when', relation: '上一课用 CASE 做条件分支，本课补充字符串、数值、日期与空值的专用函数' },
+        { lessonId: 'sql-data-types', relation: 'COALESCE 与 NULLIF 直接建立在 NULL 语义之上，日期函数也取决于各库的时间类型' },
+      ],
+      usedIn: [
+        { scenario: '在聚合查询里用 COALESCE(SUM(amount), 0) 处理空结果集与 ROUND 保留两位小数', lessonId: 'sql-aggregate-functions' },
+        { scenario: '把日期截断到月份再配合 GROUP BY 统计月度趋势', lessonId: 'sql-group-by' },
+        { scenario: '系统掌握 PostgreSQL、MySQL、SQLite 之间的完整方言对照', lessonId: 'sql-dialect-differences' },
+      ],
+    },
     difficulty: 'beginner',
     estimatedMinutes: 35,
     priority: 'core',
+    stability: 'evergreen',
+    lastVerifiedAt: '2026-12',
     tags: ['字符串函数', 'ROUND', '日期函数', 'COALESCE', 'NULLIF', '方言'],
     prerequisites: ['sql-case-when', 'sql-data-types'],
-    contentStatus: 'planned',
+    contentStatus: 'published',
+    contentPath: 'sql/articles/sql-builtin-functions.md',
     codeSnippets: [
       {
         id: 'sql-func-string-number',
@@ -634,6 +988,14 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'null_functions.sql',
             kind: 'neutral',
+            lineNotes: [
+              { line: 1, why: '输出订单编号，方便把转换后的状态与原行一一对应。', ifRemoved: '失去 SELECT 关键字导致语句报语法错误。' },
+              { line: 2, why: 'NULLIF(status, \'paid\') 当状态等于 \'paid\' 时转为 NULL，其余异常状态原样保留。', ifRemoved: '结果少了 abnormal_status 对照列，看不到 NULLIF 的中间效果。' },
+              { line: 3, why: '外层套 COALESCE 把刚才产生的 NULL 替换成中文“正常”，两函数组合简洁地完成状态归一。', ifRemoved: '结果少了最终可读的状态标签列。' },
+              { line: 4, why: '指定从 orders 表取数。', ifRemoved: '数据库不知道 id 与 status 来自哪张表，执行报错。' },
+              { line: 5, why: '精选 2、3、7 号三笔分别代表已支付、已取消与已退款的订单，一屏看全三种分支。', ifRemoved: '返回全表所有订单，焦点不如 3 行代表样本直观。' },
+              { line: 6, why: '按订单号升序排列，保证输出行顺序稳定可复现。', ifRemoved: '结果顺序不再受保证。' },
+            ],
             language: 'sql',
             code: code`
               SELECT id,
@@ -682,6 +1044,47 @@ export const queryLessons: ILesson[] = [
         fix: '需要小数结果时先把其中一个操作数转为小数：5 * 1.0 / 7，或 CAST(5 AS NUMERIC) / 7。',
       },
     ],
+    aiGuidance: {
+      specPrompt:
+        '请针对指定的目标数据库方言（如 SQLite / PostgreSQL 17 / MySQL 8）编写包含文本加工、日期范围与比率计算的 SQL 查询：1) 计算百分比或客单价时，分子必须显式乘 1.0 或 CAST 为 NUMERIC，分母必须用 NULLIF(denom, 0) 防止除零崩溃；2) WHERE 条件列禁止套函数（如 YEAR(order_date) = 2026 改写为左闭右开范围过滤以保留索引）；3) 严禁混用不同方言的字符串拼接或日期函数。',
+      commonAiTraps: [
+        'AI 经常在不确认方言的情况下混写 MySQL 的 DATE_FORMAT / DATEDIFF 与 PostgreSQL 的 DATE_TRUNC，放到另一个库直接报 no such function',
+        'AI 在 WHERE 子句里喜欢写 WHERE strftime(\'%Y\', order_date) = \'2026\' 或 YEAR(created_at) = 2026，导致数据库无法走日期列索引被迫全表扫描',
+      ],
+      reviewChecklist: [
+        '检查除法表达式是否同时做了“防整数截断（* 1.0 / CAST）”与“防除零（NULLIF(分母, 0)）”',
+        '检查字符串拼接与日期函数与当前运行的数据库方言完全一致',
+        '检查 WHERE 条件左侧的索引列没有被函数包裹（尽量改写成等价范围比较）',
+      ],
+    },
+    debugChallenge: {
+      title: '找出这条计算各城市“已支付订单占比”的 SQLite/PostgreSQL 查询里的整数除法与除零暗坑',
+      language: 'sql',
+      buggyCode: code`
+        -- 期望输出每个城市的已支付占比（如 0.50 表示 50%），无订单时不崩溃
+        SELECT city,
+               ROUND(
+                   SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) / COUNT(*),
+                   2
+               ) AS paid_rate
+        FROM orders
+        GROUP BY city
+        ORDER BY city;
+      `,
+      hint: '在 PostgreSQL 和 SQLite 里，整数 1 除以整数 2 等于 0.5 还是 0？如果某组被过滤或分母表达式为 0 会怎样？',
+      fixedCode: code`
+        SELECT city,
+               ROUND(
+                   SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) * 1.0 / NULLIF(COUNT(*), 0),
+                   2
+               ) AS paid_rate
+        FROM orders
+        GROUP BY city
+        ORDER BY city;
+      `,
+      explanation:
+        '在 PostgreSQL 与 SQLite 中，两个整数相除会直接向零截断小数：上海 2 笔订单里有 1 笔已支付，1 / 2 算出来是 0（0.00）而不是 0.50！把分子乘以 1.0（或 CAST AS NUMERIC）转为小数，并用 NULLIF(分母, 0) 兜底防除零，才既精确又安全。',
+    },
     checklist: [
       { id: 'concat-dialect', text: '能在三种数据库中写出字符串拼接' },
       { id: 'date-math', text: '能在自己常用的数据库中完成日期加减与相差天数计算' },

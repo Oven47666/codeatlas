@@ -1,8 +1,8 @@
 ## 为什么需要虚拟环境
 
-一台电脑上通常同时存在好几个 Python 项目：一个是两年前写的报表脚本，依赖 pandas 1.5；另一个是新项目，需要 pandas 2.x。如果所有第三方包都装进同一个 Python，后安装的版本会覆盖先安装的版本，旧项目随时可能因为依赖变化而无法运行。
+一台电脑上通常同时存在好几个 Python 项目：一个是两年前写的报表脚本，:term[依赖]{id=py-term-dependency} pandas 1.5；另一个是新项目，需要 pandas 2.x。如果所有第三方包都装进同一个 Python，后安装的版本会覆盖先安装的版本，旧项目随时可能因为依赖变化而无法运行。
 
-虚拟环境（virtual environment）为每个项目准备一个**独立的第三方包目录**，一次解决两个问题：
+:term[虚拟环境]{id=py-term-venv}（virtual environment）为每个项目准备一个**独立的第三方包目录**，一次解决两个问题：
 
 | 问题 | 没有虚拟环境 | 使用虚拟环境 |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 
 [uv](https://docs.astral.sh/uv/) 是 Astral 团队用 Rust 编写的 Python 项目管理工具。它把过去需要 `pip`、`venv`、`pyenv`、`pip-tools` 多个工具配合完成的工作合并成一个命令行程序，安装依赖的速度通常比 pip 快一个数量级。
 
-本节的“代码示例”区给出了 macOS / Linux 与 Windows 两种安装方式。安装完成后重新打开终端，执行 `uv --version` 能看到版本号即表示安装成功。
+本节的“代码示例”区给出了 macOS / Linux 与 Windows 两种安装方式。安装完成后重新打开:term[终端]{id=py-term-terminal}，执行 `uv --version` 能看到版本号即表示安装成功。
 
 ### 从零创建一个项目
 
@@ -96,7 +96,7 @@ deactivate
 :::deep-dive{title="虚拟环境是怎么生效的"}
 虚拟环境并不会复制一整套 Python。`.venv` 目录里主要有三样东西：
 
-1. `pyvenv.cfg`：记录创建它的基础解释器所在位置（`home = ...`）。
+1. `pyvenv.cfg`：记录创建它的基础:term[解释器]{id=py-term-interpreter}所在位置（`home = ...`）。
 2. `bin/python`（Windows 下为 `Scripts\python.exe`）：指向基础解释器的链接或启动器。
 3. `lib/pythonX.Y/site-packages`（Windows 下为 `Lib\site-packages`）：这个环境私有的第三方包目录。
 

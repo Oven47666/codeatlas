@@ -33,6 +33,13 @@ export class CompositeCodeRunner implements ICodeRunner {
     return this.pick(language).supports(language) || this.fallback.supports(language);
   }
 
+  supportsRealExecution(language: CodeLanguage): boolean {
+    const target = this.pick(language);
+    return target.supportsRealExecution
+      ? target.supportsRealExecution(language)
+      : target.supports(language) && target.capabilities.realExecution;
+  }
+
   async run(request: IRunRequest): Promise<IRunResult> {
     const runner = this.pick(request.language);
     const result = await runner.run(request);

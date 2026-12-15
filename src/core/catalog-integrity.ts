@@ -92,6 +92,10 @@ export function checkCatalogIntegrity(catalog: IContentCatalog): IIntegrityIssue
     '速查分组 ID',
   );
   reportDuplicateKeys(
+    catalog.glossary.map((t, i) => ({ key: t.id, path: ['glossary', i, 'id'] })),
+    '术语 ID',
+  );
+  reportDuplicateKeys(
     [
       ...catalog.lessons.flatMap((l, i) =>
         l.codeSnippets.map((s, j) => ({ key: s.id, path: ['lessons', i, 'codeSnippets', j, 'id'] as Path })),
@@ -108,6 +112,7 @@ export function checkCatalogIntegrity(catalog: IContentCatalog): IIntegrityIssue
   const lessonById = new Map(catalog.lessons.map((l) => [l.id, l]));
   const caseById = new Map(catalog.cases.map((c) => [c.id, c]));
   const resourceById = new Map(catalog.resources.map((r) => [r.id, r]));
+  const termById = new Map(catalog.glossary.map((t) => [t.id, t]));
 
   // 2. 学科
   catalog.subjects.forEach((subject, i) => {
@@ -208,6 +213,25 @@ export function checkCatalogIntegrity(catalog: IContentCatalog): IIntegrityIssue
       }
     });
 
+    lesson.keyTerms?.forEach((termId, j) => {
+      if (!termById.has(termId)) {
+        error(['lessons', i, 'keyTerms', j], `知识点 "${lesson.id}" 引用的术语 "${termId}" 不在术语表中`);
+      }
+    });
+    lesson.connections?.buildsOn.forEach((link, j) => {
+      if (!lessonById.has(link.lessonId)) {
+        error(['lessons', i, 'connections', 'buildsOn', j, 'lessonId'], `知识关联引用的知识点 "${link.lessonId}" 不存在`);
+      }
+    });
+    lesson.connections?.usedIn.forEach((link, j) => {
+      if (link.lessonId !== undefined && !lessonById.has(link.lessonId)) {
+        error(['lessons', i, 'connections', 'usedIn', j, 'lessonId'], `知识关联引用的知识点 "${link.lessonId}" 不存在`);
+      }
+      if (link.caseId !== undefined && !caseById.has(link.caseId)) {
+        error(['lessons', i, 'connections', 'usedIn', j, 'caseId'], `知识关联引用的案例 "${link.caseId}" 不存在`);
+      }
+    });
+
     if (lesson.videos.length + lesson.references.length === 0) {
       warn(['lessons', i], `知识点 "${lesson.id}" 尚未关联任何视频或参考资料`);
     }
@@ -276,7 +300,45 @@ export function checkCatalogIntegrity(catalog: IContentCatalog): IIntegrityIssue
   });
   reportDuplicateKeys(sectionOrderKeys, '速查分组排序');
 
-  // 9. 资料
+  // 9. 术语表
+  catalog.glossary.forEach((term, i) => {
+    if (!subjectById.has(term.subjectId)) {
+      error(['glossary', i, 'subjectId'], `术语 "${term.id}" 所属学科 "${term.subjectId}" 不存在`);
+    }
+    if (term.lessonId !== undefined && !lessonById.has(term.lessonId)) {
+      error(['glossary', i, 'lessonId'], `术语 "${term.id}" 指向的讲解知识点 "${term.lessonId}" 不存在`);
+    }
+  });
+
+  // 10. 阶段综合实战
+  const capstoneOwner = new Map<string, string>();
+  catalog.modules.forEach((module, i) => {
+    const caseId = module.capstoneCaseId;
+    if (caseId === undefined) return;
+    const path: Path = ['modules', i, 'capstoneCaseId'];
+    const caseStudy = caseById.get(caseId);
+    if (!caseStudy) {
+      error(path, `模块 "${module.id}" 的阶段实战案例 "${caseId}" 不存在`);
+      return;
+    }
+    const owner = capstoneOwner.get(caseId);
+    if (owner) error(path, `案例 "${caseId}" 已经是模块 "${owner}" 的阶段实战，一个案例只能对应一个阶段`);
+    else capstoneOwner.set(caseId, module.id);
+    if (caseStudy.subjectId !== module.subjectId) {
+      error(path, `阶段实战案例 "${caseId}" 与模块 "${module.id}" 不属于同一学科`);
+    }
+    if (module.track === 'mvp' && caseStudy.track !== 'mvp') {
+      error(path, `mvp 模块 "${module.id}" 的阶段实战必须是 mvp 案例，"${caseId}" 属于全知识轨道`);
+    }
+    for (const lessonId of caseStudy.relatedLessonIds) {
+      const lessonModule = moduleById.get(lessonById.get(lessonId)?.moduleId ?? '');
+      if (lessonModule && lessonModule.subjectId === module.subjectId && lessonModule.order > module.order) {
+        warn(path, `阶段实战 "${caseId}" 用到了后面阶段「${lessonModule.title}」的知识点 "${lessonId}"，学完本阶段的学习者还做不了它`);
+      }
+    }
+  });
+
+  // 11. 资料
   catalog.resources.forEach((resource, i) => {
     resource.subjectIds.forEach((subjectId, j) => {
       if (!subjectById.has(subjectId)) {

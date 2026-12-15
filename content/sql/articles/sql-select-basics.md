@@ -16,7 +16,7 @@
 
 ## SELECT 与 FROM：选择列
 
-最小的查询只需要两个子句：`FROM` 指定从哪张表取数，`SELECT` 指定要哪些列。
+最小的:term[查询]{id=sql-term-query}只需要两个子句：`FROM` 指定从哪张表取数，`SELECT` 指定要哪些列。
 
 ```sql
 SELECT id, city, amount
@@ -25,7 +25,7 @@ FROM orders;
 
 `SELECT *` 会返回所有列，在命令行里临时查看数据很方便，但不要写进程序或报表：表结构一旦新增列，下游代码拿到的数据结构就悄悄变了，还会多传输用不到的数据。
 
-`SELECT` 中也可以写表达式，并用 `AS` 给结果列起别名：
+`SELECT` 中也可以写表达式，并用 `AS` 给结果列起:term[别名]{id=sql-term-alias}：
 
 ```sql
 SELECT id, amount, amount * 0.9 AS discounted
@@ -90,7 +90,7 @@ ORDER BY city, amount DESC;
 
 ## 书写顺序与执行顺序
 
-SQL 的书写顺序和数据库的逻辑执行顺序并不相同。理解执行顺序，就能解释为什么有些写法会报错：
+SQL 的书写顺序和数据库的逻辑:term[执行顺序]{id=sql-term-execution-order}并不相同。理解执行顺序，就能解释为什么有些写法会报错：
 
 | 书写顺序 | 子句 | 逻辑执行顺序 | 这一步做了什么 |
 | --- | --- | --- | --- |

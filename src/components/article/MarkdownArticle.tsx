@@ -1,5 +1,5 @@
 import type { Element, ElementContent } from 'hast';
-import { ArrowUpRight, Hash, Lightbulb, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, Hash, Lightbulb, MessageCircleHeart, TriangleAlert } from 'lucide-react';
 import { memo, useMemo, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkDirective from 'remark-directive';
@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import type { PluggableList } from 'unified';
 import { AnchorLink, AppLink } from '@/app/AppLink';
 import { CodeBlock } from '@/components/code/CodeBlock';
+import { InlineTerm } from '@/components/lesson/Pedagogy';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { isDeepDiveOpenByDefault } from '@/core/tracks';
 import { remarkArticleDirectives } from '@/features/article/directives';
@@ -48,18 +49,22 @@ function DeepDive({ title, track, children }: { title: string; track: TrackId; c
   );
 }
 
-function Callout({ kind, title, children }: { kind: 'tip' | 'warning'; title: string; children: ReactNode }) {
-  const Icon = kind === 'tip' ? Lightbulb : TriangleAlert;
+type CalloutKind = 'tip' | 'warning' | 'analogy';
+
+const CALLOUT_STYLES: Record<CalloutKind, { box: string; title: string; icon: typeof Lightbulb; fallback: string }> = {
+  tip: { box: 'border-accent/25 bg-accent-soft/50', title: 'text-accent', icon: Lightbulb, fallback: '提示' },
+  warning: { box: 'border-eco/30 bg-eco-soft/60', title: 'text-eco', icon: TriangleAlert, fallback: '注意' },
+  analogy: { box: 'border-mvp/30 bg-mvp-soft/45', title: 'text-mvp', icon: MessageCircleHeart, fallback: '打个比方' },
+};
+
+function Callout({ kind, title, children }: { kind: CalloutKind; title: string; children: ReactNode }) {
+  const style = CALLOUT_STYLES[kind];
+  const Icon = style.icon;
   return (
-    <aside
-      className={cn(
-        'not-prose my-6 rounded-lg border px-4 py-3',
-        kind === 'tip' ? 'border-accent/25 bg-accent-soft/50' : 'border-eco/30 bg-eco-soft/60',
-      )}
-    >
-      <p className={cn('flex items-center gap-2 text-[13.5px] font-semibold', kind === 'tip' ? 'text-accent' : 'text-eco')}>
+    <aside className={cn('not-prose my-6 rounded-lg border px-4 py-3', style.box)}>
+      <p className={cn('flex items-center gap-2 text-[13.5px] font-semibold', style.title)}>
         <Icon size={16} aria-hidden />
-        {title || (kind === 'tip' ? '提示' : '注意')}
+        {title || style.fallback}
       </p>
       <div className="prose prose-atlas mt-1.5 max-w-none text-[14.5px] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">{children}</div>
     </aside>
@@ -100,17 +105,20 @@ function HeadingAnchor({ id, children, level }: { id: string | undefined; childr
 }
 
 /**
- * 知识页正文渲染：GFM 表格 + 容器指令（:::deep-dive / :::tip / :::warning）+ 与目录一致的标题锚点。
+ * 知识页正文渲染：GFM 表格 + 容器指令（:::deep-dive / :::tip / :::warning / :::analogy）+ 行内生词 :term + 与目录一致的标题锚点。
  * 代码围栏交给 CodeBlock（行号、复制、双主题高亮），站内链接自动携带轨道与语言参数。
  */
 export const MarkdownArticle = memo(function MarkdownArticle({
   markdown,
   reservedIds,
   track,
+  lessonId,
 }: {
   markdown: string;
   reservedIds: readonly string[];
   track: TrackId;
+  /** 当前知识点：行内生词指回本课时不再显示“完整讲解”链接。 */
+  lessonId?: string;
 }) {
   // 标题 id 必须在指令转换之前分配，与 extractHeadings 看到的语法树保持一致。
   const remarkPlugins = useMemo<PluggableList>(
@@ -147,6 +155,15 @@ export const MarkdownArticle = memo(function MarkdownArticle({
           </HeadingAnchor>
         );
       },
+      span({ node, children, className }) {
+        const termId = propertyString(node, 'dataTerm');
+        if (termId !== undefined) return (
+            <InlineTerm termId={termId} currentLessonId={lessonId}>
+              {children}
+            </InlineTerm>
+          );
+        return <span className={className}>{children}</span>;
+      },
       table({ children }) {
         return (
           <div className="scrollbar-thin my-5 overflow-x-auto">
@@ -164,7 +181,7 @@ export const MarkdownArticle = memo(function MarkdownArticle({
             </DeepDive>
           );
         }
-        if (directive === 'tip' || directive === 'warning') {
+        if (directive === 'tip' || directive === 'warning' || directive === 'analogy') {
           return (
             <Callout kind={directive} title={title}>
               {children}
@@ -174,7 +191,7 @@ export const MarkdownArticle = memo(function MarkdownArticle({
         return <div className={className}>{children}</div>;
       },
     }),
-    [track],
+    [track, lessonId],
   );
 
   return (

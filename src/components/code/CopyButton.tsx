@@ -29,7 +29,17 @@ async function writeClipboard(text: string): Promise<boolean> {
   return ok;
 }
 
-export function CopyButton({ text, className }: { text: string; className?: string }) {
+export function CopyButton({
+  text,
+  idleLabel = '复制',
+  ariaIdleLabel = '复制代码',
+  className,
+}: {
+  text: string;
+  idleLabel?: string;
+  ariaIdleLabel?: string;
+  className?: string;
+}) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number | undefined>(undefined);
 
@@ -42,12 +52,12 @@ export function CopyButton({ text, className }: { text: string; className?: stri
     timer.current = window.setTimeout(() => setState('idle'), 1800);
   };
 
-  const label = state === 'copied' ? '已复制' : state === 'failed' ? '复制失败' : '复制';
+  const label = state === 'copied' ? '已复制' : state === 'failed' ? '复制失败' : idleLabel;
   return (
     <button
       type="button"
       onClick={() => void copy()}
-      aria-label={state === 'idle' ? '复制代码' : label}
+      aria-label={state === 'idle' ? ariaIdleLabel : label}
       className={cn(
         'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-ink-muted hover:bg-subtle hover:text-ink',
         state === 'copied' && 'text-mvp hover:text-mvp',

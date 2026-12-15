@@ -12,6 +12,7 @@ import {
   textSchema,
   type IssueSink,
 } from './primitives';
+import { lineNoteSchema, refineLineNotes } from './pedagogy.schema';
 
 const resultCellSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
@@ -65,10 +66,12 @@ export const codeVariantSchema = z
     highlightLines: z.array(z.number().int().positive('行号从 1 开始')).min(1).optional(),
     explanation: optionalTextSchema,
     preset: presetOutputSchema.optional(),
+    lineNotes: z.array(lineNoteSchema).min(1, '逐行解析至少需要一条').optional(),
   })
   .superRefine((variant, ctx) => {
-    if (!variant.highlightLines) return;
     const lineCount = variant.code.split(/\r?\n/).length;
+    if (variant.lineNotes) refineLineNotes(variant.lineNotes, lineCount, ctx, ['lineNotes']);
+    if (!variant.highlightLines) return;
     variant.highlightLines.forEach((line, index) => {
       if (line > lineCount) {
         addIssue(ctx, ['highlightLines', index], `高亮行 ${line} 超出代码总行数 ${lineCount}`);

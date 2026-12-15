@@ -19,6 +19,7 @@ export * from './runner/code-runner';
 export * from './runner/mock-code-runner';
 export * from './runner/composite-code-runner';
 export * from './runner/remote-sandbox-runner';
+export * from './runner/sqljs-code-runner';
 
 export * from './config';
 export * from './create-adapters';

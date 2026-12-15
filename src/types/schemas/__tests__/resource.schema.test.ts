@@ -72,4 +72,9 @@ describe('resourceLinkSchema：防幻觉规则', () => {
     expect(messages({ ...needsLinkVideo, localVideoPath: '../secret.mp4' }).length).toBeGreaterThan(0);
     expect(messages({ ...verifiedDocs, localVideoPath: 'videos/python/loops.mp4' }).join()).toContain('type 为 video');
   });
+
+  it('校验资料的 stability 与 lastVerifiedAt 字段', () => {
+    expect(messages({ ...verifiedDocs, stability: 'evolving', lastVerifiedAt: '2026-12' })).toEqual([]);
+    expect(messages({ ...verifiedDocs, lastVerifiedAt: '2026/12' }).join()).toContain('YYYY-MM');
+  });
 });

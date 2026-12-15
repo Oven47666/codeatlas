@@ -27,5 +27,6 @@ export function assembleCatalog(packages: readonly ISubjectPackage[]): IContentC
     cases: sortedPackages.flatMap((pkg) => pkg.cases),
     cheatsheets: sortedPackages.flatMap((pkg) => [...pkg.cheatsheets].sort(byOrder)),
     resources: sortedPackages.flatMap((pkg) => pkg.resources),
+    glossary: sortedPackages.flatMap((pkg) => pkg.glossary ?? []),
   };
 }

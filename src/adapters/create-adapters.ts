@@ -7,7 +7,7 @@ import { CloudSyncProgressStore, type IRemoteProgressTransport } from './progres
 import { LocalStorageProgressStore } from './progress/local-storage-progress-store';
 import type { IProgressStore } from './progress/progress-store';
 import type { ICodeRunner } from './runner/code-runner';
-import { CompositeCodeRunner } from './runner/composite-code-runner';
+import { CompositeCodeRunner, type ICodeRunnerRoute } from './runner/composite-code-runner';
 import { MockCodeRunner } from './runner/mock-code-runner';
 import { RemoteSandboxRunner } from './runner/remote-sandbox-runner';
 import { AdapterError } from './shared/errors';
@@ -31,6 +31,8 @@ export interface ICreateAdaptersOptions {
   progressTransport?: IRemoteProgressTransport;
   /** Mock 运行器的预设输出注册表。 */
   mockPresets?: Readonly<Record<string, IPresetOutput>>;
+  /** 按语言挂载的本地真实执行器路由（如 SQL → SqlJsCodeRunner）；返回 unsupported 时自动降级至 Mock。 */
+  languageRunners?: readonly ICodeRunnerRoute[];
   /** 适配器运行期错误回调（存储不可用、数据损坏等）。 */
   onError?: (error: AdapterError) => void;
 }
@@ -57,10 +59,16 @@ export function createAdapters(options: ICreateAdaptersOptions): IAppAdapters {
     : localProgress;
 
   const mock = new MockCodeRunner(options.mockPresets === undefined ? {} : { presets: options.mockPresets });
+  const localRoutes = options.languageRunners ?? [];
   const runner: ICodeRunner =
     config.runner.mode === 'remote'
-      ? new CompositeCodeRunner([{ languages: 'any', runner: new RemoteSandboxRunner({ endpoint: config.runner.endpoint }) }], mock)
-      : mock;
+      ? new CompositeCodeRunner(
+          [{ languages: 'any', runner: new RemoteSandboxRunner({ endpoint: config.runner.endpoint }) }, ...localRoutes],
+          mock,
+        )
+      : localRoutes.length > 0
+        ? new CompositeCodeRunner(localRoutes, mock)
+        : mock;
 
   return { content, progress, runner };
 }

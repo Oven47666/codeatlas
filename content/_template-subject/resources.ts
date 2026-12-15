@@ -47,6 +47,8 @@ export const resources: IResourceLink[] = [
     url: 'https://zod.dev/',
     reason: '内容契约与防幻觉规则都用 Zod Schema 表达，想调整规则时从这里查语法。',
     status: 'verified',
+    stability: 'evolving',
+    lastVerifiedAt: '2026-12',
     tags: ['Zod', '校验'],
     verification: OFFICIAL,
   },

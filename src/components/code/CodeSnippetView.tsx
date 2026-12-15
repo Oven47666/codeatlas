@@ -1,8 +1,10 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useUrlState } from '@/app/url-state';
 import { cn } from '@/lib/cn';
 import type { CodeVariantKind, ICodeSnippet, ICodeVariant } from '@/types';
 import { CodeBlock } from './CodeBlock';
-import { RunButton, RunOutputPanel, useCodeRun } from './RunOutput';
+import { LineNotesPanel, LineNotesToggleButton, lineNoteLines } from './LineNotes';
+import { EditTrialToggleButton, LiveTrialEditor, RunButton, RunOutputPanel, useCodeRun } from './RunOutput';
 
 const KIND_DOT: Record<CodeVariantKind, string> = {
   neutral: '',
@@ -11,12 +13,39 @@ const KIND_DOT: Record<CodeVariantKind, string> = {
   good: 'bg-mvp',
 };
 
-/** 单个变体：代码块 + 模拟运行 + 要点解析。 */
+/** 单个变体：代码块 + 真运行/模拟运行 + 可编辑试运行沙盒 + 逐行解析 + 要点解析。 */
 function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant: ICodeVariant; bare: boolean }) {
-  const source = variant.preset
-    ? { language: variant.language, code: variant.code, sourceKey: `${snippetId}#${variant.id}`, preset: variant.preset }
-    : null;
-  const { state, run, reset } = useCodeRun(source);
+  const sourceKey = `${snippetId}#${variant.id}`;
+  const source = useMemo(
+    () => ({
+      language: variant.language,
+      code: variant.code,
+      sourceKey,
+      preset: variant.preset,
+    }),
+    [variant.language, variant.code, variant.preset, sourceKey],
+  );
+  const { state, isLive, canRun, run, reset } = useCodeRun(source);
+  const [editing, setEditing] = useState(false);
+  const [draftCode, setDraftCode] = useState(variant.code);
+  const { state: urlState } = useUrlState();
+  // 最小要求路线默认展开逐行解析，全知识路线默认收起。
+  const [notesOpen, setNotesOpen] = useState(urlState.track === 'mvp');
+  const [activeNote, setActiveNote] = useState<number | null>(null);
+  const lineNotes = variant.lineNotes ?? [];
+  const activeNoteItem = activeNote === null ? undefined : lineNotes[activeNote];
+  const highlightLines = notesOpen && activeNoteItem ? lineNoteLines(activeNoteItem) : variant.highlightLines;
+
+  useEffect(() => {
+    setDraftCode(variant.code);
+    setEditing(false);
+  }, [sourceKey, variant.code]);
+
+  const handleResetDraft = (): void => {
+    setDraftCode(variant.code);
+    reset();
+  };
+
   return (
     <div className={cn('flex min-w-0 flex-col', !bare && 'overflow-hidden rounded-lg border border-line')}>
       <CodeBlock
@@ -24,10 +53,47 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
         code={variant.code}
         language={variant.language}
         filename={variant.filename}
-        highlightLines={variant.highlightLines}
-        toolbar={source ? <RunButton running={state.phase === 'running'} onRun={run} /> : undefined}
+        highlightLines={highlightLines}
+        toolbar={
+          canRun || lineNotes.length > 0 ? (
+            <>
+              {lineNotes.length > 0 && (
+                <LineNotesToggleButton
+                  active={notesOpen}
+                  onToggle={() => {
+                    setNotesOpen((value) => !value);
+                    setActiveNote(null);
+                  }}
+                />
+              )}
+              {canRun && isLive && <EditTrialToggleButton active={editing} onToggle={() => setEditing((value) => !value)} />}
+              {canRun && (
+                <RunButton
+                  running={state.phase === 'running'}
+                  live={isLive}
+                  language={variant.language}
+                  onRun={() => run(editing ? draftCode : variant.code)}
+                />
+              )}
+            </>
+          ) : undefined
+        }
         className="flex-1"
       />
+      {notesOpen && lineNotes.length > 0 && (
+        <LineNotesPanel code={variant.code} notes={lineNotes} activeIndex={activeNote} onActiveChange={setActiveNote} />
+      )}
+      {isLive && editing && (
+        <LiveTrialEditor
+          language={variant.language}
+          originalCode={variant.code}
+          draftCode={draftCode}
+          running={state.phase === 'running'}
+          onChangeDraft={setDraftCode}
+          onRunDraft={() => run(draftCode)}
+          onResetDraft={handleResetDraft}
+        />
+      )}
       {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} />}
       {variant.explanation && (
         <p

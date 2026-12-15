@@ -29,6 +29,7 @@ export const modules: IModule[] = [
     summary: '表、行、列、主键与外键：先理解数据是怎样组织的，再搭好练习环境、认识常用数据类型。',
     track: 'mvp',
     outcomes: ['能看懂表之间的关系并指出主键与外键', '能在本机运行 SQL 并加载示例数据'],
+    capstoneCaseId: 'sql-case-library-schema',
   },
   {
     id: 'sql-mod-query',
@@ -38,6 +39,7 @@ export const modules: IModule[] = [
     summary: 'SELECT、WHERE、ORDER BY、LIMIT，再加上条件表达式与常用函数：覆盖大部分单表取数需求。',
     track: 'mvp',
     outcomes: ['能写出带筛选、排序与分页的查询', '能用 CASE 与内置函数加工查询结果'],
+    capstoneCaseId: 'sql-case-restock-list',
   },
   {
     id: 'sql-mod-aggregate',
@@ -47,6 +49,7 @@ export const modules: IModule[] = [
     summary: '聚合函数把多行汇总成一个值，GROUP BY 按维度分组，HAVING 筛选分组结果。',
     track: 'mvp',
     outcomes: ['能正确使用 COUNT、SUM、AVG 并处理 NULL', '能按维度分组统计并筛选分组结果'],
+    capstoneCaseId: 'sql-case-city-sales',
   },
   {
     id: 'sql-mod-join',
@@ -56,6 +59,7 @@ export const modules: IModule[] = [
     summary: '用 INNER JOIN 与 LEFT JOIN 把分散在多张表中的数据关联起来，并识别连接导致的行数放大。',
     track: 'mvp',
     outcomes: ['能根据需求选择内连接或左连接', '能找出“没有对应记录”的数据'],
+    capstoneCaseId: 'sql-case-customer-orders',
   },
   {
     id: 'sql-mod-modify',
@@ -65,6 +69,7 @@ export const modules: IModule[] = [
     summary: '用 DDL 建表并声明约束，用 INSERT、UPDATE、DELETE 安全地修改数据。',
     track: 'mvp',
     outcomes: ['能写出带主键、外键与检查约束的建表语句', '能在修改数据前先验证影响范围'],
+    capstoneCaseId: 'sql-case-member-points',
   },
   {
     id: 'sql-mod-analytics',
@@ -101,5 +106,17 @@ export const modules: IModule[] = [
     summary: 'MySQL、PostgreSQL、SQLite 的常用语法差异，以及在 Python 中用 sqlite3、SQLAlchemy 与 pandas 访问数据库。',
     track: 'full',
     outcomes: ['能把常见语句在三种数据库之间相互改写', '能在 Python 中安全地执行参数化查询并处理结果'],
+  },
+  {
+    id: 'sql-mod-modern',
+    subjectId: 'sql',
+    order: 10,
+    title: '现代数据分析栈与 AI 语义层',
+    summary: 'DuckDB 本地零建库直查 Parquet/DataFrame、PostgreSQL JSONB 与 pgvector 混合向量检索，以及面向 Text-to-SQL 的 Schema 语义注释与对账规范。',
+    track: 'full',
+    outcomes: [
+      '能用 DuckDB 在本地高效查询 CSV、Parquet 与 Pandas DataFrame',
+      '能掌握 PostgreSQL JSONB / pgvector 核心范式，并为 AI 取数建立可对账的语义层规范',
+    ],
   },
 ];

@@ -1,10 +1,11 @@
 import { resolveCaseTracks, resolvePriorityTracks } from '@/core/tracks';
+import { STABILITY_LABELS } from '@/lib/labels';
 import { snippetAnchorId } from '@/lib/routes';
 import type { ILessonArticle, ISearchDocument, TrackId } from '@/types';
 import { TRACK_IDS } from '@/types';
 import { extractHeadings } from '../article/headings';
 import { getLessonTracks, type ICatalogIndex } from '../catalog/catalog-index';
-import { RESERVED_SECTION_IDS } from '../lesson/lesson-outline';
+import { LESSON_SECTIONS, RESERVED_SECTION_IDS } from '../lesson/lesson-outline';
 
 /**
  * 由内容目录构建 Fuse.js 检索文档。
@@ -36,13 +37,43 @@ export function buildSearchDocuments(index: ICatalogIndex): ISearchDocument[] {
       subjectIds: [lesson.subjectId],
       title: lesson.title,
       excerpt: excerpt(lesson.summary),
-      keywords: [...lesson.tags, lesson.keyTakeaway, module?.title ?? '', ...lesson.pitfalls.map((pitfall) => pitfall.title)].filter(
-        (keyword) => keyword.length > 0,
-      ),
+      keywords: [
+        ...lesson.tags,
+        lesson.keyTakeaway,
+        STABILITY_LABELS[lesson.stability ?? 'evergreen'],
+        module?.title ?? '',
+        module?.summary ?? '',
+        ...(module?.outcomes ?? []),
+        ...lesson.pitfalls.map((pitfall) => pitfall.title),
+        lesson.aiGuidance?.specPrompt ?? '',
+        ...(lesson.aiGuidance?.commonAiTraps ?? []),
+        ...(lesson.aiGuidance?.reviewChecklist ?? []),
+        lesson.plainIntro?.analogy ?? '',
+        ...(lesson.depthGuide?.map((item) => item.topic) ?? []),
+      ].filter((keyword) => keyword.length > 0),
       tracks,
       difficulty: lesson.difficulty,
       target: { kind: 'lesson', subjectId: lesson.subjectId, lessonSlug: lesson.slug },
     });
+
+    if (lesson.debugChallenge) {
+      docs.push({
+        id: `debug:${lesson.id}`,
+        contentType: 'code',
+        subjectIds: [lesson.subjectId],
+        title: lesson.debugChallenge.title,
+        excerpt: excerpt(`代码找茬（出自「${lesson.title}」）：${lesson.debugChallenge.hint}`),
+        keywords: [lesson.title, '代码找茬', 'AI 排雷', lesson.debugChallenge.explanation],
+        tracks,
+        difficulty: lesson.difficulty,
+        target: {
+          kind: 'lesson',
+          subjectId: lesson.subjectId,
+          lessonSlug: lesson.slug,
+          anchor: LESSON_SECTIONS.debugChallenge.id,
+        },
+      });
+    }
 
     for (const snippet of lesson.codeSnippets) {
       docs.push({
@@ -64,6 +95,33 @@ export function buildSearchDocuments(index: ICatalogIndex): ISearchDocument[] {
     }
   }
 
+  // 术语表：搜“变量”“主键”这类生词时，直接跳到讲解它的知识页“学前导读”。
+  const lessonsByTerm = new Map<string, string>();
+  for (const lesson of catalog.lessons) {
+    for (const termId of lesson.keyTerms ?? []) if (!lessonsByTerm.has(termId)) lessonsByTerm.set(termId, lesson.id);
+  }
+  for (const term of catalog.glossary) {
+    const targetLesson = index.lessonById.get(term.lessonId ?? lessonsByTerm.get(term.id) ?? '');
+    if (!targetLesson) continue;
+    const anchor = targetLesson.keyTerms?.includes(term.id) ? LESSON_SECTIONS.primer.id : undefined;
+    docs.push({
+      id: `term:${term.id}`,
+      contentType: 'article',
+      subjectIds: [term.subjectId],
+      title: `${term.term}（名词解释）`,
+      excerpt: excerpt(term.analogy),
+      keywords: [term.term, ...(term.aliases ?? []), term.definition, targetLesson.title],
+      tracks: [...getLessonTracks(index, targetLesson.id)],
+      difficulty: targetLesson.difficulty,
+      target: {
+        kind: 'lesson',
+        subjectId: targetLesson.subjectId,
+        lessonSlug: targetLesson.slug,
+        ...(anchor ? { anchor } : {}),
+      },
+    });
+  }
+
   for (const section of catalog.cheatsheets) {
     const subject = index.subjectById.get(section.subjectId);
     for (const entry of section.entries) {
@@ -73,7 +131,13 @@ export function buildSearchDocuments(index: ICatalogIndex): ISearchDocument[] {
         subjectIds: [section.subjectId],
         title: entry.title,
         excerpt: excerpt(`速查表「${section.title}」：${entry.description ?? section.description}`),
-        keywords: [...entry.tags, ...entry.variants.map((variant) => variant.label), section.title],
+        keywords: [
+          ...entry.tags,
+          ...entry.variants.map((variant) => variant.label),
+          ...entry.variants.flatMap((variant) => (variant.explanation ? [variant.explanation] : [])),
+          section.title,
+          section.description,
+        ],
         tracks: resolvePriorityTracks(entry.priority, subject?.supportedTracks ?? TRACK_IDS),
         target: { kind: 'cheatsheet', subjectId: section.subjectId, sectionId: section.id, entryId: entry.id },
       });
@@ -88,7 +152,13 @@ export function buildSearchDocuments(index: ICatalogIndex): ISearchDocument[] {
       subjectIds: [caseStudy.subjectId],
       title: caseStudy.title,
       excerpt: excerpt(caseStudy.businessContext),
-      keywords: [...caseStudy.tags, ...caseStudy.techStack, ...caseStudy.requirements],
+      keywords: [
+        ...caseStudy.tags,
+        ...caseStudy.techStack,
+        ...caseStudy.requirements,
+        ...(caseStudy.dirtyDataScenarios?.flatMap((scenario) => [scenario.name, scenario.description]) ?? []),
+        ...(caseStudy.evaluationMetrics?.map((item) => item.metric) ?? []),
+      ],
       tracks: resolveCaseTracks(caseStudy, subject?.supportedTracks ?? TRACK_IDS),
       difficulty: caseStudy.difficulty,
       target: { kind: 'case', subjectId: caseStudy.subjectId, caseId: caseStudy.id },
@@ -107,7 +177,12 @@ export function buildSearchDocuments(index: ICatalogIndex): ISearchDocument[] {
       subjectIds: [...resource.subjectIds],
       title: resource.title,
       excerpt: excerpt(resource.reason),
-      keywords: [...resource.tags, resource.author, resource.searchQuery ?? ''].filter((keyword) => keyword.length > 0),
+      keywords: [
+        ...resource.tags,
+        resource.author,
+        resource.searchQuery ?? '',
+        resource.stability ? STABILITY_LABELS[resource.stability] : '',
+      ].filter((keyword) => keyword.length > 0),
       tracks,
       language: resource.language,
       author: resource.author,

@@ -2,7 +2,7 @@
 
 上一节的 [聚合函数](/learn/sql/aggregate-functions) 把整张表汇总成一行：全部订单的总金额、平均金额。业务上更常见的问题是“**每个**城市卖了多少”“**每种**状态有多少单”，这就需要先把行分成若干组，再对每一组分别聚合。
 
-本节继续使用 [单表查询](/learn/sql/select-basics) 中的订单表 `orders`（7 行）。按城市分组时，数据库实际做的事情如下：
+本节继续使用 [单表查询](/learn/sql/select-basics) 中的订单表 `orders`（7 行）。按城市:term[分组]{id=sql-term-group-by}时，数据库实际做的事情如下：
 
 | city | 组内的订单（id：金额） | COUNT(*) | SUM(amount) |
 | --- | --- | --- | --- |
@@ -101,7 +101,7 @@ ORDER BY min_amount;
 | 中额 | 1 | 120.00 |
 | 大额 | 3 | 150.00 |
 
-PostgreSQL、MySQL 与 SQLite 都允许在 `GROUP BY` 中直接引用 `SELECT` 中的别名；SQL Server 不允许，需要把完整的 `CASE` 表达式在 `GROUP BY` 中再写一遍。把 `CASE` 放进聚合函数内部，还可以把多个分组条件“横向”展开成多列，见 [条件聚合](/learn/sql/conditional-aggregation)。
+PostgreSQL、MySQL 与 SQLite 都允许在 `GROUP BY` 中直接引用 `SELECT` 中的别名；SQL Server 不允许，需要把完整的 `CASE` 表达式在 `GROUP BY` 中再写一遍。把 `CASE` 放进:term[聚合函数]{id=sql-term-aggregate}内部，还可以把多个分组条件“横向”展开成多列，见 [条件聚合](/learn/sql/conditional-aggregation)。
 
 ## WHERE 与 HAVING
 

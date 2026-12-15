@@ -46,7 +46,7 @@ ORDER BY o.id;
 
 `orders` 和 `customers` 都有 `id` 列，只写 `SELECT id` 时数据库无法判断取哪一个，会报列名歧义（ambiguous column）错误。约定俗成的写法：
 
-- 每张表起一个简短的别名：`orders AS o`、`customers AS c`、`order_items AS oi`；
+- 每张表起一个简短的:term[别名]{id=sql-term-alias}：`orders AS o`、`customers AS c`、`order_items AS oi`；
 - **所有**列名前都加上别名前缀，即使当前不冲突也加上，以后给表新增同名列时查询不会突然报错；
 - `INNER` 可以省略，单写 `JOIN` 就是内连接。
 
@@ -59,7 +59,7 @@ ORDER BY o.id;
 | `NATURAL JOIN` | `orders NATURAL JOIN customers` | **不要用**，它自动按所有同名列连接 |
 | 逗号加 `WHERE` | `FROM orders o, customers c WHERE c.id = o.customer_id` | 旧式写法，漏写条件就变成笛卡尔积 |
 
-`JOIN ... ON` 把连接条件和连接紧挨着写，漏写时一眼就能看出来。不过只有 PostgreSQL 会对缺少 `ON` 的 `JOIN` 报语法错误，MySQL 与 SQLite 会把它当作笛卡尔积照常执行，所以写完连接后仍然要核对行数。
+`JOIN ... ON` 把连接条件和连接紧挨着写，漏写时一眼就能看出来。不过只有 PostgreSQL 会对缺少 `ON` 的 `JOIN` 报语法错误，MySQL 与 SQLite 会把它当作:term[笛卡尔积]{id=sql-term-cartesian}照常执行，所以写完连接后仍然要核对行数。
 
 `NATURAL JOIN` 的问题在示例库中就能看到：`orders` 与 `customers` 唯一的同名列是 `id`，于是它按“订单编号 = 客户编号”连接，结果为空，而且不会有任何报错：
 
@@ -119,7 +119,7 @@ JOIN order_items AS oi ON oi.order_id = o.id;
 
 各数据库的支持情况不同：PostgreSQL 三种都支持；MySQL 从 8.0.18 起才加入哈希连接，此前只有嵌套循环；SQLite 只使用嵌套循环，没有合适的索引时会临时建一个“自动索引”来加速内表查找。
 
-**外键列要建索引。** 嵌套循环的效率取决于内表的查找速度，因此外键列（如 `orders.customer_id`）通常都应该有索引。PostgreSQL 只会为主键和唯一约束自动建索引，**不会**为外键列自动建索引，需要自己创建；MySQL 的 InnoDB 要求外键列必须有索引，缺少时会自动创建一个。
+**:term[外键]{id=sql-term-foreign-key}列要建索引。** 嵌套循环的效率取决于内表的查找速度，因此外键列（如 `orders.customer_id`）通常都应该有索引。PostgreSQL 只会为主键和唯一约束自动建索引，**不会**为外键列自动建索引，需要自己创建；MySQL 的 InnoDB 要求外键列必须有索引，缺少时会自动创建一个。
 
 **书写顺序不等于执行顺序。** 对于内连接，`A JOIN B` 与 `B JOIN A` 的结果相同，优化器会根据统计信息自行决定先读哪张表、用哪种算法。想知道它实际是怎么做的，就看执行计划，见 [EXPLAIN](/learn/sql/explain)。
 :::

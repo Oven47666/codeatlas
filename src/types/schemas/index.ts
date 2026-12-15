@@ -2,6 +2,7 @@ export * from './primitives';
 export * from './code.schema';
 export * from './subject.schema';
 export * from './module.schema';
+export * from './pedagogy.schema';
 export * from './lesson.schema';
 export * from './resource.schema';
 export * from './case-study.schema';
