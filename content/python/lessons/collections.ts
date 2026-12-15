@@ -11,27 +11,30 @@ export const collectionsLessons: ILesson[] = [
     summary: '列表是可变的有序序列，支持增删改与排序；元组是不可变的有序序列，适合表示一条结构固定的记录。',
     keyTakeaway:
       '需要增删元素用列表，表示“一组含义固定的值”（坐标、数据库的一行）用元组；sorted() 返回新列表，list.sort() 原地排序并返回 None。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '列表像一排可以随时加格子、换物品的活页夹；元组像压好膜的证件卡，格子数量和内容一经确定就不再改动，用来打包一组含义固定的值。',
-      definition: 'list 是有序可变的序列，支持追加、删除、切片与原地排序；tuple 是有序不可变的序列，适合表示固定结构记录并支持一次解包多个变量。',
+      analogy: '列表像一排可以随时加减格子的储物柜，东西可以放进、拿出、调换；元组像填好的快递单，收件人、电话、地址各占一个固定位置，写好就不该再改。',
+      definition: 'list 是可变的有序序列，支持追加、插入、删除、排序与切片；tuple 是不可变的有序序列，适合表示结构固定的一条记录，常配合解包一次取出多个值。sorted() 返回新列表，list.sort() 原地排序并返回 None。',
     },
-    keyTerms: ['py-term-list', 'py-term-index-slice', 'py-term-method', 'py-term-loop'],
+    keyTerms: ['py-term-list', 'py-term-tuple', 'py-term-unpacking', 'py-term-index-slice'],
     depthGuide: [
-      { topic: '列表的增删改查、切片与元组解包', depth: 'master', note: '日常脚本里组织多条记录的最基础操作' },
-      { topic: 'sorted(items, key=...) 与 list.sort() 的返回值区别', depth: 'master', note: '牢记 list.sort() 返回 None，绝不赋给变量' },
-      { topic: '何时用列表、何时用元组表达数据结构', depth: 'understand', note: '同类元素集合用列表，异构固定字段用元组' },
-      { topic: 'list 的全部方法与 operator.itemgetter 排序写法', depth: 'lookup', note: '按需查阅官方文档或速查表' },
-      { topic: '复杂多字段混合升降序的排序键编写', depth: 'delegate', note: '让 AI 写排序逻辑后，准备 4–5 条含并列值的样例打印核对顺序' },
+      { topic: 'append、pop、切片与 len、in 的用法', depth: 'master' },
+      { topic: 'sorted 与 list.sort 的区别，key 参数按字段排序', depth: 'master' },
+      { topic: '用元组解包一次取出多个值', depth: 'master' },
+      { topic: '切片生成新列表，直接赋值只是多贴一张标签', depth: 'understand' },
+      { topic: 'extend、insert、index、count 等方法的细节', depth: 'lookup', note: '用时查本节的方法表' },
+      { topic: '多条件、带权重的复杂排序', depth: 'delegate', note: '让 AI 写 key 函数后，用两条分数相同的数据检查并列时的顺序' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-strings', relation: '列表与元组沿用了字符串学过的索引、负索引与左闭右开切片规则' },
-        { lessonId: 'py-control-flow', relation: '常用 for 循环配合 enumerate 遍历列表元素' },
+        { lessonId: 'py-control-flow', relation: '用 for 循环逐个处理列表中的元素' },
+        { lessonId: 'py-strings', relation: '列表的切片规则和字符串完全相同' },
       ],
       usedIn: [
-        { scenario: '配合字典与集合实现按字段分组、去重与高频计数', lessonId: 'py-dict-set' },
-        { scenario: '用列表推导式一行完成过滤与映射', lessonId: 'py-comprehensions' },
-        { scenario: '阶段综合实战：存放拆分出的工单标签并按频次排序', caseId: 'py-case-ticket-keywords' },
+        { scenario: '列表按位置找，字典按名字找；分组时字典的值常常就是一个列表', lessonId: 'py-dict-set' },
+        { scenario: '推导式由一个列表生成另一个列表', lessonId: 'py-comprehensions' },
+        { scenario: '函数 return a, b 返回的就是一个元组', lessonId: 'py-functions' },
+        { scenario: '阶段综合实战：保存工单列表，按次数排序取前 3 名', caseId: 'py-case-ticket-keywords' },
       ],
     },
     difficulty: 'beginner',
@@ -53,6 +56,36 @@ export const collectionsLessons: ILesson[] = [
             id: 'main',
             label: 'list_ops.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                why: '创建一个包含三个成绩的列表。',
+                ifRemoved: '后面每一行都报 NameError: name \'scores\' is not defined。',
+              },
+              {
+                line: 2,
+                why: 'append 在末尾追加 60，列表变成 [88, 72, 95, 60]。',
+                ifRemoved: '第 5 行弹出的变成了 95：第一行输出变成 [100, 88] 95，最后一行的 95 in scores 也变成 False。',
+              },
+              {
+                line: 3,
+                why: 'insert 在下标 0 处插入 100，原有元素整体后移一位。',
+                ifRemoved: '列表开头没有 100：第一行输出变成 [88, 95] 60，最大值也变成 95。',
+              },
+              {
+                line: 4,
+                why: 'remove 删除第一个等于 72 的元素。注意参数是值，不是下标。',
+                ifRemoved: '72 留在列表里：第一行输出变成 [100, 88, 72, 95] 60，长度变成 4。',
+              },
+              {
+                line: 5,
+                why: 'pop 删除并返回最后一个元素 60，用变量 last 接住。',
+                ifRemoved: '第 7 行报 NameError: name \'last\' is not defined。',
+              },
+              { line: 7, why: '打印修改后的列表和被弹出的元素。', ifRemoved: '少了第一行输出，其余输出不变。' },
+              { line: 8, why: '[1:] 去掉第一个元素，[::-1] 得到倒序副本；切片都生成新列表，原列表不变。', ifRemoved: '少了切片结果这一行，其余输出不变。' },
+              { line: 9, why: '列表长度、最大值，以及 95 是否在列表中。', ifRemoved: '少了最后一行统计信息。' },
+            ],
             language: 'python',
             filename: 'list_ops.py',
             code: code`
@@ -94,28 +127,6 @@ export const collectionsLessons: ILesson[] = [
             id: 'good',
             label: 'sorted + key',
             kind: 'good',
-            lineNotes: [
-              {
-                line: 1,
-                why: '用“列表里放元组”表示一组结构固定的商品记录：(商品名, 价格)。',
-                ifRemoved: '第 2 行找不到 products，报 NameError。',
-              },
-              {
-                line: 2,
-                why: 'sorted() 返回新列表而不改动原列表；key 指定按每项下标 1（价格）排序，reverse=True 表示从高到低。',
-                ifRemoved: '第 3 行找不到 by_price，报 NameError。',
-              },
-              {
-                line: 3,
-                why: '遍历时直接用元组解包把每一项拆成 name 和 price 两个有意义的变量，比 item[0]/item[1] 清晰得多。',
-                ifRemoved: '第 4 行失去循环上下文，直接报 IndentationError。',
-              },
-              {
-                line: 4,
-                why: '按降序依次输出商品名称与价格。',
-                ifRemoved: '循环空转（且语法不完整，缺循环体语句会报 IndentationError）。',
-              },
-            ],
             language: 'python',
             code: code`
               products = [("键盘", 199), ("鼠标", 59), ("显示器", 1299)]
@@ -149,42 +160,29 @@ export const collectionsLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请用 Python 编写一个纯函数，对商品元组列表 (sku, name, price, stock) 按指定字段排序并返回前 N 条：要求不修改调用方传入的原列表（使用 sorted 而非原地 sort），明确写出多字段排序键，并处理空列表与 N 大于列表长度的边界。',
+      specPrompt: '请用 Python 列表和元组实现：把商品记录 (名称, 价格, 评分) 按评分从高到低排序，评分相同时按价格从低到高，取前 3 名。要求：1) 用 sorted 生成新列表，不修改原列表；2) key 返回元组实现多条件排序；3) 遍历结果时用元组解包取出三个字段；4) 列表为空或不足 3 条时也不能报错。',
       commonAiTraps: [
-        'AI 常写出 return items.sort(key=...)，因为 list.sort() 返回 None 导致下游直接报 TypeError',
-        'AI 初始化二维列表时常写 [[0] * cols] * rows，造成所有行共享同一内存引用，改一格牵连整列',
+        'AI 常写成 top = items.sort(...)[:3]，list.sort() 返回 None，切片时报 TypeError',
+        'AI 用 [[0] * n] * m 初始化二维列表，几行其实是同一个列表对象，改一处、处处变',
       ],
-      reviewChecklist: [
-        '检查是否有变量接收了 .sort()、.append()、.reverse() 等原地修改方法的返回值（均为 None）',
-        '检查是否错误地用乘法复制嵌套可变列表（如 [[]] * n）',
-        '检查对未知长度列表取下标（如 items[0]）前是否做好了空列表判断',
-      ],
+      reviewChecklist: ['检查是否把 list.sort() 的返回值赋给了变量或继续切片', '检查多条件排序的 key 是否返回元组，降序的数字字段是否取了负号', '检查嵌套列表是否用推导式为每一行单独创建'],
     },
     debugChallenge: {
-      title: '找出这段“生成 3×3 棋盘并按价格排序”代码里的两个经典列表陷阱',
+      title: '找出“取成绩前三名”为什么直接报错',
       language: 'python',
       buggyCode: code`
-        board = [["-"] * 3] * 3
-        board[0][0] = "X"
-        print(board)
-
-        prices = [199, 59, 1299]
-        top_prices = prices.sort(reverse=True)
-        print("最高价：", top_prices[0])
+        scores = [72, 95, 88, 60, 91]
+        ranked = scores.sort(reverse=True)
+        print(ranked[:3])
       `,
-      hint: '1) 为什么改了第 0 行第 0 列，三行的第 0 列都变成了 "X"？2) prices.sort() 返回的是列表还是 None？',
+      hint: 'list.sort() 修改了谁？它的返回值又是什么？',
       fixedCode: code`
-        board = [["-"] * 3 for _ in range(3)]
-        board[0][0] = "X"
-        print(board)
-
-        prices = [199, 59, 1299]
-        top_prices = sorted(prices, reverse=True)
-        print("最高价：", top_prices[0])
+        scores = [72, 95, 88, 60, 91]
+        ranked = sorted(scores, reverse=True)
+        print(ranked[:3])
       `,
       explanation:
-        '第一处：[["-"] * 3] * 3 只是把同一个内层列表的引用复制了 3 份，改 board[0][0] 会同时改掉三行；改用列表推导式才能为每行创建独立列表。第二处：list.sort() 原地排序并返回 None，访问 top_prices[0] 会直接抛 TypeError，改用 sorted() 才会返回排好序的新列表。',
+        'list.sort() 原地排序并返回 None，ranked 拿到的是 None，对它切片会报 TypeError: \'NoneType\' object is not subscriptable。需要一个排好序的新列表时用 sorted()；只想原地排序时，单独写一行 scores.sort()，再使用 scores。',
     },
     checklist: [
       { id: 'list-crud', text: '能对列表完成追加、插入、删除与切片' },
@@ -417,27 +415,30 @@ export const collectionsLessons: ILesson[] = [
     summary: '用列表、字典、集合推导式一行完成过滤和转换，配合 any、all、sum、max、zip 等内置函数写出简洁的数据处理代码。',
     keyTakeaway:
       '推导式适合“由一个序列生成另一个序列”的简单变换；逻辑超过一个条件或需要多步处理时，改回普通 for 循环更容易读懂。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '普通循环像一步步指挥：“拿个空篮子，挑出熟苹果放进去”；推导式像一句采购清单：“把这筐里所有熟苹果装成一篮”，短而直白，但别把十步复杂工序硬塞进一句话。',
-      definition: '列表、字典、集合推导式用简洁表达式把“遍历 + 可选过滤 + 变换”写成新容器；搭配 sum、any、all、max 等内置函数与生成器表达式，可以不创建多余中间列表就完成聚合判断。',
+      analogy: '推导式像给工人一句完整的指令：“把这筐苹果里的好果子都削好皮放进盘子”，而不是一步一步交代拿起、检查、削皮、放下。内置函数 sum、max、any 则像收银台上现成的计算器，交给它一批数字就直接给出结果。',
+      definition: '推导式 [表达式 for 变量 in 可迭代对象 if 条件] 由一个序列生成新的列表、字典或集合；生成器表达式按需逐个产生值，只能遍历一次。sum、min、max、any、all、zip、enumerate 等内置函数负责汇总与组合。',
     },
-    keyTerms: ['py-term-list', 'py-term-dict', 'py-term-set', 'py-term-loop'],
+    keyTerms: ['py-term-comprehension', 'py-term-generator-expression', 'py-term-set', 'py-term-dict'],
     depthGuide: [
-      { topic: '单层列表推导式（映射与 if 过滤）', depth: 'master', note: '能一眼把“空列表 + for + if + append”与推导式互相改写' },
-      { topic: 'any、all、sum 搭配生成器表达式', depth: 'master', note: '比先构造整张临时列表更省内存且支持短路求值' },
-      { topic: '字典推导式与集合推导式', depth: 'understand', note: '常用于快速构造 ID 索引映射或去重提取' },
-      { topic: '三元表达式在推导式里的书写位置（过滤在后，转换在前）', depth: 'lookup', note: '记混顺序时查速查表，避免硬猜语法' },
-      { topic: '超过两层的嵌套推导式改写与重构', depth: 'delegate', note: '遇到 AI 生成的晦涩多层嵌套推导式，直接要求它拆回具名函数与清晰 for 循环' },
+      { topic: '把“循环 + if + append”改写成列表推导式', depth: 'master' },
+      { topic: 'if 放在 for 后面是过滤，放在表达式里是转换', depth: 'master' },
+      { topic: 'sum、max（含 key 与 default）、any、all 的用法', depth: 'master' },
+      { topic: '生成器表达式只能遍历一次', depth: 'understand' },
+      { topic: 'zip、enumerate 的更多参数', depth: 'lookup', note: '例如 zip(..., strict=True)' },
+      { topic: '把多层嵌套的推导式改写成普通循环', depth: 'delegate', note: '让 AI 改写后，对比改写前后的输出是否完全一致' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-list-tuple', relation: '推导式最常用来生成新列表或对元组列表解包筛选' },
-        { lessonId: 'py-dict-set', relation: '字典推导式与集合推导式沿用同样的语法结构' },
+        { lessonId: 'py-control-flow', relation: '推导式是 for 循环加 if 条件的压缩写法' },
+        { lessonId: 'py-dict-set', relation: '字典推导式与集合推导式生成的就是字典和集合' },
       ],
       usedIn: [
-        { scenario: '阶段综合实战：一行过滤并清洗工单文本中的有效关键词', caseId: 'py-case-ticket-keywords' },
-        { scenario: '配合 JSON / CSV 读入的字典列表做字段抽取与校验', lessonId: 'py-csv-json' },
-        { scenario: '理解生成器表达式背后的惰性求值机制', lessonId: 'py-generators' },
+        { scenario: '阶段综合实战：用集合推导式为每条工单去重', caseId: 'py-case-ticket-keywords' },
+        { scenario: '用推导式筛选目录中的文件名', lessonId: 'py-pathlib-files' },
+        { scenario: 'pandas 的整列运算延续了“整体变换”的思路', lessonId: 'py-pandas-basics' },
+        { scenario: '生成器表达式背后的迭代协议', lessonId: 'py-generators' },
       ],
     },
     difficulty: 'beginner',
@@ -475,23 +476,6 @@ export const collectionsLessons: ILesson[] = [
             id: 'comprehension',
             label: '列表推导式',
             kind: 'good',
-            lineNotes: [
-              {
-                line: 1,
-                why: '准备订单样本数据：每个元组包含 (订单号, 是否已支付)。',
-                ifRemoved: '第 2 行找不到 orders，报 NameError。',
-              },
-              {
-                line: 2,
-                why: '遍历 orders 并解包成 order_id 和 is_paid，仅当 is_paid 为真时收集 order_id，一行取代初始化与 append。',
-                ifRemoved: '第 3 行找不到 paid，报 NameError。',
-              },
-              {
-                line: 3,
-                why: '输出筛选出的已支付订单编号列表 [\'A1\', \'A3\']。',
-                ifRemoved: '程序静默结束，看不到筛选结果。',
-              },
-            ],
             language: 'python',
             code: code`
               orders = [("A1", True), ("A2", False), ("A3", True)]
@@ -513,6 +497,27 @@ export const collectionsLessons: ILesson[] = [
             id: 'main',
             label: 'order_stats.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                endLine: 5,
+                why: '三笔订单，每笔是一个字典，其中 A2 未支付。',
+                ifRemoved: '后面每一行都报 NameError: name \'orders\' is not defined。',
+              },
+              {
+                line: 7,
+                why: '字典推导式：以订单号为键、金额为值，由两个字段构造一个映射。',
+                ifRemoved: '第 8 行报 NameError: name \'amount_by_id\' is not defined。',
+              },
+              { line: 8, why: '打印刚构造的字典。', ifRemoved: '少了第一行输出，其余输出不变。' },
+              { line: 9, why: 'sum 直接接收生成器表达式，只累加已支付订单的金额：59.9 + 35.5。', ifRemoved: '少了已支付总额这一行。' },
+              {
+                line: 10,
+                why: 'any：是否存在金额超过 100 的订单（A2 是 128 元）；all：是否全部已支付（A2 未支付）。',
+                ifRemoved: '少了 True False 这一行。',
+              },
+              { line: 11, why: 'max 的 key 指定按金额比较，返回金额最大的那个字典，再取出它的订单号。', ifRemoved: '少了最后一行 A2。' },
+            ],
             language: 'python',
             filename: 'order_stats.py',
             code: code`
@@ -529,7 +534,7 @@ export const collectionsLessons: ILesson[] = [
               print(max(orders, key=lambda o: o["amount"])["id"])
             `,
             explanation:
-              '字典推导式由两个字段构造映射；sum、any、all 直接接收生成器表达式，不需要先建列表。59.9 + 35.5 的结果带有浮点误差，展示时应格式化。',
+              '字典推导式由两个字段构造映射；sum、any、all 直接接收生成器表达式，不需要先建列表。这组金额相加恰好显示为 95.4，但浮点数相加可能带有微小误差，展示金额时应格式化为两位小数。',
             preset: {
               status: 'success',
               stdout: "{'A1': 59.9, 'A2': 128.0, 'A3': 35.5}\n95.4\nTrue False\nA2\n",
@@ -558,43 +563,41 @@ export const collectionsLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请用 Python 推导式或内置函数（sum / any / all / max）重构下面的数据筛选与汇总逻辑：1) 单个推导式最多只允许一层 for 与一个条件，超过则保持普通 for 循环保证可读性；2) 对 sum / any / all 使用生成器表达式避免多余中间列表；3) 严禁为了 print 或修改外部列表等副作用使用列表推导式；4) 兼容空输入列表（如 max 提供 default）。',
+      specPrompt: '请用 Python 推导式与内置函数处理订单列表（每个订单是含 id、amount、paid 的字典）：1) 用列表推导式取出已支付订单的编号；2) 用字典推导式构造“编号 → 金额”；3) 用 sum 与生成器表达式计算已支付总额；4) 用 max(..., key=..., default=None) 找出金额最大的订单。每个推导式最多一个 for、一个 if；订单列表为空时不能报错。',
       commonAiTraps: [
-        'AI 喜欢炫技写三层嵌套且带多重三元表达式的“一行流”推导式，极难阅读与单步调试',
-        'AI 对空序列调用 max(orders, key=...) 忘记传 default 参数，导致空数据时直接抛 ValueError',
+        'AI 把生成器表达式赋给变量后使用两次，第二次什么也取不到，结果悄悄变成 0',
+        'AI 写出两个 for 加多个 if 的推导式，或者用 [print(x) for x in items] 执行副作用',
       ],
-      reviewChecklist: [
-        '检查是否出现只为副作用（如 [print(x) for x in xs]）而写的推导式',
-        '检查 max() / min() 在可能为空的序列上是否设置了 default 或提前判空',
-        '检查复杂嵌套推导式是否应拆回普通循环以提高可维护性',
-      ],
+      reviewChecklist: ['检查生成器对象是否只被遍历了一次', '检查 max / min 在可能为空的数据上是否带了 default', '检查推导式是否超过一个 for、一个 if，超过就改成普通循环'],
     },
     debugChallenge: {
-      title: '找出这段“统计最高额订单并打印告警”代码里的空列表崩溃与副作用推导式问题',
+      title: '为什么已支付订单的总金额变成了 0',
       language: 'python',
       buggyCode: code`
-        def inspect_orders(orders: list[dict]) -> str | None:
-            paid = [o for o in orders if o["paid"]]
-            [print(f"已支付：{o['id']}") for o in paid]
-            top = max(paid, key=lambda o: o["amount"])
-            return top["id"]
+        orders = [
+            {"id": "A1", "amount": 59.9, "paid": True},
+            {"id": "A2", "amount": 128.0, "paid": False},
+            {"id": "A3", "amount": 35.5, "paid": True},
+        ]
 
-        print(inspect_orders([]))
+        paid = (o for o in orders if o["paid"])
+        print("已支付订单数：", len(list(paid)))
+        print("已支付总额：", sum(o["amount"] for o in paid))
       `,
-      hint: '1) 传入空列表 [] 时 max(paid, ...) 会怎样？2) 第 3 行的列表推导式制造了一个全是什么的无用列表？',
+      hint: 'paid 是用圆括号写的。它是列表吗？被 list() 用过一次之后还剩下什么？',
       fixedCode: code`
-        def inspect_orders(orders: list[dict]) -> str | None:
-            paid = [o for o in orders if o["paid"]]
-            for order in paid:
-                print(f"已支付：{order['id']}")
-            top = max(paid, key=lambda o: o["amount"], default=None)
-            return None if top is None else top["id"]
+        orders = [
+            {"id": "A1", "amount": 59.9, "paid": True},
+            {"id": "A2", "amount": 128.0, "paid": False},
+            {"id": "A3", "amount": 35.5, "paid": True},
+        ]
 
-        print(inspect_orders([]))
+        paid = [o for o in orders if o["paid"]]
+        print("已支付订单数：", len(paid))
+        print("已支付总额：", sum(o["amount"] for o in paid))
       `,
       explanation:
-        '原代码有两个典型坏味道：1) [print(...) for o in paid] 为了打印副作用无谓分配了一个全是 None 的列表，应改回普通 for 循环；2) 当 orders 为空或没有任何已支付订单时，max(paid, ...) 会直接抛 ValueError: max() iterable argument is empty，必须传入 default=None 并安全返回 None。',
+        '圆括号创建的是生成器，它只能被遍历一次：list(paid) 已经把两笔订单全部取完，sum 再去遍历时什么也取不到，结果是 0，而且不报错。需要多次使用的结果要用方括号保存成列表。',
     },
     checklist: [
       { id: 'write-comp', text: '能把“循环 + append”改写为列表推导式' },

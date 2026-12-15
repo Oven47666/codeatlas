@@ -1,6 +1,6 @@
 ## 两种运行方式：REPL 与脚本
 
-装好 Python 之后，代码有两种运行方式。**交互式解释器**（REPL，Read-Eval-Print Loop）是一问一答的对话框：输入一行，立刻看到结果；**脚本**是保存在 `.py` 文件里的完整程序，从第一行执行到最后一行。
+装好 Python 之后，代码有两种运行方式。**:term[交互式解释器]{id=py-term-repl}**（REPL，Read-Eval-Print Loop）是一问一答的对话框：输入一行，立刻看到结果；**脚本**是保存在 `.py` 文件里的完整程序，从第一行执行到最后一行。
 
 | | 交互式解释器（REPL） | 脚本文件（`.py`） |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ $ uv run python
 
 ## 运行一个脚本
 
-在项目目录中新建 `hello.py`，写入下面的代码，然后在终端执行 `uv run hello.py`：
+在项目目录中新建 `hello.py`，写入下面的代码，然后在:term[终端]{id=py-term-terminal}执行 `uv run hello.py`：
 
 ```python
 print("城市:", "上海")

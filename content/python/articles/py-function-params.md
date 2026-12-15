@@ -10,11 +10,11 @@
 | 仅限关键字参数 | `def f(a, *, flag=False)` | `f(1, flag=True)` | 必须写出名字，防止传错位置 |
 | 可变关键字参数 | `def f(**kwargs)` | `f(city="上海", vip=True)` | 数量和名字都不固定的选项 |
 
-几种写法可以组合，但在定义处必须按这个顺序出现：**普通参数 → 默认参数 → `*args` → 仅限关键字参数 → `**kwargs`**。
+几种写法可以组合，但在定义处必须按这个顺序出现：**普通参数 → 默认参数 → `*args` → 仅限:term[关键字参数]{id=py-term-keyword-argument} → `**kwargs`**。
 
 ## 默认参数
 
-给参数写上默认值，调用方不传时就用默认值：
+给参数写上:term[默认值]{id=py-term-default-argument}，调用方不传时就用默认值：
 
 ```python
 def total_price(prices, discount=1.0, shipping=0.0):

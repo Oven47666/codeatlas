@@ -11,27 +11,29 @@ export const dataLessons: ILesson[] = [
     summary: '用 DataFrame 读取 CSV，按条件筛选行、选择列，再用 groupby 完成按维度的分组汇总。',
     keyTakeaway:
       'pandas 的核心是按列的向量化运算：先想清楚“对哪一列做什么”，用布尔索引筛选、groupby + agg 汇总，避免逐行 for 循环。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '如果说标准库 csv 是把表格一行行拆开手工算账，pandas 的 DataFrame 就是程序里的可编程 Excel：一整列同时加减筛选、按城市一键透视汇总，写一遍脚本就能每周自动复跑。',
-      definition: 'pandas 以二维表格 DataFrame 与单列 Series 为核心，通过列级向量化表达式、.loc[行条件, 列名] 布尔索引与 groupby(...).agg(...) 命名聚合高效完成表格筛选与分组统计。',
+      analogy: 'DataFrame 像程序里的一张 Excel 工作表：有表头、有行号，每一列装同一类数据。向量化运算像用印章一次盖满一整排格子，而不是拿笔一格一格地写；groupby 像把小票按城市分成几摞，再对每一摞分别求和。',
+      definition: 'pandas 的 DataFrame 是带行索引和列名的二维表。用布尔索引与 .loc 筛选行、选择列；整列运算是向量化的，不需要逐行循环；groupby 加命名聚合完成分组汇总；修改数据要用一次 .loc 同时指定行条件和列，避免链式索引赋值。',
     },
-    keyTerms: ['py-term-dependency', 'py-term-dict', 'py-term-list', 'py-term-bool'],
+    keyTerms: ['py-term-dataframe', 'py-term-boolean-indexing', 'py-term-vectorization'],
     depthGuide: [
-      { topic: 'read_csv、布尔索引筛选与 .loc[行条件, 列名] 选择/赋值', depth: 'master', note: '彻底告别 iterrows 逐行循环与链式索引 df[...][...] = ...' },
-      { topic: 'groupby(..., as_index=False).agg(新列名=(原列, 聚合)) 命名聚合', depth: 'master', note: '日常出汇总报表最清晰稳妥的写法' },
-      { topic: '理解向量化按列计算为什么比 Python 逐行循环快上百倍', depth: 'understand', note: '养成“先想列运算、后想循环”的思维习惯' },
-      { topic: 'read_csv 的各种解析选项（dtype、parse_dates、thousands）', depth: 'lookup', note: '遇到奇葩格式 CSV（如前导零订单号、千分位逗号）时查文档' },
-      { topic: '编写多维度分组汇总与排名报表链式代码', depth: 'delegate', note: '让 AI 写完链式汇总后，人工核对汇总前后总行数与总金额是否守恒' },
+      { topic: 'read_csv 读取数据，并用 head、shape、dtypes、info 检查', depth: 'master' },
+      { topic: '布尔索引与 .loc 筛选；组合条件用 & | ~ 并加括号', depth: 'master' },
+      { topic: 'groupby + 命名聚合写出汇总表', depth: 'master' },
+      { topic: '向量化为什么快，以及按索引对齐', depth: 'understand' },
+      { topic: '其余上百个方法与参数', depth: 'lookup', note: '用时查 pandas 官方文档' },
+      { topic: '把复杂的报表需求翻译成 pandas 代码', depth: 'delegate', note: '让 AI 写完后，用分组结果之和与原表总数对账' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-csv-json', relation: '上一阶段理解了 CSV 的纯文本本质与编码，pandas 把读写和数值类型推断打包成一行 read_csv' },
-        { lessonId: 'py-dict-set', relation: '用字典构造 DataFrame，且 groupby 替代了手写字典循环累加' },
+        { lessonId: 'py-csv-json', relation: 'read_csv 代替逐行读取 CSV，并自动推断数字类型' },
+        { lessonId: 'py-dict-set', relation: '分组汇总与用字典分组计数是同一个思路' },
       ],
       usedIn: [
-        { scenario: '下一课处理真实业务表中的缺失值、类型错乱与重复记录', lessonId: 'py-pandas-cleaning' },
-        { scenario: '阶段综合实战：读取并汇总门店销售明细表', caseId: 'py-case-store-sales-cleanup' },
-        { scenario: '进阶学习多表 merge 关联与 pivot_table 交叉透视', lessonId: 'py-pandas-merge-pivot' },
+        { scenario: '真实数据要先清洗再分析', lessonId: 'py-pandas-cleaning' },
+        { scenario: '多表合并与透视表', lessonId: 'py-pandas-merge-pivot' },
+        { scenario: '阶段综合实战：按门店和月份汇总销售额', caseId: 'py-case-store-sales-cleanup' },
       ],
     },
     difficulty: 'intermediate',
@@ -53,6 +55,32 @@ export const dataLessons: ILesson[] = [
             id: 'main',
             label: 'city_summary.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                why: '导入 pandas，约定的简称是 pd。',
+                ifRemoved: '第 3 行报 NameError: name \'pd\' is not defined。',
+              },
+              {
+                line: 3,
+                endLine: 6,
+                why: '用字典构造 DataFrame：键是列名，值是这一列的数据，两列长度必须相同。',
+                ifRemoved: '后面的分组找不到 orders，报 NameError。',
+              },
+              {
+                line: 8,
+                endLine: 9,
+                why: '括号让长长的方法链可以分行书写；第一步按 city 分组，as_index=False 让 city 保留为普通列，而不是变成索引。',
+                ifRemoved: '删掉第 9 行，链条的第一步没了，第 10 行以点号开头，运行前就报 SyntaxError。',
+              },
+              {
+                line: 10,
+                why: '命名聚合：order_count 统计每组的行数，total 对金额求和。',
+                ifRemoved: '分组对象没有经过聚合就去排序，报 AttributeError：分组对象没有 sort_values 方法。',
+              },
+              { line: 11, why: '按总金额从高到低排序。', ifRemoved: '结果按分组键的默认顺序排列，总金额最高的城市不再排在最前面。' },
+              { line: 13, why: '打印汇总表。', ifRemoved: '程序照常运行，但什么也不显示。' },
+            ],
             language: 'python',
             filename: 'city_summary.py',
             highlightLines: [9, 10, 11],
@@ -118,21 +146,6 @@ export const dataLessons: ILesson[] = [
             id: 'good',
             label: '布尔索引',
             kind: 'good',
-            lineNotes: [
-              { line: 1, why: '按社区通用惯例把 pandas 简写为 pd 导入。', ifRemoved: '第 3 行报 NameError: name \'pd\' is not defined。' },
-              {
-                line: 3,
-                endLine: 6,
-                why: '用“列名 → 值列表”字典创建 4 行 2 列的示例订单表 DataFrame。',
-                ifRemoved: '第 8 行找不到 orders，报 NameError。',
-              },
-              {
-                line: 8,
-                why: 'orders["amount"] >= 100 一次生成整列布尔掩码，.loc[行条件, "city"] 一步完成过滤行与选列，再转成普通 Python 列表。',
-                ifRemoved: '第 9 行找不到 big，报 NameError。',
-              },
-              { line: 9, why: '打印符合大额条件的城市列表 [\'上海\', \'深圳\']。', ifRemoved: '程序静默结束，看不到筛选结果。' },
-            ],
             language: 'python',
             code: code`
               import pandas as pd
@@ -172,52 +185,36 @@ export const dataLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请使用 pandas 2.x 习惯用法完成订单 CSV 的筛选与按城市分组汇总：1) 过滤和条件赋值一律使用 .loc[cond, col]，禁止链式索引 df[cond][col] = ... 与 iterrows()；2) 多条件组合使用 & / | 且每个子条件加圆括号；3) 汇总使用 groupby(..., as_index=False).agg(新列名=(原列, 聚合函数)) 命名聚合；4) 对可能含前导零的编号列在 read_csv 时显式指定 dtype=str。',
-      commonAiTraps: [
-        'AI 极常写出 df[df["amount"] > 100]["tier"] = "大额" 链式赋值（在 pandas 2.x/3.x 写时复制下根本改不到原表），或者在多条件过滤里忘了给每个比较式加括号而触发 TypeError',
-        'AI 常忘记给编号/邮编/手机号列指定 dtype=str，read_csv 自动把 "00123" 吃成整数 123 导致丢掉前导零',
-      ],
+      specPrompt: '请用 pandas 读取 orders.csv（列：order_id, city, category, amount, status），只统计 status 为 paid 的订单，按 city 汇总订单数与金额合计，按金额降序输出。要求：用布尔索引筛选，组合条件用 & 并给每个条件加括号；用 groupby(..., as_index=False).agg(命名聚合)；不使用 iterrows 或逐行 for 循环；修改数据一律用一次 .loc；最后打印“汇总金额之和”与“筛选后金额之和”以便对账。',
+      commonAiTraps: ['AI 用 iterrows() 逐行循环处理数据，代码又长又慢', 'AI 写出 df[df["amount"] > 100]["tag"] = "大额" 这样的链式赋值，原表根本没有被修改'],
       reviewChecklist: [
-        '全文检查不存在 df[...][...] = ... 链式赋值与无意义的 iterrows() 循环',
-        '检查组合布尔条件使用 & / |（而非 and / or）且每段条件都用圆括号包住',
-        '核对汇总表各组订单数之和与原表过滤后的 len(df) 严丝合缝',
+        '检查是否存在 iterrows、apply(axis=1) 这类逐行处理，能否改成整列运算',
+        '检查赋值是否都写成了 df.loc[条件, 列] = 值',
+        '检查分组结果的合计是否等于筛选后原表的合计',
       ],
     },
     debugChallenge: {
-      title: '找出这段 pandas 筛选并打标脚本里的两处典型报错/失效陷阱',
+      title: '为什么给大额订单打的标签没有出现在表里',
       language: 'python',
       buggyCode: code`
         import pandas as pd
 
-        df = pd.DataFrame({
-            "city": ["上海", "北京", "上海", "深圳"],
-            "amount": [120.0, 85.5, 60.0, 230.0],
-        })
-
-        # 陷阱 1：筛选上海且金额 >= 100
-        sh_big = df[df["city"] == "上海" and df["amount"] >= 100]
-        # 陷阱 2：给金额 >= 100 的行打上大额标签
-        df[df["amount"] >= 100]["tier"] = "大额"
-        print(df)
+        orders = pd.DataFrame({"order_id": ["A1", "A2", "A3"], "amount": [120.0, 85.5, 230.0]})
+        orders["tag"] = "普通"
+        orders[orders["amount"] >= 100]["tag"] = "大额"
+        print(orders["tag"].tolist())
       `,
-      hint: '1) 对整列布尔 Series 做“且”运算能用 Python 的 and 吗？2) df[cond]["tier"] = ... 改的是原表还是临时副本？',
+      hint: 'orders[条件] 返回的是原表本身，还是一张新的临时表？标签被写到了哪张表上？',
       fixedCode: code`
         import pandas as pd
 
-        df = pd.DataFrame({
-            "city": ["上海", "北京", "上海", "深圳"],
-            "amount": [120.0, 85.5, 60.0, 230.0],
-        })
-
-        sh_big = df.loc[(df["city"] == "上海") & (df["amount"] >= 100)]
-        df["tier"] = "普通"
-        df.loc[df["amount"] >= 100, "tier"] = "大额"
-        print(sh_big)
-        print(df)
+        orders = pd.DataFrame({"order_id": ["A1", "A2", "A3"], "amount": [120.0, 85.5, 230.0]})
+        orders["tag"] = "普通"
+        orders.loc[orders["amount"] >= 100, "tag"] = "大额"
+        print(orders["tag"].tolist())
       `,
       explanation:
-        '第一处：两个布尔 Series 不能用 Python 标量运算符 and，会抛 ValueError: The truth value of a Series is ambiguous，必须改用按位运算符 & 并给每个条件加括号；第二处：链式索引 df[cond]["tier"] = ... 在 pandas 2.x 会告警、在 CoW 模式下完全失效，必须改用一步到位的 df.loc[cond, "tier"] = "大额"。',
+        'orders[条件] 先筛选出一张临时的新表，后面的 ["tag"] = "大额" 写在了这张临时表上，原表的标签全部还是“普通”。pandas 2.x 会给出 SettingWithCopyWarning，启用写时复制的新版本中这种写法则始终不生效。用一次 .loc[行条件, 列名] 同时指定行和列，修改才会落在原表上，结果为 [\'大额\', \'普通\', \'大额\']。',
     },
     checklist: [
       { id: 'filter-rows', text: '能用布尔索引与 .loc 筛选行并选择列' },
@@ -234,27 +231,29 @@ export const dataLessons: ILesson[] = [
     summary: '把业务系统导出的“脏数据”整理成可分析的表：统一文本、转换数值与日期类型、处理缺失值、删除重复行。',
     keyTakeaway:
       '清洗按固定顺序进行：先看数据（info / isna().sum()），再转类型、统一文本、处理缺失、去重；每一步都写成可重复执行的代码，而不是在 Excel 里手工修改。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '数据清洗像洗菜切配：先摊开看哪些菜烂了（info / isna().sum()），再摘掉坏叶、洗去泥沙、切整齐（去空格、转类型、补缺失、去重），最后才下锅汇总；写成脚本后下周来一筐新菜还能一键重跑。',
-      definition: '围绕缺失值（isna / dropna / fillna）、类型强制转换（to_numeric(errors="coerce") / to_datetime）、文本标准化（.str.strip / replace）与去重（drop_duplicates）建立顺序明确、可复现的清洗流水线。',
+      analogy: '数据清洗像做菜前的择菜洗菜：去掉黄叶（缺失）、洗掉泥沙（多余的空格）、把大小不一的切成统一规格（类型和写法），重复买的菜只留一份，之后才能下锅分析。',
+      definition: '清洗按固定顺序进行：先用 info、isna().sum()、duplicated().sum() 看清问题，再统一文本（.str.strip、别名映射）、转换类型（to_numeric、to_datetime）、按业务规则处理缺失值（dropna、fillna），最后去重并复核每一步的行数变化。判断缺失只能用 isna()。',
     },
-    keyTerms: ['py-term-type', 'py-term-string', 'py-term-float', 'py-term-bool'],
+    keyTerms: ['py-term-data-cleaning', 'py-term-nan', 'py-term-dataframe'],
     depthGuide: [
-      { topic: '先探查（dtypes / isna().sum()），再按“去空格→转类型→去重→处理缺失”清洗', depth: 'master', note: '顺序反了会导致“张三”和“张三 ”去不掉重、或数字列按字符串排序' },
-      { topic: '用 isna() 识别缺失值，彻底放弃 == None / == NaN', depth: 'master', note: '理解 mean() 跳过 NaN 与 fillna(0) 后的口径差异' },
-      { topic: 'pd.to_numeric(..., errors="coerce") 转换后核对新增的 NaN 行', depth: 'understand', note: '防止“1,200”或“¥99”被默默变成 NaN 却浑然不知' },
-      { topic: '.str 正则提取、pd.to_datetime(format=...) 与 Categorical 内存优化', depth: 'lookup', note: '碰到混杂多种日期格式或复杂文本拆分时查 pandas 文档' },
-      { topic: '为一份字段混乱的真实导出表编写可复跑的链式清洗函数', depth: 'delegate', note: '让 AI 写清洗管道并附带每步前后行数对比日志，亲自抽查被删除与被转 NaN 的原始脏行' },
+      { topic: '先看数据：info、dtypes、isna().sum()、duplicated().sum()', depth: 'master' },
+      { topic: '统一文本之后再去重', depth: 'master' },
+      { topic: 'to_numeric(errors="coerce") 之后检查新增了多少缺失值', depth: 'master' },
+      { topic: 'NaN、None、NaT 与 pd.NA 的区别', depth: 'understand' },
+      { topic: 'fillna、dropna、replace 的更多参数，以及日期格式代码', depth: 'lookup' },
+      { topic: '为一份新的脏数据写清洗脚本', depth: 'delegate', note: '让 AI 写完后，要求它在每一步打印行数和缺失数，对照“对账表”逐步检查' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-pandas-basics', relation: '上一课学会了读取与分组汇总，但真实业务表必须先洗干净才能算出靠谱的汇总数' },
-        { lessonId: 'py-strings', relation: 'pandas 的 .str.strip()、.str.lower() 与字符串方法一一对应，只是作用在整列上' },
+        { lessonId: 'py-pandas-basics', relation: '筛选、新增列与分组的基本操作' },
+        { lessonId: 'py-strings', relation: '.str 访问器的方法与字符串方法一一对应' },
       ],
       usedIn: [
-        { scenario: '阶段综合实战：把门店脏销售表清洗成可对账的标准汇总报表', caseId: 'py-case-store-sales-cleanup' },
-        { scenario: '清洗完成后再按主键与维表 merge 合并，避免脏键关联不上或行数膨胀', lessonId: 'py-pandas-merge-pivot' },
-        { scenario: '全知识实战：批量清洗多张 Excel 工作表并导出汇总报表', caseId: 'py-case-multi-sheet-cleaning' },
+        { scenario: '阶段综合实战：清洗门店销售表并按月汇总', caseId: 'py-case-store-sales-cleanup' },
+        { scenario: '清洗干净的表才能正确合并', lessonId: 'py-pandas-merge-pivot' },
+        { scenario: '画图之前先保证数据干净', lessonId: 'py-visualization' },
       ],
     },
     difficulty: 'intermediate',
@@ -344,11 +343,23 @@ export const dataLessons: ILesson[] = [
             label: 'isna / fillna',
             kind: 'good',
             lineNotes: [
-              { line: 1, why: '导入 pandas。', ifRemoved: '第 3 行报 NameError。' },
-              { line: 3, why: '构造含 1 个缺失值（自动转为 NaN）的示例金额表。', ifRemoved: '下面三行找不到 df，报 NameError。' },
-              { line: 4, why: 'isna() 返回逐行布尔掩码，.sum() 把 True 当 1 计数，准确统计出 1 个缺失值。', ifRemoved: '无法提前知道这一列到底缺了多少行。' },
-              { line: 5, why: 'mean() 默认跳过 NaN，只用有效行 (120 + 60) / 2 算出 90.0。', ifRemoved: '看不到“跳过缺失”口径下的均值。' },
-              { line: 6, why: 'fillna(0) 把缺失显式补 0 后再求均值，(120 + 0 + 60) / 3 = 60.0，直观对比口径差异。', ifRemoved: '看不出是否补 0 对统计结果的巨大影响。' },
+              { line: 1, why: '导入 pandas。', ifRemoved: '第 3 行报 NameError: name \'pd\' is not defined。' },
+              {
+                line: 3,
+                why: '构造一列金额，None 在数值列中被转换为缺失值 NaN。',
+                ifRemoved: '后面三行都报 NameError: name \'df\' is not defined。',
+              },
+              {
+                line: 4,
+                why: 'isna() 逐个判断是否缺失，sum() 把 True 当作 1 累加，得到缺失值的个数。',
+                ifRemoved: '少了缺失个数这一行，无法确认数据里有多少缺失值。',
+              },
+              { line: 5, why: 'mean() 默认跳过缺失值：(120 + 60) / 2 = 90.0。', ifRemoved: '少了“跳过缺失值”口径的平均数。' },
+              {
+                line: 6,
+                why: '先把缺失值填为 0 再求平均：(120 + 0 + 60) / 3 = 60.0。',
+                ifRemoved: '少了“缺失视为 0”口径的平均数，无法对比两种口径的差异。',
+              },
             ],
             language: 'python',
             code: code`
@@ -388,62 +399,43 @@ export const dataLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请用 pandas 编写一个幂等、可审计的数据清洗函数：1) 按“文本去空格与标准化 → 去除千分位/货币符号后再 to_numeric(errors="coerce") → 日期解析 → 按业务主键去重 → 按明确口径处理缺失值”的顺序执行；2) 禁止使用 == None 判断缺失值，也禁止未经统计直接全表 fillna(0) 或 dropna()；3) 打印或返回一份清洗审计摘要（原始行数、解析失败转 NaN 行数、剔除重复行数、最终有效行数）。',
+      specPrompt: '请用 pandas 写一段可重复执行的清洗脚本：输入 raw.csv（列：member, city, amount, order_date）。规则：1) member 为空的行删除；2) member、city 去掉两端空格，city 的别名用字典统一（shanghai → 上海）；3) amount 去掉千分位逗号后用 to_numeric(errors="coerce") 转换，缺失填 0；4) 日期统一分隔符后用 format 明确解析；5) 统一格式之后再 drop_duplicates。每一步结束后打印行数与 amount 的缺失数。',
       commonAiTraps: [
-        'AI 常直接调用 df.dropna() 把整张表里只要任意一列（如可选备注列）为空的行全部删光，导致业务核心数据腰斩',
-        'AI 对带千分位逗号或人民币符号的金额（"¥1,280.00"）直接跑 to_numeric(errors="coerce") 而不先清洗符号，结果把大额订单全悄悄变成了 NaN',
+        'AI 先 drop_duplicates 再统一文本，“李四”和“李四 ”被当成两个人，重复记录删不干净',
+        'AI 用 df["amount"] == None 或 == np.nan 找缺失值，一个也找不到',
       ],
-      reviewChecklist: [
-        '确认 dropna() 指定了 subset=[关键业务列]，没有因可选备注为空误删整行',
-        '确认 to_numeric(errors="coerce") 前已剥离货币符号与千分位逗号，且打印了无法解析的原始值抽样',
-        '确认文本标准化（strip / 大小写 / 别名映射）排在 drop_duplicates() 之前',
-      ],
+      reviewChecklist: ['检查去重是否放在统一文本、转换类型之后', '检查 errors="coerce" 之后是否统计了新增的缺失值数量', '检查每一步的行数变化是否都能说出原因'],
     },
     debugChallenge: {
-      title: '找出这段销售表清洗脚本为什么把唯一的大额订单删丢了，且重复记录没去干净',
+      title: '为什么去重之后，李四的订单还是算了两次',
       language: 'python',
       buggyCode: code`
         import pandas as pd
 
         raw = pd.DataFrame({
-            "order_id": ["O1", "O1 ", "O2"],
-            "amount": ["120.0", "120.0", "1,280.0"],
-            "note": ["加急", "加急", None],
+            "member": ["李四 ", "李四", "王五"],
+            "amount": [85.5, 85.5, 60.0],
         })
 
-        clean = (
-            raw.drop_duplicates(subset=["order_id"])
-            .assign(amount=lambda d: pd.to_numeric(d["amount"], errors="coerce"))
-            .dropna()
-        )
-        print(clean)
+        clean = raw.drop_duplicates()
+        clean = clean.assign(member=clean["member"].str.strip())
+        print(len(clean), clean["amount"].sum())
       `,
-      hint: '1) "O1" 和 "O1 " 在去重前去掉空格了吗？2) "1,280.0" 带逗号直接 to_numeric 会变成什么？3) 末尾不带 subset 的 dropna() 对 note 为 None 的 O2 做了什么？',
+      hint: 'drop_duplicates 执行的那一刻，“李四 ”和“李四”是同一个值吗？',
       fixedCode: code`
         import pandas as pd
 
         raw = pd.DataFrame({
-            "order_id": ["O1", "O1 ", "O2"],
-            "amount": ["120.0", "120.0", "1,280.0"],
-            "note": ["加急", "加急", None],
+            "member": ["李四 ", "李四", "王五"],
+            "amount": [85.5, 85.5, 60.0],
         })
 
-        clean = (
-            raw.assign(
-                order_id=lambda d: d["order_id"].astype(str).str.strip(),
-                amount=lambda d: pd.to_numeric(
-                    d["amount"].astype(str).str.replace(",", "", regex=False).str.strip(),
-                    errors="coerce",
-                ),
-            )
-            .drop_duplicates(subset=["order_id"])
-            .dropna(subset=["order_id", "amount"])
-        )
-        print(clean)
+        clean = raw.assign(member=raw["member"].str.strip())
+        clean = clean.drop_duplicates()
+        print(len(clean), clean["amount"].sum())
       `,
       explanation:
-        '原脚本连踩三坑：1) 未先对 order_id 做 .str.strip() 就去重，导致 "O1" 与 "O1 " 被当成两笔不同订单保留；2) "1,280.0" 含千分位逗号未剥离就被 coerce 成了 NaN；3) 末尾无参 dropna() 连可选备注列 note 也一刀切，就算金额没变 NaN，O2 也会因为 note 是 None 被误删！',
+        'drop_duplicates 只删除完全相同的行。去重时“李四 ”还带着空格，和“李四”是两个不同的值，两行都被保留下来，金额被重复计算。先统一文本、再去重，结果才是 2 行、合计 145.5 元。清洗的顺序本身就是规则的一部分。',
     },
     checklist: [
       { id: 'inspect', text: '能用 info、dtypes、isna().sum() 快速摸清数据质量' },

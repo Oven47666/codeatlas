@@ -232,27 +232,30 @@ export const filesLessons: ILesson[] = [
     summary: '用标准库 csv 模块按列名读写表格数据，用 json 模块在 Python 对象与 JSON 文本之间转换。',
     keyTakeaway:
       'CSV 用 csv.DictReader / DictWriter 按列名处理，open 时传 newline=""；JSON 用 json.load / json.dump，写入中文时加 ensure_ascii=False。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: 'CSV 像一张只留文字的平铺表格，所有格子都是字符串，用列名当表头去取最稳；JSON 像套娃快递箱，字典里可以套列表、列表里可以套字典，专门用来跨程序传结构化数据。',
-      definition: '标准库 csv 的 DictReader/DictWriter 按表头列名读写逗号分隔文本（需配合 newline="" 与明确编码）；json 模块用 load/loads、dump/dumps 在 Python 字典列表与 JSON 文本之间互转。',
+      analogy: 'CSV 像最朴素的表格：每行一条记录，栏目之间用逗号隔开，记事本就能打开。JSON 像通用的打包规格：任何程序都按同一套格式装箱、拆箱，箱子里还能套箱子。',
+      definition: 'csv 模块的 DictReader / DictWriter 按列名读写表格，读到的值全是字符串，打开文件时要传 newline=""；json 模块在 Python 对象与 JSON 文本之间转换，dumps / loads 处理字符串，dump / load 处理文件，写入中文时加 ensure_ascii=False。',
     },
-    keyTerms: ['py-term-path', 'py-term-encoding', 'py-term-with', 'py-term-dict'],
+    keyTerms: ['py-term-csv', 'py-term-json', 'py-term-encoding', 'py-term-dict'],
     depthGuide: [
-      { topic: 'csv.DictReader / DictWriter 配合 newline="" 与 UTF-8 读写', depth: 'master', note: '按列名读字段并把数字字符串显式转为 int / float / Decimal' },
-      { topic: 'json.loads / dumps 与 load / dump 的区别及 ensure_ascii=False', depth: 'master', note: '带 s 处理字符串，不带 s 处理文件对象' },
-      { topic: 'Excel 打开中文 CSV 为什么需要 utf-8-sig（BOM）', depth: 'understand', note: '交付给业务同事用 Excel 打开时立刻派上用场' },
-      { topic: 'CSV 方言参数（delimiter、quoting）与 json.dumps 的 default 回调', depth: 'lookup', note: '遇到分号分隔文件或 date/Decimal 对象时查阅文档' },
-      { topic: '把复杂嵌套 JSON 展平并导出为多列 CSV', depth: 'delegate', note: '让 AI 写字段映射逻辑后，拿 2–3 条含缺失键与中文的样例核对导出的首尾行' },
+      { topic: 'DictReader 读 CSV，并把数值转换为数字', depth: 'master' },
+      { topic: 'json.dump / json.load 读写文件，ensure_ascii=False', depth: 'master' },
+      { topic: 'newline="" 与 encoding 的选择', depth: 'master' },
+      { topic: 'JSON 与 Python 类型的对应关系与丢失的信息', depth: 'understand' },
+      { topic: 'csv 的方言参数与 json 的 default、indent 等参数', depth: 'lookup' },
+      { topic: '解析结构复杂、嵌套很深的 JSON', depth: 'delegate', note: '让 AI 写解析代码后，挑两三条真实数据打印中间结果核对' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-pathlib-files', relation: '上一课掌握了 pathlib、encoding 与 with 打开文件，本课在此基础上解析表格与结构化 JSON' },
-        { lessonId: 'py-dict-set', relation: 'DictReader 的每一行与 json.loads 的输出都是 Python 字典' },
+        { lessonId: 'py-pathlib-files', relation: '用 Path 和 open 打开文件' },
+        { lessonId: 'py-dict-set', relation: 'DictReader 读出的每一行是字典，JSON 对应字典与列表' },
       ],
       usedIn: [
-        { scenario: '调用 HTTP API 拿到 JSON 响应并落地保存为本地文件', lessonId: 'py-requests-api' },
-        { scenario: '把几千行以上的 CSV 交给 pandas 批量清洗与分组汇总', lessonId: 'py-pandas-basics' },
-        { scenario: '阶段综合实战：把归档报告写入本地日志目录', caseId: 'py-case-log-archive' },
+        { scenario: '读文件时处理文件不存在、格式错误', lessonId: 'py-exceptions' },
+        { scenario: '接口返回的数据就是 JSON', lessonId: 'py-requests-api' },
+        { scenario: 'pd.read_csv 一次读完整张表并推断类型', lessonId: 'py-pandas-basics' },
+        { scenario: '天气接口返回 JSON，日报按城市逐行输出', caseId: 'py-case-weather-report' },
       ],
     },
     difficulty: 'beginner',
@@ -274,6 +277,53 @@ export const filesLessons: ILesson[] = [
             id: 'main',
             label: 'city_totals.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                endLine: 2,
+                why: '导入 csv 模块和 Path 类。',
+                ifRemoved: '删掉第 1 行，第 8 行报 NameError: name \'csv\' is not defined；删掉第 2 行，第 4 行报 NameError: name \'Path\' is not defined。',
+              },
+              {
+                line: 4,
+                why: '为了让示例能独立运行，先写出一个三行的 orders.csv。',
+                ifRemoved: '当前目录没有 orders.csv 时，第 7 行报 FileNotFoundError。',
+              },
+              {
+                line: 6,
+                why: '准备按城市累加金额的空字典。',
+                ifRemoved: '第 9 行报 NameError: name \'totals\' is not defined。',
+              },
+              {
+                line: 7,
+                why: '以 newline="" 和 UTF-8 编码打开文件，with 保证读完自动关闭。',
+                ifRemoved: '下面的循环失去所属的代码块，运行前就报 IndentationError: unexpected indent。',
+              },
+              {
+                line: 8,
+                why: 'DictReader 把每一行读成以表头为键的字典。',
+                ifRemoved: '第 9 行报 NameError: name \'row\' is not defined。',
+              },
+              {
+                line: 9,
+                why: '金额是字符串，先 float() 再累加；get(键, 0) 让第一次出现的城市从 0 开始。',
+                ifRemoved: 'for 语句没有了循环体，运行前就报 IndentationError。',
+              },
+              {
+                line: 11,
+                why: '以写入模式打开输出文件，同样传 newline=""，避免 Windows 上出现空行。',
+                ifRemoved: '下面的写入代码被并入上一个 with 块，往只读打开的 orders.csv 里写，报 io.UnsupportedOperation: not writable。',
+              },
+              {
+                line: 12,
+                why: 'DictWriter 需要事先知道列名和顺序。',
+                ifRemoved: '第 13 行报 NameError: name \'writer\' is not defined。',
+              },
+              { line: 13, why: '写出表头行 city,total。', ifRemoved: '输出文件没有表头，下游按列名读取时会把第一行数据当成表头。' },
+              { line: 14, endLine: 15, why: '逐个城市写出一行，字典的键必须与 fieldnames 一致。', ifRemoved: '输出文件只有表头，没有数据行。' },
+              { line: 17, why: '打印汇总字典。', ifRemoved: '少了第一行输出。' },
+              { line: 18, why: '读回刚写出的文件确认内容；end="" 避免多打印一个空行。', ifRemoved: '少了文件内容的输出。' },
+            ],
             language: 'python',
             filename: 'city_totals.py',
             code: code`
@@ -329,19 +379,6 @@ export const filesLessons: ILesson[] = [
             id: 'good',
             label: 'ensure_ascii=False',
             kind: 'good',
-            lineNotes: [
-              { line: 1, why: '导入标准库 json，用于在 Python 字典与 JSON 字符串之间互转。', ifRemoved: '第 5 行报 NameError: name \'json\' is not defined。' },
-              { line: 2, why: '导入 Path，用来简洁地读写本地 UTF-8 文件。', ifRemoved: '第 6 行报 NameError: name \'Path\' is not defined。' },
-              { line: 4, why: '准备一条包含中文的嵌套订单字典作为待序列化数据。', ifRemoved: '第 5 行找不到 order，报 NameError。' },
-              {
-                line: 5,
-                why: 'ensure_ascii=False 保留中文原文而非 \\uXXXX 转义；indent=2 展开缩进方便人类阅读与 Git 对比。',
-                ifRemoved: '第 6 行找不到 text，报 NameError。',
-              },
-              { line: 6, why: '显式以 UTF-8 编码写入 order.json，防止中文 Windows 按 GBK 写出乱码。', ifRemoved: '第 8 行读取 order.json 时报 FileNotFoundError。' },
-              { line: 8, why: '按 UTF-8 读回文本并用 json.loads 反序列化为新的 Python 字典。', ifRemoved: '第 9 行找不到 loaded，报 NameError。' },
-              { line: 9, why: '验证读回的字段内容与原字典完全等价，确认序列化往返无损。', ifRemoved: '程序静默结束，无法确认读写结果是否正确。' },
-            ],
             language: 'python',
             code: code`
               import json
@@ -380,53 +417,40 @@ export const filesLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请用 Python 标准库 csv 与 json 编写一个文件转换脚本，将 UTF-8/UTF-8-SIG 编码的 CSV 订单文件按城市聚合后同时导出 JSON 与 Excel 友好 CSV：1) csv 读写一律传 newline="" 并使用 DictReader/DictWriter；2) 数值列显式做去空格与数值转换并跳过空行；3) 写 JSON 必须使用 ensure_ascii=False, indent=2 且指定 encoding="utf-8"，写 Excel 用 CSV 指定 encoding="utf-8-sig"。',
-      commonAiTraps: [
-        'AI 常手写 line.split(",") 解析 CSV，一旦商品名称或备注字段里包含英文逗号（如 "键盘, 静音版"），列会瞬间错位',
-        'AI 在 Windows 上用 open(..., "w") 写 CSV 漏传 newline=""，导致每两行数据间夹着一个空行；或写 JSON 漏加 ensure_ascii=False 让中文全变 \\uXXXX',
-      ],
+      specPrompt: '请用 Python 标准库读取 orders.csv（列：id, city, amount, status），只统计 status 为 paid 的订单，按城市汇总金额，结果写成 city_totals.csv（给 Excel 用户打开）和 city_totals.json。要求：用 csv.DictReader / DictWriter；open 时传 newline=""；CSV 用 utf-8-sig，JSON 用 ensure_ascii=False 和 indent=2；金额转换失败的行打印行号后跳过。',
+      commonAiTraps: ['AI 用 line.split(",") 解析 CSV，字段里带逗号、带引号时整行错位', 'AI 忘记把金额从字符串转成数字，按字符串比较大小或排序，"99.9" 被排在 "120" 前面'],
       reviewChecklist: [
-        '确认解析 CSV 使用了 csv.DictReader / csv.reader 而非手工 split(",")',
-        '确认所有配合 csv 模块的 open() 都传了 newline="" 与明确编码（读取兼容 BOM 可用 utf-8-sig）',
-        '确认写入含中文的 JSON 传了 ensure_ascii=False 与 encoding="utf-8"',
+        '检查 open 是否都带了 newline="" 和明确的 encoding',
+        '检查数值字段在计算、比较、排序之前是否已转换类型',
+        '检查写出的 JSON 是否带 ensure_ascii=False，CSV 是否按用途选择了编码',
       ],
     },
     debugChallenge: {
-      title: '找出这段 CSV 转 JSON 脚本里的三个隐蔽坑（逗号错位、数字变字符串、Windows 空行）',
+      title: '找出为什么“金额最高的订单”选成了 99.9 元的那一笔',
       language: 'python',
       buggyCode: code`
-        import json
-        from pathlib import Path
+        import csv
+        import io
 
-        lines = Path("orders.csv").read_text().splitlines()[1:]
-        rows = []
-        for line in lines:
-            order_id, title, amount = line.split(",")
-            rows.append({"id": order_id, "title": title, "amount": amount})
+        text = "id,amount\nA1,120\nA2,85.5\nA3,99.9\n"
+        rows = list(csv.DictReader(io.StringIO(text)))
 
-        Path("orders.json").write_text(json.dumps(rows))
+        top = max(rows, key=lambda r: r["amount"])
+        print("金额最高的订单：", top["id"])
       `,
-      hint: '1) 如果某行 title 是 "键盘, 87键"，split(",") 会拆出几列？2) amount 存进 JSON 成了字符串还是数字？3) 读写中文时有没有指定 encoding="utf-8" 和 ensure_ascii=False？',
+      hint: 'csv 读出来的 amount 是什么类型？两个字符串比较大小时，比较的是什么？',
       fixedCode: code`
         import csv
-        import json
-        from pathlib import Path
+        import io
 
-        rows = []
-        with open("orders.csv", newline="", encoding="utf-8-sig") as f:
-            for row in csv.DictReader(f):
-                rows.append({
-                    "id": row["id"].strip(),
-                    "title": row["title"].strip(),
-                    "amount": float(row["amount"]),
-                })
+        text = "id,amount\nA1,120\nA2,85.5\nA3,99.9\n"
+        rows = list(csv.DictReader(io.StringIO(text)))
 
-        text = json.dumps(rows, ensure_ascii=False, indent=2)
-        Path("orders.json").write_text(text, encoding="utf-8")
+        top = max(rows, key=lambda r: float(r["amount"]))
+        print("金额最高的订单：", top["id"])
       `,
       explanation:
-        '手工 split(",") 无法处理带引号且内含逗号的 CSV 字段，必须使用 csv.DictReader 且传入 newline="" 与 encoding="utf-8-sig"（兼容 Excel BOM）；数值列必须显式转换为 float（或 Decimal 序列化）；导出 JSON 时加上 ensure_ascii=False 与 encoding="utf-8" 才能保证中文可读且跨平台无乱码。',
+        'csv 模块读到的所有值都是字符串，字符串按字符逐个比较：\'9\' 大于 \'8\' 又大于 \'1\'，所以 "99.9" > "85.5" > "120"，程序不报错却选出了 A3。在 key 中先 float() 转换，比较的才是数值大小，正确答案是 120 元的 A1。',
     },
     checklist: [
       { id: 'dictreader', text: '能用 DictReader 按列名读取 CSV 并转换数值类型' },

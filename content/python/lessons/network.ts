@@ -11,27 +11,34 @@ export const networkLessons: ILesson[] = [
     summary: '用 requests 发送 GET / POST 请求，传递查询参数、请求头与 JSON 请求体，检查状态码并解析 JSON 响应。',
     keyTakeaway:
       '每个请求都要设置 timeout，并在解析响应前调用 raise_for_status()；查询参数交给 params、请求体交给 json，不要手动拼接 URL 或序列化字符串。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '用 requests 调接口像给餐厅打电话下单：params 是按栏填好的点单规格（自动防口误编码），timeout 是“响 10 秒没人接就挂断”的底线，raise_for_status() 是先确认对方接单成功再拆餐盒，免得拆开一张 500 错误单还以为是菜。',
-      definition: 'requests 是 Python 最常用的同步 HTTP 客户端库：用 params 传递自动 URL 编码的查询参数，用 json 序列化请求体，通过 timeout 防止无限挂起，并用 raise_for_status() 在解析 JSON 前捕获 4xx/5xx 失败响应。',
+      analogy: '调用接口就像去银行柜台办业务：把填好的业务单（方法、地址和参数）递进窗口，柜员办好后递出回执（状态码）和结果。超时就是约定好“等十分钟还没办好就先离开”，而不是在柜台前无限期地等下去。',
+      definition: 'requests 用 get、post 发送 HTTP 请求：查询参数交给 params，JSON 请求体交给 json，每个请求都要设置 timeout；收到响应后先调用 raise_for_status() 检查状态码，再用 json() 解析响应体。requests 的所有异常都继承自 requests.RequestException。',
     },
-    keyTerms: ['py-term-dependency', 'py-term-dict', 'py-term-exception', 'py-term-with'],
+    keyTerms: ['py-term-http-request', 'py-term-status-code', 'py-term-timeout', 'py-term-json'],
     depthGuide: [
-      { topic: 'requests.get / post 必配三件套：params/json、timeout、raise_for_status()', depth: 'master', note: '线上脚本挂死与隐蔽解析报错的头号防线' },
-      { topic: '使用 requests.Session() 复用连接与公共请求头', depth: 'master', note: '多次请求同一服务时显著提速，并集中管理鉴权头' },
-      { topic: '区分 Timeout、ConnectionError 与 HTTPError 的捕获策略', depth: 'understand', note: '只对超时与 429/5xx 考虑重试，对 400/401 立即失败' },
-      { topic: '代理、证书验证、流式下载（stream=True）等参数', depth: 'lookup', note: '下载大文件或过内网代理时查阅 requests 文档' },
-      { topic: '对接第三方 REST API 并编写分页拉取与重试封装', depth: 'delegate', note: '把接口文档贴给 AI 生成客户端后，重点审查 timeout、密钥从环境变量读取与状态码检查' },
+      { topic: 'GET 带 params、POST 带 json 的写法', depth: 'master' },
+      { topic: '每个请求都设置 timeout，并调用 raise_for_status()', depth: 'master' },
+      { topic: '4xx 与 5xx 状态码分别意味着什么', depth: 'master' },
+      { topic: 'Session 复用连接，以及 GET 与 POST 在重试上的区别', depth: 'understand' },
+      { topic: '各接口的认证方式、分页参数与限流规则', depth: 'lookup', note: '以对应接口的官方文档为准' },
+      {
+        topic: '根据接口文档写出完整的调用代码',
+        depth: 'delegate',
+        note: '让 AI 写完后，逐个检查 timeout、raise_for_status 与异常处理是否齐全，并确认没有把密钥写进代码',
+      },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-csv-json', relation: 'HTTP API 的请求体与响应体绝大多数是 JSON，resp.json() 直接返回字典与列表' },
-        { lessonId: 'py-exceptions', relation: '网络请求充满不确定性，需要按具体异常类型捕获超时与错误状态码' },
+        { lessonId: 'py-exceptions', relation: '用 try / except 处理超时与错误状态码' },
+        { lessonId: 'py-csv-json', relation: '响应体是 JSON，解析后得到字典和列表' },
+        { lessonId: 'py-function-params', relation: 'params、json、timeout 都以关键字参数传入' },
       ],
       usedIn: [
-        { scenario: '阶段综合实战：调用开放天气接口并生成城市天气简报', caseId: 'py-case-weather-report' },
-        { scenario: '需要高并发调用大量接口时平滑切换到异步 httpx', lessonId: 'py-httpx' },
-        { scenario: '大模型 API 调用中的超时、指数退避重试与 Token 预算控制', lessonId: 'py-llm-api-resilience' },
+        { scenario: '阶段综合实战：批量查询多个城市的天气预报', caseId: 'py-case-weather-report' },
+        { scenario: '令牌从环境变量读取，不写进代码', lessonId: 'py-env-secrets' },
+        { scenario: '调用大模型接口时的超时、重试与限流', lessonId: 'py-llm-api-resilience' },
       ],
     },
     difficulty: 'beginner',
@@ -70,28 +77,40 @@ export const networkLessons: ILesson[] = [
             label: 'params + timeout + raise_for_status',
             kind: 'good',
             lineNotes: [
-              { line: 1, why: '导入第三方 HTTP 客户端库 requests（需先通过 uv add requests 安装）。', ifRemoved: '第 3 行报 NameError: name \'requests\' is not defined。' },
+              {
+                line: 1,
+                why: '导入第三方库 requests，需要先 uv add requests。',
+                ifRemoved: '第 3 行报 NameError: name \'requests\' is not defined。',
+              },
               {
                 line: 3,
                 endLine: 4,
-                why: '向基础接口路径发起 GET 请求，不手工往 URL 字符串里拼问号参数。',
-                ifRemoved: '整个请求调用语法断裂，后续 resp 也不存在。',
+                why: '向接口地址发送 GET 请求，返回值是响应对象 resp。',
+                ifRemoved: '剩下的参数行成了不完整的代码，运行前就报 SyntaxError。',
               },
               {
                 line: 5,
-                why: '把查询条件放进 params 字典，requests 自动对空格、中文与 & 做标准 URL 编码。',
-                ifRemoved: '无法传递搜索词与页码，或者手拼字符串时遇到 & 会截断参数。',
+                why: 'params 负责把查询参数编码后拼到 URL 上：空格、& 和中文都会被正确转义。',
+                ifRemoved: '请求不再带查询参数，服务器按默认条件返回数据，搜索词失效。',
               },
-              { line: 6, why: '显式声明期望服务端返回 JSON 格式，避免部分接口默认返回 HTML 页面。', ifRemoved: '部分双格式接口可能返回 HTML，导致后续 resp.json() 解析失败。' },
-              { line: 7, why: '强制设置 10 秒超时上限，防止对方服务器无响应时脚本永久卡死。', ifRemoved: 'requests 默认无超时，网络丢包或服务端挂起会让定时任务无限阻塞。' },
-              { line: 9, why: '先校验 HTTP 状态码，4xx/5xx 立刻抛 HTTPError，早暴露真因。', ifRemoved: '服务端返回 500 错误页时不会马上报错，而是拖到下一行报难以排查的 JSONDecodeError。' },
-              { line: 10, why: '把合法 JSON 响应体解析为 Python 字典。', ifRemoved: '第 12 行找不到 data，报 NameError。' },
               {
-                line: 11,
-                endLine: 12,
-                why: '打印最终编码后的完整 URL 与返回商品条数，方便核对请求是否符合预期。',
-                ifRemoved: '请求成功但看不到任何输出。',
+                line: 6,
+                why: '请求头告诉服务器希望返回 JSON 格式的数据。',
+                ifRemoved: '大多数接口照常返回 JSON；少数根据请求头决定返回格式的接口，可能改为返回网页或其他格式。',
               },
+              { line: 7, why: '连接和读取各最多等待 10 秒。', ifRemoved: '服务器不响应时，程序会一直卡在这一行，既不报错也不结束。' },
+              {
+                line: 9,
+                why: '状态码为 4xx 或 5xx 时立即抛出 HTTPError。',
+                ifRemoved: '服务器返回错误页面时，问题要拖到第 10 行解析 JSON 时才暴露，报出一个难以理解的解析错误。',
+              },
+              {
+                line: 10,
+                why: '把响应体解析成 Python 字典。',
+                ifRemoved: '第 12 行报 NameError: name \'data\' is not defined。',
+              },
+              { line: 11, why: '打印实际请求的完整 URL，可以看到编码后的查询参数。', ifRemoved: '少了一行输出，看不到参数是如何编码的。' },
+              { line: 12, why: '打印返回的商品数量。', ifRemoved: '少了最后一行输出。' },
             ],
             language: 'python',
             code: code`
@@ -172,49 +191,40 @@ export const networkLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请使用 Python requests.Session 编写一个调用第三方 JSON API 的客户端函数：1) API Token 必须从环境变量读取，严禁硬编码；2) 查询参数用 params、请求体用 json，禁止手拼 URL；3) 显式传入双超时 timeout=(3, 10) 并先调用 resp.raise_for_status()；4) 分别捕获 Timeout、HTTPError 与 ValueError（非 JSON 响应）并给出包含状态码与摘要的清晰报错。',
-      commonAiTraps: [
-        'AI 写的 requests.get(url) 示例十有八九漏传 timeout，放到定时任务或后台服务里遇到网络抖动就会永久卡死进程',
-        'AI 常直接写 resp = requests.get(f"{base}?q={kw}") 手拼参数且不调 raise_for_status()，参数含 & 或服务端返回 502 HTML 页时行为诡异',
-      ],
+      specPrompt: '请用 Python requests 调用 Open-Meteo 天气接口（https://api.open-meteo.com/v1/forecast），查询多个城市未来 3 天的最高气温。要求：1) 查询参数全部放进 params；2) 每个请求设置 timeout=(3, 10)；3) 解析前调用 raise_for_status()；4) 只对超时、连接错误和 429 / 5xx 最多重试 3 次，间隔 1、2 秒；5) 某个城市失败时记录原因并继续处理其他城市；6) 不使用任何密钥。',
+      commonAiTraps: ['AI 生成的 requests 调用几乎都漏掉 timeout，对方不响应时程序永远卡住', 'AI 用字符串拼接 URL 参数，或者对 4xx 错误也无限重试，甚至把 API 令牌直接写在代码里'],
       reviewChecklist: [
-        '检查每一处 requests.get / post / session.request 是否都显式传了 timeout',
-        '检查解析 resp.json() 前是否都调用了 resp.raise_for_status()',
-        '检查 Authorization / API Key 是否来自 os.environ 而非写死在源码字符串里',
+        '每一个 requests.get / post 是否都带了 timeout',
+        '解析 JSON 之前是否调用了 raise_for_status()，异常是否按需要分别处理',
+        '代码和日志里是否出现了密钥；重试是否有次数上限、是否排除了 4xx',
       ],
     },
     debugChallenge: {
-      title: '找出这段“查询天气并提交告警”脚本里的三个生产级隐患（卡死、URL 截断、明文密钥）',
+      title: '找出这段商品搜索代码里的三处隐患',
       language: 'python',
       buggyCode: code`
         import requests
 
-        API_KEY = "sk-live-secret-123456"
-
-        def search_city(query: str) -> list[dict]:
-            url = f"https://api.example.com/cities?q={query}&key={API_KEY}"
-            resp = requests.get(url)
-            return resp.json()["results"]
+        keyword = "机械键盘 & 静音"
+        resp = requests.get("https://api.example.com/products?q=" + keyword)
+        data = resp.json()
+        print(len(data["items"]))
       `,
-      hint: '1) 密钥直接写死在代码且放进 URL 里会带来什么安全风险？2) 如果 query 包含 "&admin=true" 会怎样？3) 如果接口卡住或返回 503 网页呢？',
+      hint: '关键字里的 & 会被服务器怎么理解？对方一直不响应会怎样？服务器返回 500 错误页时，resp.json() 会发生什么？',
       fixedCode: code`
-        import os
         import requests
 
-        def search_city(query: str) -> list[dict]:
-            api_key = os.environ["WEATHER_API_KEY"]
-            resp = requests.get(
-                "https://api.example.com/cities",
-                params={"q": query},
-                headers={"Authorization": f"Bearer {api_key}"},
-                timeout=(3, 10),
-            )
-            resp.raise_for_status()
-            return resp.json()["results"]
+        resp = requests.get(
+            "https://api.example.com/products",
+            params={"q": "机械键盘 & 静音"},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        print(len(data["items"]))
       `,
       explanation:
-        '原代码踩了三道红线：1) 密钥硬编码进源码且拼在 URL 查询串里（容易泄进 Git 仓库和服务器访问日志），应改用环境变量并通过 Authorization 请求头传递；2) 手拼 URL 参数不转义，输入含 & 或空格会破坏查询串，应交给 params 字典；3) 缺少 timeout 与 raise_for_status()，接口无响应会永久卡死，返回 503 网页时会抛莫名其妙的 JSONDecodeError。',
+        '三处隐患：1) 手动拼接 URL，关键字中的 & 被当作参数分隔符，服务器收到的搜索词被截断，空格和中文也没有编码，交给 params 才能正确编码；2) 没有 timeout，对方不响应时程序永远卡住；3) 没有检查状态码，服务器返回错误页时，问题会以一个难以理解的 JSON 解析错误的形式出现。修正后三个问题都在第一时间被处理。',
     },
     checklist: [
       { id: 'get-post', text: '能用 params 发送 GET 请求、用 json 发送 POST 请求' },

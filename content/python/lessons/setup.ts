@@ -268,24 +268,27 @@ export const setupLessons: ILesson[] = [
     summary: '区分交互式解释器（REPL）与脚本文件，学会在终端运行脚本、读懂报错信息（Traceback），并用断点暂停程序查看变量。',
     keyTakeaway:
       'REPL 用来试验一两行代码，正式逻辑写进 .py 文件；遇到报错先读 Traceback 的最后一行（异常类型与原因），再顺着最下面的行号回到出错的代码。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: 'REPL 像草稿纸，随手算一步立刻看到答案，用完就丢；.py 脚本像正式笔记，可以反复运行、保存和发给别人。Traceback 则是快递物流单，最后一行写着“在哪一站因为什么退件”。',
-      definition: '交互式解释器（REPL）逐条执行表达式并自动显示结果，适合短小试错；脚本文件通过 uv run file.py 执行，必须显式 print 才输出。出错时从 Traceback 最后一行向上排查，复杂问题用 breakpoint() 暂停检查变量。',
+      analogy: 'REPL 像计算器，按一下就出结果，适合随手试一试；脚本像写好的菜谱，可以反复照着做。程序出错时打印的 Traceback 像医院的检查报告：最后一行写着诊断结论，往上是一路检查的经过。',
+      definition: '交互式解释器（REPL）逐行执行并自动显示表达式的值；脚本是保存在 .py 文件中的完整程序，结果必须用 print 输出。程序出错时 Python 打印 Traceback，最后一行是异常类型和原因，最后一个 File 行是出错位置；breakpoint() 可以让程序暂停，逐行查看变量。',
     },
-    keyTerms: ['py-term-terminal', 'py-term-interpreter', 'py-term-traceback', 'py-term-exception'],
+    keyTerms: ['py-term-repl', 'py-term-traceback', 'py-term-breakpoint', 'py-term-terminal'],
     depthGuide: [
-      { topic: '用 uv run script.py 运行脚本与在 REPL 里快速试错', depth: 'master', note: '分清何时写脚本、何时开 REPL，知道脚本里必须 print 才有输出' },
-      { topic: '从最后一行倒着读懂 Traceback', depth: 'master', note: '先看异常类型和说明，再定位自己代码里的文件与行号' },
-      { topic: '用编辑器断点或 breakpoint() 查看中间变量', depth: 'understand', note: '告别满屏临时 print，学会在关键行停下来看真实状态' },
-      { topic: 'pdb 的全部单字母调试命令', depth: 'lookup', note: '先记住 p、n、c、q 四个，其余用到时在 pdb 里输入 help 查看' },
-      { topic: '遇到看不懂的第三方库长 Traceback', depth: 'delegate', note: '先找到最靠下的你自己项目的文件行号，再把报错上下文发给 AI 分析原因' },
+      { topic: '用 uv run 运行脚本、用 uv run python 打开 REPL', depth: 'master' },
+      { topic: '从最后一行读 Traceback，找到出错的文件和行号', depth: 'master', note: '以后每天都要用，必须熟练' },
+      { topic: '脚本里想看结果必须 print', depth: 'master' },
+      { topic: '语法错误为什么一行都不会执行', depth: 'understand' },
+      { topic: 'pdb 的全部命令', depth: 'lookup', note: '常用的 p、n、c、q 记住即可，其余用时查' },
+      { topic: '解释一大段陌生的报错', depth: 'delegate', note: '先自己读最后一行，再把完整 Traceback 交给 AI，对照它的解释核实' },
     ],
     connections: {
-      buildsOn: [{ lessonId: 'py-uv-venv', relation: '上一课搭好了项目和虚拟环境，本课在同一个环境里用 uv run 真正跑起并调试脚本' }],
+      buildsOn: [{ lessonId: 'py-uv-venv', relation: '在 uv 创建的项目里，用 uv run 运行脚本和 REPL，才能用到项目中安装的包' }],
       usedIn: [
-        { scenario: '在后续语法与数据结构课中，随时用 REPL 验证表达式行为', lessonId: 'py-variables-types' },
-        { scenario: '读懂未捕获异常打印的调用栈，决定在哪里捕获异常', lessonId: 'py-exceptions' },
-        { scenario: '阶段综合实战：在练习工作区编写并运行环境体检脚本', caseId: 'py-case-project-workspace' },
+        { scenario: '从下一课起，每个示例都写成脚本运行', lessonId: 'py-variables-types' },
+        { scenario: '读懂 Traceback 是处理异常的第一步', lessonId: 'py-exceptions' },
+        { scenario: '脚本所在的目录排在导入搜索路径的最前面，这解释了脚本为什么不能和库同名', lessonId: 'py-modules-imports' },
+        { scenario: '阶段综合实战：搭建练习工作区，并写一个环境体检脚本', caseId: 'py-case-project-workspace' },
       ],
     },
     difficulty: 'beginner',
@@ -350,20 +353,28 @@ export const setupLessons: ILesson[] = [
             lineNotes: [
               {
                 line: 1,
-                endLine: 2,
-                why: '定义求平均分的函数；当 values 为空列表时 len(values) 为 0，触发除零错误。',
-                ifRemoved: '第 5 行调用 average 时报 NameError: name \'average\' is not defined。',
+                why: '定义计算平均分的函数，values 是传进来的一组分数。',
+                ifRemoved: '第 2 行失去所属的函数，运行前就报 IndentationError: unexpected indent。',
+              },
+              {
+                line: 2,
+                why: '总和除以个数。传入空列表时 len(values) 为 0，这里就是 Traceback 最后一个 File 行指向的真正出错位置。',
+                ifRemoved: '函数没有了函数体，运行前就报 IndentationError：第 1 行的函数定义后面缺少缩进的代码块。',
               },
               {
                 line: 4,
-                endLine: 5,
-                why: '打印平均分的业务入口，它把列表转发给 average，成为调用栈的中间一环。',
-                ifRemoved: '第 7 行调用 report 时报 NameError。',
+                why: '定义打印报表的函数。它调用了 average，所以 Traceback 会先列出它，再列出 average。',
+                ifRemoved: '第 5 行被当成 average 的函数体（排在 return 之后，永远不会执行），第 7 行调用 report 时报 NameError: name \'report\' is not defined。',
+              },
+              {
+                line: 5,
+                why: '在 f-string 中调用 average 并保留一位小数。Traceback 中间那个 File 行指的就是这一行。',
+                ifRemoved: 'report 没有了函数体，运行前就报 IndentationError。',
               },
               {
                 line: 7,
-                why: '传入空列表 [] 故意复现报错，展示三层调用如何一步步记录进 Traceback。',
-                ifRemoved: '只定义函数不调用，运行脚本什么都不会发生，也看不到 Traceback。',
+                why: '用空列表调用 report，触发除以零。Traceback 从这一行开始记录调用经过。',
+                ifRemoved: '两个函数只定义不调用，程序什么也不输出，也不会报错。',
               },
             ],
             language: 'python',
@@ -455,41 +466,31 @@ export const setupLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请帮我排查这段 Python 脚本的运行报错（贴上完整 Traceback 与出错文件上下 15 行代码）：1) 先定位异常类型与最底层属于我项目的文件行号；2) 说明触发该错误的根因与输入边界条件；3) 给出最小可复现修复方案，并避免引入额外的全局 print 调试残留。',
+      specPrompt: '请帮我解释下面这段 Python 报错。我的运行方式是：在项目目录中执行 uv run report.py，Python 3.12 以上。请按三步回答：1) 最后一行的异常类型和原因是什么意思；2) 出错的是哪个文件的哪一行，它是被谁调用的；3) 给出最小的修改，并说明为什么这样改。不要重写整个文件，也不要引入新的第三方库。',
       commonAiTraps: [
-        '只把 Traceback 的第一行或最后一行发给 AI，AI 猜错调用路径并胡乱修改无关函数',
-        'AI 常建议加大量 try/except Exception: pass 来“消除报错”，反而把真正的数据边界 Bug 藏了起来',
+        'AI 看到 ModuleNotFoundError 就建议 pip install，却忽略了真正原因：没有用 uv run 运行、包装在了别的环境里，或者脚本与库同名',
+        'AI 常只修改报错的那一行（例如给除法加 if 判断），却没有追问空列表从哪里来、上游是否本就不该传入空数据',
       ],
-      reviewChecklist: [
-        '先自己读 Traceback 最后一行异常名与最靠下的自家代码行号，再决定是否请 AI 协助',
-        '确认排查完后已删除临时插入的 breakpoint() 与调试 print()',
-        '确认当前脚本文件名没有与标准库或第三方库（如 json.py、requests.py）重名',
-      ],
+      reviewChecklist: ['AI 的解释是否和 Traceback 最后一行的异常类型一致', '修改是否落在最后一个 File 行指出的位置，或明确解释了为什么要改调用方', '修改后是否用同样的命令重新运行并确认不再报错'],
     },
     debugChallenge: {
-      title: '找出这段脚本为什么“明明运行了却没有任何输出”，以及隐藏的除零报错风险',
+      title: '为什么这个从 REPL 搬到脚本里的计算，运行后什么也没打印',
       language: 'python',
       buggyCode: code`
-        def calc_avg(scores):
-            total = sum(scores)
-            total / len(scores)
-
-        result = calc_avg([80, 90, 100])
-        result
+        prices = [59.9, 128.0, 35.5]
+        total = sum(prices)
+        total
+        round(total * 0.9, 2)
       `,
-      hint: '1) 脚本里裸写表达式会打印吗？2) 函数里算完 total / len(scores) 忘了写什么关键字？空列表怎么办？',
+      hint: '同样的四行在 REPL 里会显示两个数字。REPL 比脚本多做了哪一步？',
       fixedCode: code`
-        def calc_avg(scores):
-            if not scores:
-                return 0.0
-            return sum(scores) / len(scores)
-
-        result = calc_avg([80, 90, 100])
-        print(f"平均分：{result:.1f}")
+        prices = [59.9, 128.0, 35.5]
+        total = sum(prices)
+        print(total)
+        print(round(total * 0.9, 2))
       `,
       explanation:
-        '在 .py 脚本中，裸写的表达式（第 3 行与第 6 行）不会像 REPL 那样自动回显；函数缺少 return 导致 result 恒为 None；此外增加空列表保护可以防止传入 [] 时触发 ZeroDivisionError。',
+        'REPL 的 P（Print）会自动显示每个表达式的值，脚本没有这一步：第 3、4 行算出了结果，却没有任何代码把它显示出来，于是运行后一片空白。从 REPL 转到脚本时，所有想看的值都要用 print() 输出。',
     },
     checklist: [
       { id: 'repl-vs-script', text: '能说出 REPL 与脚本文件各自适合的场景' },

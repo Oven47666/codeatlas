@@ -11,27 +11,30 @@ export const functionsLessons: ILesson[] = [
     summary: '用 def 把一段逻辑封装成函数：参数是输入，return 是输出，文档字符串说明函数做什么。',
     keyTakeaway:
       '一个函数只做一件事：输入通过参数传入，结果通过 return 返回，而不是读写全局变量或直接 print；没有 return 语句的函数返回 None。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '函数像一台标清进料口和出料口的榨汁机：塞进苹果（参数），机器按固定工序榨完吐出果汁（return 返回值）；只把屏幕亮一下给你看（print）却不吐果汁，下一道工序根本接不到料。',
-      definition: '用 def 定义的可复用代码块：参数接收输入，return 把计算结果交回给调用方，docstring 记录职责说明；未执行 return 时默认返回 None。',
+      analogy: '函数像一台榨汁机：放进水果（参数），按下开关，接住流出来的果汁（返回值）。同一台机器可以反复使用；机器只把果汁展示一下而不倒给你（只 print 不 return），你就没法把它端走继续用。',
+      definition: '用 def 定义函数，参数是输入，return 把结果交还给调用方并结束函数；没有执行到 return 的函数返回 None。函数内部赋值的变量是局部变量，只在本次调用中存在；数据应通过参数传入、通过返回值传出，而不是读写全局变量。',
     },
-    keyTerms: ['py-term-function', 'py-term-variable', 'py-term-type', 'py-term-indent'],
+    keyTerms: ['py-term-function', 'py-term-parameter', 'py-term-return', 'py-term-local-variable'],
     depthGuide: [
-      { topic: 'def 定义函数、参数输入与 return 返回值', depth: 'master', note: '彻底区分 return 与 print，养成函数只算不乱打印的习惯' },
-      { topic: '用元组一次返回多个值并在调用处解包', depth: 'master', note: '返回值超过 3 个时改用字典或 dataclass' },
-      { topic: '顺手加基础类型标注与 3 行 assert 自检', depth: 'understand', note: '给参数和返回值写明预期类型，写完函数立刻测一遍边界' },
-      { topic: 'docstring 的 Google / NumPy 风格细节', depth: 'lookup', note: '团队项目需要生成文档时按规范查阅' },
-      { topic: '把一段 80 行的杂糅脚本拆分成职责单一的小函数', depth: 'delegate', note: '先让 AI 列出拟拆分的函数签名与输入输出，确认后再改写并跑测试核对' },
+      { topic: 'def、参数、return 写出一个完整的函数', depth: 'master' },
+      { topic: 'return 与 print 的区别', depth: 'master', note: '“函数里只 print”是最常见的错误' },
+      { topic: '数据用参数传入、结果用返回值传出', depth: 'master' },
+      { topic: '函数也是对象，可以赋值、作为参数传递', depth: 'understand' },
+      { topic: 'global、nonlocal 关键字', depth: 'lookup', note: '读别人的代码时认得即可，自己尽量不用' },
+      { topic: '把一段很长的脚本拆成多个函数', depth: 'delegate', note: '让 AI 拆分后，检查每个函数是否只做一件事、是否还在读写全局变量' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-control-flow', relation: '函数内部由条件判断与循环组成，把一段零散逻辑封装成可重复调用的单元' },
-        { lessonId: 'py-list-tuple', relation: '函数多返回值本质上是返回元组，调用方用解包语法接收' },
+        { lessonId: 'py-control-flow', relation: '函数体里照样用 if 和 for' },
+        { lessonId: 'py-list-tuple', relation: '用元组一次返回多个值' },
       ],
       usedIn: [
-        { scenario: '进阶设计默认参数、关键字参数与 *args / **kwargs', lessonId: 'py-function-params' },
-        { scenario: '把多个通用函数放进独立模块按需导入', lessonId: 'py-modules-imports' },
-        { scenario: '阶段综合实战：把满减、税费与运费拆分成独立计价函数', caseId: 'py-case-checkout-calculator' },
+        { scenario: '默认值、关键字参数与可变参数让函数更灵活', lessonId: 'py-function-params' },
+        { scenario: '把函数放进模块，供多个脚本复用', lessonId: 'py-modules-imports' },
+        { scenario: '用 assert 和 pytest 验证函数的输入输出', lessonId: 'py-minimal-verification' },
+        { scenario: '阶段综合实战：每条计价规则写成一个函数', caseId: 'py-case-checkout-calculator' },
       ],
     },
     difficulty: 'beginner',
@@ -69,12 +72,28 @@ export const functionsLessons: ILesson[] = [
             label: 'return 结果',
             kind: 'good',
             lineNotes: [
-              { line: 1, why: '定义函数名与参数：prices 是必填项，discount 带默认值 0.9（不传时按九折算）。', ifRemoved: '第 2–3 行失去所属的 def 报 IndentationError，第 5 行报 NameError。' },
-              { line: 2, why: '首行三引号文档字符串（docstring）说明函数职责，编辑器悬停与 help() 会直接显示它。', ifRemoved: '不影响计算，但第 7 行 total_price.__doc__ 会打印 None。' },
-              { line: 3, why: '把计算结果用 return 交回给调用方，而不是在函数内部 print。', ifRemoved: '函数没有返回值，result 变成 None，第 6 行比较 None > 100 会直接抛 TypeError。' },
-              { line: 5, why: '调用函数并用 result 接住返回值，此时不传 discount 自动使用 0.9。', ifRemoved: '第 6 行找不到 result，报 NameError。' },
-              { line: 6, why: '因为拿到了真实数值，调用方既能打印也能继续参与 > 100 等业务比较。', ifRemoved: '看不到折后总价与比较结果。' },
-              { line: 7, why: '读取 __doc__ 验证文档字符串已绑定在函数对象上。', ifRemoved: '少打印一行文档说明。' },
+              {
+                line: 1,
+                why: '定义函数：prices 是价格列表，discount 有默认值 0.9，调用时可以不传。',
+                ifRemoved: '后面缩进的两行失去所属的函数，运行前就报 IndentationError: unexpected indent。',
+              },
+              {
+                line: 2,
+                why: '文档字符串说明函数做什么，help(total_price) 和第 7 行的 __doc__ 都会显示它。',
+                ifRemoved: '函数照常计算，但第 7 行打印出 None。',
+              },
+              {
+                line: 3,
+                why: '把计算结果 return 给调用方，调用方才能继续比较、保存或计算。',
+                ifRemoved: '函数没有返回值，result 是 None，第 6 行报 TypeError：None 不能和 100 比较大小。',
+              },
+              {
+                line: 5,
+                why: '调用函数并用变量接住返回值。只传了 prices，discount 取默认值 0.9。',
+                ifRemoved: '第 6 行报 NameError: name \'result\' is not defined。',
+              },
+              { line: 6, why: '返回值是一个普通的数字，可以继续参与比较。', ifRemoved: '少了第一行输出。' },
+              { line: 7, why: '读取函数的文档字符串。', ifRemoved: '少了第二行输出。' },
             ],
             language: 'python',
             code: code`
@@ -166,45 +185,35 @@ export const functionsLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请将以下计价规则封装成纯函数（无全局状态、不在函数内直接 print）：1) 明确写出每个参数与返回值的 Python 类型标注；2) 附一句简明 docstring 说明输入单位与舍入规则；3) 遇到非法输入（如负价、空必需字段）主动 raise ValueError；4) 在函数末尾给出 3 条 assert 边界校验用例。',
+      specPrompt: '请写一个 Python 函数 total_price(prices: list[float], discount: float = 1.0) -> float：返回折后总价并保留两位小数；discount 不在 0 到 1 之间时抛出 ValueError。要求：函数内部不 print、不读写全局变量，只通过参数接收数据、通过 return 返回结果；写一句文档字符串；最后给出 3 行 assert，覆盖正常值、空列表和 discount=1.0。',
       commonAiTraps: [
-        'AI 常把展示层的 print() 与业务计算混在同一个函数里，甚至依赖函数外的全局变量导致无法复测',
-        'AI 写分支判断时偶尔漏写末尾的 return，导致某些输入悄悄返回 None 而在下游很远处才抛 TypeError',
+        'AI 在函数里直接 print 结果而不 return，调用方拿到 None，后续计算报 TypeError',
+        'AI 在函数里读取或修改全局变量（如全局的 total、config），同一个调用在不同时刻结果不同',
       ],
-      reviewChecklist: [
-        '确认函数所有条件分支都有显式且类型一致的 return（不会意外落空返回 None）',
-        '确认函数只依赖参数输入，没有悄悄读取或修改模块级全局变量',
-        '确认函数名使用清晰动词短语且只做一件事，没有把计算和打印绑死',
-      ],
+      reviewChecklist: ['检查每条执行路径是否都有 return，不该返回 None 的地方有没有漏掉', '检查函数是否只依赖参数，没有读写全局变量', '检查是否用 assert 跑过正常值和空输入'],
     },
     debugChallenge: {
-      title: '找出这段分段运费函数为什么在金额为 50 元时让下游加法崩溃',
+      title: '为什么“价格加税”的计算报了 TypeError',
       language: 'python',
       buggyCode: code`
-        def shipping_fee(amount: float) -> float:
-            if amount >= 99:
-                return 0.0
-            elif amount > 0:
-                print(8.0)
-            else:
-                return 0.0
+        def tax(amount):
+            print(round(amount * 0.06, 2))
 
-        total = 50.0 + shipping_fee(50.0)
-        print(total)
+        price = 100
+        total = price + tax(price)
+        print("含税价：", total)
       `,
-      hint: '当 amount = 50.0 走进 elif 分支时，函数执行了 print(8.0)，那它真正 return 了什么给调用方？',
+      hint: 'tax(price) 运行时确实在屏幕上显示了 6.0，但这个值交给调用方了吗？',
       fixedCode: code`
-        def shipping_fee(amount: float) -> float:
-            if amount >= 99 or amount <= 0:
-                return 0.0
-            return 8.0
+        def tax(amount):
+            return round(amount * 0.06, 2)
 
-        total = 50.0 + shipping_fee(50.0)
-        print(total)
+        price = 100
+        total = price + tax(price)
+        print("含税价：", total)
       `,
       explanation:
-        'elif 分支误把 return 8.0 写成了 print(8.0)，函数执行完毕没有遇到 return 便隐式返回 None，外层计算 50.0 + None 时直接抛出 TypeError: unsupported operand type(s) for +: \'float\' and \'NoneType\'。',
+        'print 只是把值显示给人看，函数并没有把它交还给调用方；没有 return 的函数返回 None，于是 100 + None 报 TypeError: unsupported operand type(s) for +: \'int\' and \'NoneType\'。函数负责计算并 return，打印交给最外层的调用代码。',
     },
     checklist: [
       { id: 'define-func', text: '能写出带参数、返回值与文档字符串的函数' },
@@ -222,27 +231,30 @@ export const functionsLessons: ILesson[] = [
     summary: '位置参数、关键字参数、默认参数、可变参数 *args 与 **kwargs，以及仅限关键字参数：让函数接口灵活又不易误用。',
     keyTakeaway:
       '默认值在函数定义时只计算一次，不能用列表、字典等可变对象作默认值；布尔开关之类的参数放在 * 之后，强制调用方写出参数名。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '函数参数像咖啡点单：位置参数按固定顺序报“美式、大杯”，关键字参数显式点名“糖=少糖、冰=去冰”；而写 def f(items=[]) 就像所有顾客共用同一个公用杯子，上一位加的糖会一直留在杯里。',
-      definition: 'Python 函数支持位置参数、关键字参数、默认值、收集多余位置参数的 *args（元组）与收集关键字参数的 **kwargs（字典），以及用 * 分隔的仅限关键字参数；可变默认值必须用 None 哨兵替代。',
+      analogy: '默认参数像奶茶店的“默认七分糖”，不说就按默认做；关键字参数像在订单上写明“甜度：三分糖”，不会被店员听错位置；*args 和 **kwargs 像一个敞口的收纳箱，客人带来几件行李都能装下。',
+      definition: '参数可以有默认值；调用时可以按位置或按名字传入；定义中单独的 * 之后的参数只能按名字传入。*args 收集多余的位置参数为元组，**kwargs 收集多余的关键字参数为字典。默认值在 def 执行时只计算一次，因此不能用可变对象作默认值。',
     },
-    keyTerms: ['py-term-function', 'py-term-list', 'py-term-dict', 'py-term-bool'],
+    keyTerms: ['py-term-default-argument', 'py-term-keyword-argument', 'py-term-args-kwargs'],
     depthGuide: [
-      { topic: '用 None 哨兵避免可变默认参数（[] / {}）串数据', depth: 'master', note: 'Python 高频面试与线上事故源头，看到 def f(x=[]) 必须立刻警觉' },
-      { topic: '关键字参数调用与用 * 定义仅限关键字参数', depth: 'master', note: '多布尔开关或同类型参数必用，防止传反顺序' },
-      { topic: '*args 与 **kwargs 在定义处打包与在调用处解包的含义', depth: 'understand', note: '读懂装饰器与第三方库文档签名（如 requests.get）的基础' },
-      { topic: '仅限位置参数（/）与 inspect.signature', depth: 'lookup', note: '阅读标准库或写底层框架时再查阅' },
-      { topic: '给遗留的多参数函数重构更清晰的参数签名', depth: 'delegate', note: '让 AI 提出带 * 关键字约束的新签名，并确认兼容所有现有调用点' },
+      { topic: '可变默认参数的陷阱与 None 哨兵写法', depth: 'master', note: 'Python 最经典的陷阱之一' },
+      { topic: '用关键字参数调用含义不明显的参数', depth: 'master' },
+      { topic: '读懂三种参数报错：missing、unexpected keyword、multiple values', depth: 'master' },
+      { topic: '*args 与 **kwargs 分别收集成元组和字典', depth: 'understand' },
+      { topic: '仅限位置参数 /', depth: 'lookup', note: '读标准库文档时认得即可' },
+      { topic: '为参数很多的函数设计接口', depth: 'delegate', note: '让 AI 设计后，检查布尔开关是否都放在了 * 之后' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-functions', relation: '上一课学会了基础参数与 return，本课把函数接口设计得更灵活、更防呆' },
-        { lessonId: 'py-dict-set', relation: '**kwargs 收集成字典，**mapping 解包也直接作用在字典上' },
+        { lessonId: 'py-functions', relation: '在函数定义与调用的基础上扩展参数的写法' },
+        { lessonId: 'py-list-tuple', relation: '*args 把多余的位置参数收集成元组' },
+        { lessonId: 'py-dict-set', relation: '**kwargs 把多余的关键字参数收集成字典' },
       ],
       usedIn: [
-        { scenario: '阶段综合实战：给结账计算器设计带默认税率与仅限关键字折扣参数的函数签名', caseId: 'py-case-checkout-calculator' },
-        { scenario: '理解 requests.get(url, params=..., timeout=...) 等第三方库的可选关键字参数', lessonId: 'py-requests-api' },
-        { scenario: '编写接收任意参数转发的通用装饰器', lessonId: 'py-decorators' },
+        { scenario: '阶段综合实战：用仅限关键字参数防止把会员标记传错位置', caseId: 'py-case-checkout-calculator' },
+        { scenario: 'requests.get 的 params、timeout 都以关键字参数传入', lessonId: 'py-requests-api' },
+        { scenario: 'dataclass 的 field(default_factory=list) 解决的正是可变默认值问题', lessonId: 'py-dataclasses' },
       ],
     },
     difficulty: 'beginner',
@@ -280,19 +292,6 @@ export const functionsLessons: ILesson[] = [
             id: 'good',
             label: 'tags=None',
             kind: 'good',
-            lineNotes: [
-              { line: 1, why: '用不可变的 None 当哨兵默认值，避免列表在 def 定义时只创建一次被反复共享。', ifRemoved: '下面函数体失去所属的 def 报 IndentationError，后续调用报 NameError。' },
-              {
-                line: 2,
-                endLine: 3,
-                why: '每次未传 tags 时都在函数调用现场新建一个干净的空列表，互相彻底隔离。',
-                ifRemoved: '第 4 行在 None 上调用 .append() 会直接抛 AttributeError。',
-              },
-              { line: 4, why: '把本次传入的标签追加进当前独立的列表。', ifRemoved: '函数永远返回空列表 []，漏掉传入的标签。' },
-              { line: 5, why: '返回更新后的标签列表给调用方。', ifRemoved: '函数隐式返回 None，下面两行都打印 None。' },
-              { line: 7, why: '第一次调用未传 tags，得到独立列表 [\'新品\']。', ifRemoved: '看不到第一次调用结果。' },
-              { line: 8, why: '第二次调用再次新建列表，只包含 [\'促销\']，证明两次调用完全没有串数据。', ifRemoved: '无法直观对比两次调用是否相互污染。' },
-            ],
             language: 'python',
             code: code`
               def add_tag(tag, tags=None):
@@ -319,6 +318,30 @@ export const functionsLessons: ILesson[] = [
             id: 'main',
             label: 'log.py',
             kind: 'neutral',
+            lineNotes: [
+              {
+                line: 1,
+                why: 'message 必填；*values 收集多余的位置参数；写在它后面的 level 只能用关键字传入；**context 收集其余的关键字参数。',
+                ifRemoved: '函数体失去所属的 def，运行前就报 IndentationError: unexpected indent。',
+              },
+              {
+                line: 2,
+                why: '把级别、消息和所有附加值拼成列表；*map(str, values) 把元组里的每个值转成字符串后逐个展开。',
+                ifRemoved: '第 3 行的 parts += 找不到这个局部变量，报 UnboundLocalError。',
+              },
+              {
+                line: 3,
+                why: '把 context 字典的每一项写成“键=值”，追加到列表末尾。',
+                ifRemoved: '输出中不再有 user=ada、city=上海、sku=K-01 这些附加字段。',
+              },
+              { line: 4, why: '用空格把各部分连接成一行打印。', ifRemoved: '函数照常执行，但什么也不打印。' },
+              {
+                line: 6,
+                why: '两个多余的位置参数进入 values，user 和 city 进入 context，level 取默认值 INFO。',
+                ifRemoved: '少了第一行日志。',
+              },
+              { line: 7, why: 'level 用关键字传入，覆盖默认值；sku 进入 context。', ifRemoved: '少了第二行日志。' },
+            ],
             language: 'python',
             filename: 'log.py',
             code: code`
@@ -358,48 +381,43 @@ export const functionsLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请为这个多选项 Python 函数重新设计参数签名：1) 严禁把 []、{}、set() 或 datetime.now() 写成参数默认值，一律用 None 哨兵在函数体内初始化；2) 超过 2 个以上的同类型参数或布尔开关（如 dry_run、include_tax）必须放在 * 之后设为仅限关键字参数；3) 不要为了省事滥用 **kwargs 掩盖真实支持的参数名。',
+      specPrompt: '请设计一个 Python 函数 export_report(path, rows, *, overwrite=False, encoding="utf-8", columns=None)：overwrite 与 encoding 必须以关键字传入；columns 为 None 时使用 rows 第一行的全部键，不能用 [] 或 {} 作默认值；参数校验失败时抛出带说明的 ValueError。请附上一个按位置传入 True 时报 TypeError 的示例。',
       commonAiTraps: [
-        'AI 生成缓存、日志或收集函数时常写出 def collect(item, buf=[]) 或 def record(msg, at=datetime.now())，导致跨次调用串数据或时间戳冻死在启动那一秒',
-        'AI 喜欢用 **kwargs 吞下所有参数，调用方拼错参数名（如 discont=0.8）时被静默忽略毫不报错',
+        'AI 写出 def f(items=[]) 或 def f(cache={})，多次调用之间悄悄共享并累积数据',
+        'AI 为了“灵活”给函数加上 **kwargs，参数名拼错也不会报错，值被静默忽略',
       ],
       reviewChecklist: [
-        '扫描所有 def 语句的默认值，确认没有出现 []、{}、set() 或函数调用（如 now()）',
-        '确认布尔开关与容易混淆的同类型可选参数位于 * 之后强制关键字传参',
-        '确认没有无理由地用 **kwargs 吞掉拼错的参数名',
+        '检查默认值里是否出现 []、{}、set() 或 datetime.now()',
+        '检查布尔开关和容易混淆的参数是否放在了 * 之后',
+        '检查 **kwargs 是否真有必要，拼错的参数名会不会被悄悄吞掉',
       ],
     },
     debugChallenge: {
-      title: '找出这段订单草稿构造函数为什么会把上一位顾客的赠品和旧时间戳带给下一位顾客',
+      title: '找出为什么下午的批次里混进了上午的订单',
       language: 'python',
       buggyCode: code`
-        from datetime import datetime
+        def add_order(order_id, batch=[]):
+            batch.append(order_id)
+            return batch
 
-        def create_draft(user: str, items=[], created_at=datetime.now()) -> dict:
-            items.append("欢迎贴纸")
-            return {"user": user, "items": items, "created_at": created_at}
-
-        d1 = create_draft("张三")
-        d2 = create_draft("李四")
-        print(d2["items"])
+        morning = add_order("A1")
+        afternoon = add_order("B1")
+        print(morning, afternoon)
       `,
-      hint: 'Python 中函数默认参数表达式在什么时候求值？调用两次 create_draft 时，items 和 created_at 是重新算的还是共用的？',
+      hint: '默认值 [] 是在什么时候创建的？两次调用用的是不是同一个列表？',
       fixedCode: code`
-        from datetime import datetime
+        def add_order(order_id, batch=None):
+            if batch is None:
+                batch = []
+            batch.append(order_id)
+            return batch
 
-        def create_draft(user: str, *, items: list[str] | None = None, created_at: datetime | None = None) -> dict:
-            draft_items = [] if items is None else list(items)
-            draft_items.append("欢迎贴纸")
-            ts = datetime.now() if created_at is None else created_at
-            return {"user": user, "items": draft_items, "created_at": ts}
-
-        d1 = create_draft("张三")
-        d2 = create_draft("李四")
-        print(d2["items"])
+        morning = add_order("A1")
+        afternoon = add_order("B1")
+        print(morning, afternoon)
       `,
       explanation:
-        '默认参数在 def 执行定义时仅求值一次：items=[] 会让 d1 和 d2 共享同一个列表，导致李四的清单里出现两张“欢迎贴纸”；created_at=datetime.now() 则会把所有草稿的创建时间锁死在模块加载的那一瞬间。改用 None 哨兵并在函数体内初始化（同时复制外部传入的列表避免误改）即可根治。',
+        '默认值只在 def 执行时计算一次，两次调用拿到的是同一个列表：第二次调用往里追加了 B1，morning 和 afternoon 指向同一个对象，打印出来都是 [\'A1\', \'B1\']。用 None 作为“没有传值”的标记，在函数体内每次新建列表，两次调用才各自独立。',
     },
     checklist: [
       { id: 'mutable-default', text: '能解释可变默认参数的问题并写出 None 哨兵写法' },
@@ -417,27 +435,30 @@ export const functionsLessons: ILesson[] = [
     summary: '一个 .py 文件就是一个模块，带 __init__.py 的目录是包；理解 import 的几种写法，用 if __name__ == "__main__" 区分被导入与直接运行。',
     keyTakeaway:
       '模块在第一次被导入时执行一次顶层代码；可复用的函数放进模块，只在直接运行时才执行的代码放进 if __name__ == "__main__": 块。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '一个 .py 文件像抽屉里的一个零件盒（模块），带 __init__.py 的文件夹像一整层工具柜（包）；if __name__ == "__main__" 像盒底的“演示按钮”，只有你直接拿这个盒子通电测试时才响，被别人借零件（import）时保持安静。',
-      definition: 'Python 按文件组织模块、按目录组织包，通过 import / from ... import 引入并缓存到 sys.modules；直接运行时模块 __name__ 为 "__main__"，被导入时为模块名本身。',
+      analogy: '模块像工具箱里的一个抽屉，同类的工具放在一起，需要时拉开这一格取用；包像一整个工具柜，把相关的抽屉收在一起。if __name__ == "__main__" 像抽屉上的“仅供展示”标签：自己打开时演示一遍，被别人借用时就不演示了。',
+      definition: '每个 .py 文件都是一个模块，用 import 导入后可以使用其中的函数和变量；模块的顶层代码只在第一次导入时执行一次。包含 __init__.py 的文件夹是包。直接运行一个文件时，它的 __name__ 是 "__main__"，被导入时则是模块名。',
     },
-    keyTerms: ['py-term-function', 'py-term-path', 'py-term-venv', 'py-term-dependency'],
+    keyTerms: ['py-term-module', 'py-term-package', 'py-term-stdlib'],
     depthGuide: [
-      { topic: 'import x、from x import y 与 import x as z 的选用与命名空间意识', depth: 'master', note: '绝不写 from x import *，保持名字来源一目了然' },
-      { topic: 'if __name__ == "__main__": 守卫的作用与写法', depth: 'master', note: '防止模块被别人 import 或被 pytest 加载时意外触发顶层业务脚本' },
-      { topic: 'src/ 包目录布局与相对/绝对导入', depth: 'understand', note: '理解为什么包目录用下划线而项目名可用连字符' },
-      { topic: 'sys.path 搜索顺序与 __all__ 导出列表', depth: 'lookup', note: '排查 ModuleNotFoundError 时按需查阅' },
-      { topic: '把单文件 300 行脚本按职责拆成多模块包结构', depth: 'delegate', note: '先让 AI 画出文件职责与依赖方向图，确认无循环导入后再动手移动代码' },
+      { topic: 'import x、from x import y、import x as z 的用法', depth: 'master' },
+      { topic: 'if __name__ == "__main__": 的作用', depth: 'master' },
+      { topic: '读懂 ModuleNotFoundError 与 ImportError 的常见原因', depth: 'master' },
+      { topic: 'sys.path 的查找顺序与 sys.modules 缓存', depth: 'understand' },
+      { topic: '相对导入与 python -m 的写法', depth: 'lookup' },
+      { topic: '把一个大脚本拆成多个模块组成的包', depth: 'delegate', note: '让 AI 拆分后，检查有没有循环导入，以及是否还能用 uv run 正常运行' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-functions', relation: '上一阶段学会了写单个函数，本课把一组相关函数拆进独立文件以便复用和测试' },
-        { lessonId: 'py-first-script', relation: '避免新建模块与标准库重名导致导入遮蔽' },
+        { lessonId: 'py-functions', relation: '模块里放的主要是函数' },
+        { lessonId: 'py-first-script', relation: '运行的脚本所在的目录排在导入搜索路径的最前面' },
       ],
       usedIn: [
-        { scenario: '在独立的 test_*.py 文件中 import 业务模块并运行 pytest', lessonId: 'py-minimal-verification' },
-        { scenario: '阶段综合实战：把结账规则拆分成计价模块与命令行入口两个文件', caseId: 'py-case-checkout-calculator' },
-        { scenario: '理解 uv 项目依赖与 pyproject.toml 如何配置 src 包路径', lessonId: 'py-dependency-management' },
+        { scenario: 'pytest 通过导入模块来测试其中的函数', lessonId: 'py-minimal-verification' },
+        { scenario: 'from pathlib import Path 就是从标准库导入', lessonId: 'py-pathlib-files' },
+        { scenario: '阶段综合实战：把计价函数放进 checkout.py 模块', caseId: 'py-case-checkout-calculator' },
+        { scenario: '第三方包的安装、版本与锁定', lessonId: 'py-dependency-management' },
       ],
     },
     difficulty: 'beginner',
@@ -460,23 +481,31 @@ export const functionsLessons: ILesson[] = [
             label: 'pricing.py',
             kind: 'neutral',
             lineNotes: [
-              { line: 1, why: '模块级文档字符串说明整个文件的职责，位于文件最顶部。', ifRemoved: '不影响运行，但 help(pricing) 少了模块简介。' },
-              { line: 3, why: '用全大写命名模块级常量税率，方便同模块函数及外部导入方共享。', ifRemoved: '第 7 行引用 TAX_RATE 时报 NameError。' },
               {
-                line: 6,
-                endLine: 7,
-                why: '定义对外提供的纯函数 with_tax，把计价规则与外部调用解耦。',
-                ifRemoved: '第 12 行自测与其他模块导入 with_tax 时都会失败。',
+                line: 1,
+                why: '模块的文档字符串，说明这个模块提供什么；导入后可以用 pricing.__doc__ 查看。',
+                ifRemoved: '程序照常运行，只是模块少了说明。',
               },
               {
+                line: 3,
+                why: '模块级常量，名字全大写表示不应修改；其他模块可以 from pricing import TAX_RATE。',
+                ifRemoved: '调用 with_tax 时报 NameError: name \'TAX_RATE\' is not defined。',
+              },
+              {
+                line: 6,
+                why: '定义供其他模块导入使用的函数。',
+                ifRemoved: '第 7 行失去所属的函数，运行前就报 IndentationError: unexpected indent。',
+              },
+              { line: 7, why: '计算含税价并保留两位小数。', ifRemoved: '函数没有了函数体，运行前就报 IndentationError。' },
+              {
                 line: 10,
-                why: '入口守卫：只有直接运行 pricing.py 时 __name__ 才等于 "__main__"，被 main.py 或 pytest 导入时条件为假。',
-                ifRemoved: '每次其他文件 import pricing 时都会意外打印自测输出（甚至误执行发请求/写文件等副作用）。',
+                why: '直接运行 pricing.py 时 __name__ 等于 "__main__"；被 main.py 导入时它等于 "pricing"，这一块会被跳过。',
+                ifRemoved: '下面的自测代码被当成 with_tax 中 return 之后的代码，永远不会执行，直接运行也看不到自测结果。',
               },
               {
                 line: 12,
-                why: '直接运行本文件时执行快速自测，验证函数输出 106.0。',
-                ifRemoved: '第 10 行 if 块缺少语句会直接报 IndentationError。',
+                why: '自测：直接运行时打印 with_tax(100) 的结果 106.0。',
+                ifRemoved: 'if 语句没有了代码块，运行前就报 IndentationError。',
               },
             ],
             language: 'python',
@@ -601,47 +630,48 @@ export const functionsLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请将以下单文件 Python 脚本拆分为“核心计算模块 + 命令行入口”两个文件：1) 严禁使用 from ... import * 与手工篡改 sys.path.append；2) 所有入口执行与演示逻辑必须放在 if __name__ == "__main__": 块内，确保模块可被 pytest 无副作用导入；3) 保持单向依赖，避免任何循环导入。',
+      specPrompt: '请把下面这个 300 行的脚本整理成一个包：包名 order_tool，放在 src/ 布局下，按“读取数据 / 计算 / 输出报表”拆成三个模块，入口放在 cli.py 的 if __name__ == "__main__": 中。要求：一律使用绝对导入；不使用 from x import *；模块之间不能循环导入；给出新的目录结构和每个文件的内容。',
       commonAiTraps: [
-        'AI 遇到导入路径问题时常随手插入 sys.path.append("..") 硬改搜索路径，导致脚本换个工作目录执行立刻失效',
-        'AI 常把读文件、请求网络或打印演示代码直接写在模块顶层，一运行 pytest 导入测试就被触发副作用',
+        'AI 为了省事写 from utils import *，悄悄覆盖了同名的内置函数或其他模块的函数',
+        'AI 拆分后让 a.py 与 b.py 在顶层互相导入，运行时报 cannot import name ... (most likely due to a circular import)',
       ],
       reviewChecklist: [
-        '确认项目中不存在 from xxx import * 与硬编码的 sys.path.append 补丁',
-        '确认每个可导入模块的顶层只放定义与常量，运行逻辑都包裹在 if __name__ == "__main__": 中',
-        '确认本地没有与标准库或第三方库同名的 .py 文件（如 json.py、csv.py、requests.py）',
+        '检查是否存在通配导入 from x import *',
+        '检查模块顶层是否只有导入、常量和定义，执行逻辑是否都放进了 if __name__ == "__main__":',
+        '检查有没有两个模块在顶层互相导入',
       ],
     },
     debugChallenge: {
-      title: '找出为什么运行 pytest 导入 billing.py 时居然把生产账单邮件发出去了',
+      title: '为什么一导入 pricing 模块，屏幕上就多出了自测结果',
       language: 'python',
       buggyCode: code`
-        # billing.py
-        from email_client import send_invoice
+        # pricing.py
+        TAX_RATE = 0.06
 
-        def calc_total(prices: list[float]) -> float:
-            return round(sum(prices) * 1.06, 2)
 
-        # 顺手在文件底部验证一下流程
-        send_invoice("boss@example.com", calc_total([100.0, 200.0]))
+        def with_tax(amount):
+            return round(amount * (1 + TAX_RATE), 2)
+
+
+        print("自测：", with_tax(100))
+        assert with_tax(0) == 0
       `,
-      hint: '当 test_billing.py 执行 from billing import calc_total 时，Python 会把 billing.py 里的顶层语句全部跑一遍吗？',
+      hint: '模块被 import 时，它的顶层代码会不会执行？怎样区分“直接运行”和“被导入”？',
       fixedCode: code`
-        # billing.py
-        from email_client import send_invoice
+        # pricing.py
+        TAX_RATE = 0.06
 
-        def calc_total(prices: list[float]) -> float:
-            return round(sum(prices) * 1.06, 2)
 
-        def main() -> None:
-            send_invoice("boss@example.com", calc_total([100.0, 200.0]))
+        def with_tax(amount):
+            return round(amount * (1 + TAX_RATE), 2)
+
 
         if __name__ == "__main__":
-            main()
+            print("自测：", with_tax(100))
+            assert with_tax(0) == 0
       `,
       explanation:
-        'Python 首次 import 一个模块时会从头到尾执行该文件的所有顶层代码。未加 if __name__ == "__main__": 守卫的 send_invoice() 会在每次被其他文件或 pytest 导入时无条件执行！把副作用入口收进 main() 并加 __main__ 守卫才能安全复用与测试。',
+        '导入模块时，Python 会把它的顶层代码从头到尾执行一遍，所以每个 import pricing 的脚本都会先打印一行“自测：106.0”，自测代码如果出错还会让导入方直接崩溃。把只在直接运行时才需要的代码放进 if __name__ == "__main__": 块：直接运行时 __name__ 是 "__main__"，被导入时是 "pricing"，这一块就会被跳过。',
     },
     checklist: [
       { id: 'import-forms', text: '能区分 import x、from x import y 与 import x as z 的用法' },
@@ -659,27 +689,30 @@ export const functionsLessons: ILesson[] = [
     summary: '把验证能力前移到日常写函数的第一天：用基础类型标注写清输入输出契约，用 assert 守住不变量，用 5 行 pytest 自动覆盖空值与异常边界。',
     keyTakeaway:
       '凡是没有经过空值、零值与非法输入检验的函数（尤其是 AI 生成的代码）都默认存在暗坑；写一个 5 行 test_*.py 文件跑一遍 uv run pytest 只需 3 秒。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '写完函数不测边界，就像造好秤只称了一个 100 克砝码就出厂：称 0 克、称 99.9 克还是负数都不知道会不会乱跳。类型标注是写在机器上的铭牌，5 行 pytest 是每次改完顺手过一遍的质检台。',
-      definition: '把验证前置到函数编写阶段：用基础类型标注声明参数与返回值契约，在生产代码用 if + raise 拦截非法输入，在 test_*.py 中用 assert 与 pytest.raises 自动覆盖正常值、空值、临界值与异常。',
+      analogy: '类型标注像药瓶上的标签，写清楚该怎么用；assert 像出厂前的质检章，不合格当场拦下；pytest 像一张固定的检验单，每次改完零件都按单子把所有项目重新检查一遍。',
+      definition: '类型标注用“参数: 类型”和“-> 返回类型”写明函数的约定，运行时不检查，由编辑器与静态检查工具使用。assert 在条件为假时抛出 AssertionError，用于自检和测试，不能用来校验用户输入。pytest 自动运行 test_ 开头的测试函数并报告结果。',
     },
-    keyTerms: ['py-term-function', 'py-term-type', 'py-term-exception', 'py-term-bool'],
+    keyTerms: ['py-term-type-hint', 'py-term-assert', 'py-term-unit-test'],
     depthGuide: [
-      { topic: '四类必测输入：典型值、空值/零值、临界阈值、非法异常', depth: 'master', note: '验收自己或 AI 所写业务函数时最省时间的防错清单' },
-      { topic: '生产代码校验用 if + raise，测试断言用 assert + pytest.raises', depth: 'master', note: '知道 python -O 会跳过 assert，绝不用 assert 校验外部输入' },
-      { topic: '基础类型标注（int / float / str / list[T] / T | None）', depth: 'understand', note: '让 IDE 提前标红低级类型错误，也让 AI 读懂接口意图' },
-      { topic: 'pytest.approx、@pytest.mark.parametrize 等进阶工具', depth: 'lookup', note: '测试数据变多或涉及浮点比较时按需查阅' },
-      { topic: '为复杂多分支函数批量补齐边界测试用例', depth: 'delegate', note: '让 AI 生成测试骨架后，必须亲自心算并核对每一条 assert 右侧的预期值' },
+      { topic: '四类输入：典型值、空值与零值、临界值、非法输入', depth: 'master' },
+      { topic: '写完函数就用 assert 检查临界值', depth: 'master' },
+      { topic: 'assert 只用于自检，外部输入用 if + raise 校验', depth: 'master' },
+      { topic: '类型标注在运行时不生效', depth: 'understand' },
+      { topic: 'pytest 的参数化、夹具与更多命令行参数', depth: 'lookup', note: '学到工程化模块时再展开' },
+      { topic: '根据规则批量生成测试用例', depth: 'delegate', note: '让 AI 生成后，自己逐条确认预期值，不要让同一个 AI 既写代码又出题' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'py-functions', relation: '纯函数有清晰输入与返回值，才容易写 5 行测试反复验证' },
-        { lessonId: 'py-modules-imports', relation: '独立的 test_*.py 通过 import 业务模块来自动发现和执行测试' },
+        { lessonId: 'py-functions', relation: '验证的对象是函数的输入与输出' },
+        { lessonId: 'py-modules-imports', relation: '测试文件通过 import 使用被测模块' },
       ],
       usedIn: [
-        { scenario: '阶段综合实战：为结账计算器的每个规则编写边界自检测试', caseId: 'py-case-checkout-calculator' },
-        { scenario: '在后续异常处理课中用 pytest.raises 精准校验抛出的异常类型', lessonId: 'py-exceptions' },
-        { scenario: '在工程化阶段进阶学习夹具（fixture）、Mock 与覆盖率', lessonId: 'py-pytest' },
+        { scenario: '阶段综合实战：用断言守住计价规则的临界值', caseId: 'py-case-checkout-calculator' },
+        { scenario: 'pytest.raises 检查函数是否按约定抛出异常', lessonId: 'py-exceptions' },
+        { scenario: '更完整的 pytest 用法：参数化、夹具与覆盖率', lessonId: 'py-pytest' },
+        { scenario: '类型标注同样是 dataclass 定义字段的方式', lessonId: 'py-dataclasses' },
       ],
     },
     difficulty: 'beginner',
@@ -717,24 +750,6 @@ export const functionsLessons: ILesson[] = [
             id: 'test',
             label: 'test_shipping.py（5 行核心校验）',
             kind: 'good',
-            lineNotes: [
-              { line: 1, why: '导入 pytest，以便使用 pytest.raises 验证非法输入是否按预期抛错。', ifRemoved: '第 8 行调用 pytest.raises 时报 NameError。' },
-              { line: 2, why: '从业务模块导入待测纯函数，让测试代码与实现分离。', ifRemoved: '第 5–9 行找不到 calc_shipping_fee，报 NameError。' },
-              { line: 4, why: '函数名以 test_ 开头，运行 uv run pytest 时会自动收集并执行它。', ifRemoved: '下面的 assert 变成顶层脚本而非 pytest 用例，失去汇总报告和隔离能力。' },
-              { line: 5, why: '测试零值边界：空订单 0 元不该收运费。', ifRemoved: '如果实现把 <= 0 误收 8 元运费，测试将漏检。' },
-              {
-                line: 6,
-                endLine: 7,
-                why: '成对卡住临界点 98.9 与 99.0，一眼抓出把 >= 误写成 > 的经典边界 Bug。',
-                ifRemoved: '恰好满 99 元包邮线写错时测试依然全绿，上线立刻被投诉。',
-              },
-              {
-                line: 8,
-                endLine: 9,
-                why: '验证异常路径：传入负数金额必须主动抛出 ValueError，而不是悄悄返回 8.0。',
-                ifRemoved: '缺少防御性校验时不会暴露问题。',
-              },
-            ],
             language: 'python',
             filename: 'test_shipping.py',
             code: code`
@@ -776,6 +791,22 @@ export const functionsLessons: ILesson[] = [
             id: 'good',
             label: '业务校验用 raise，测试断言用 assert',
             kind: 'good',
+            lineNotes: [
+              {
+                line: 1,
+                why: '类型标注写明余额、取款金额和返回值都是浮点数；它只是说明，运行时不检查。',
+                ifRemoved: '函数体失去所属的 def，运行前就报 IndentationError: unexpected indent。',
+              },
+              {
+                line: 2,
+                endLine: 3,
+                why: '业务校验用 if + raise：取款金额必须为正且不超过余额，以 python -O 运行时也照样生效。',
+                ifRemoved: '非法取款不再被拒绝；而本例唯一的断言只覆盖了正常值，删掉后程序照样输出“最小断言验证通过”，这正说明测试还缺少非法输入的用例。',
+              },
+              { line: 4, why: '返回取款后的余额，保留两位小数。', ifRemoved: '函数返回 None，第 7 行的断言失败，抛出 AssertionError。' },
+              { line: 7, why: 'assert 检查一个正常值：100 - 35.5 应该等于 64.5。', ifRemoved: '程序仍然打印“通过”，但实际上什么也没有验证。' },
+              { line: 8, why: '所有断言都通过才会执行到这一行。', ifRemoved: '验证照常进行，只是通过时没有任何提示。' },
+            ],
             language: 'python',
             code: code`
               def withdraw(balance: float, amount: float) -> float:

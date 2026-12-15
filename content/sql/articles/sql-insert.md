@@ -17,7 +17,7 @@ ORDER BY id;
 | 5 | 孙七 | 杭州 | 2026-11-05 | NULL |
 | 6 | 周八 | 广州 | 2026-12-15 | NULL |
 
-`VALUES` 里的值和前面括号里的列名**按位置一一对应**。没有列出的 `referrer_id` 取它的默认值；这一列没有声明默认值，于是是 `NULL`。
+`VALUES` 里的值和前面括号里的列名**按位置一一对应**。没有列出的 `referrer_id` 取它的:term[默认值]{id=sql-term-default}；这一列没有声明默认值，于是是 `NULL`。
 
 ### 永远写上列名
 
@@ -124,7 +124,7 @@ INSERT INTO tasks (id, title, status) VALUES (2, '盘点库存', NULL);
 
 实际项目中，`INSERT` 通常由程序执行，要插入的值来自用户输入或文件。这时有两条铁律：
 
-1. **用参数占位符，绝不拼接字符串。** 把用户输入直接拼进 SQL（例如用 Python 的 f-string），就给了别人篡改你的 SQL 的机会，这就是 SQL 注入。占位符的写法因驱动而异：Python 自带的 `sqlite3` 用 `?`，PostgreSQL 的 `psycopg` 和常见的 MySQL 驱动用 `%s`。
+1. **用参数占位符，绝不拼接字符串。** 把用户输入直接拼进 SQL（例如用 Python 的 f-string），就给了别人篡改你的 SQL 的机会，这就是 :term[SQL 注入]{id=sql-term-sql-injection}。占位符的写法因驱动而异：Python 自带的 `sqlite3` 用 `?`，PostgreSQL 的 `psycopg` 和常见的 MySQL 驱动用 `%s`。
 2. **批量插入放在一个事务里。** 逐条插入、逐条提交，每一次提交都要等数据写到磁盘上；一万条数据就要等一万次。
 
 ```python

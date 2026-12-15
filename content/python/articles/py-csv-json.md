@@ -1,6 +1,6 @@
 ## 两种最常见的数据交换格式
 
-从业务系统导出的报表、从网站下载的数据、调用接口拿到的结果，十有八九是 **CSV** 或 **JSON**。Python 标准库里的 `csv` 和 `json` 模块可以直接读写它们，不需要安装任何东西。
+从业务系统导出的报表、从网站下载的数据、调用接口拿到的结果，十有八九是 **:term[CSV]{id=py-term-csv}** 或 **:term[JSON]{id=py-term-json}**。Python 标准库里的 `csv` 和 `json` 模块可以直接读写它们，不需要安装任何东西。
 
 | | CSV | JSON |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ print(next(csv.DictReader(io.StringIO(text))))
 
 “代码示例”区的 [按城市汇总 CSV 中的金额](#snippet-py-csv-dict) 演示了完整的“读取、汇总、写出”流程。写文件用 `csv.DictWriter`：先告诉它有哪些列（`fieldnames`），写表头，再逐行写入字典。
 
-如果文件要给同事用 Excel 直接双击打开，编码要用 `utf-8-sig`：
+如果文件要给同事用 Excel 直接双击打开，:term[编码]{id=py-term-encoding}要用 `utf-8-sig`：
 
 ```python
 import csv

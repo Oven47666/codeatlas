@@ -84,7 +84,7 @@ float64
 | `df[布尔条件]` | 满足条件的行 | `orders[orders["status"] == "paid"]` |
 | `df.loc[行条件, 列]` | 同时筛选行和选择列 | `orders.loc[orders["amount"] >= 100, "city"]` |
 
-筛选的核心是**布尔索引**：`orders["status"] == "paid"` 不是一个 `True` 或 `False`，而是对整列逐个比较，得到一列真假值；把它放进方括号，就只留下对应为真的行。
+筛选的核心是**:term[布尔索引]{id=py-term-boolean-indexing}**：`orders["status"] == "paid"` 不是一个 `True` 或 `False`，而是对整列逐个比较，得到一列真假值；把它放进方括号，就只留下对应为真的行。
 
 ```python
 paid = orders[orders["status"] == "paid"]
@@ -123,7 +123,7 @@ print(orders["amount_with_tax"].tolist())
 [127.2, 90.63, 63.6, 243.8, 210.94, 105.89, 159.0]
 ```
 
-这里没有写任何循环：`orders["amount"] * 1.06` 把每个金额都乘以 1.06，`.round(2)` 再把每个结果保留两位小数。这种“整列一起算”的写法叫**向量化**，是 pandas 又短又快的根本原因。
+这里没有写任何循环：`orders["amount"] * 1.06` 把每个金额都乘以 1.06，`.round(2)` 再把每个结果保留两位小数。这种“整列一起算”的写法叫**:term[向量化]{id=py-term-vectorization}**，是 pandas 又短又快的根本原因。
 
 :::warning{title="修改数据要用一次 .loc，不要连续两个方括号"}
 想给大额订单打标签，很容易写成 `orders[orders["amount"] > 100]["tag"] = "大额"`。前一个方括号筛选出的是一张**临时的新表**，标签加在了这张临时表上，原表 `orders` 毫无变化。pandas 2.x 会给出 `SettingWithCopyWarning` 警告，而启用了“写时复制”的新版本中这种写法始终不会生效。正确写法是用一次 `.loc` 同时指定行条件和列：`orders.loc[orders["amount"] > 100, "tag"] = "大额"`。
