@@ -1,15 +1,9 @@
 import { ORDERS_SAMPLE_SQL, SHOP_SAMPLE_SQL } from '@content/sql/datasets';
-import type { SqlJsStatic, SqlValue } from 'sql.js';
-import type {
-  CodeLanguage,
-  IResultTable,
-  IRunRequest,
-  IRunResult,
-  IRunnerCapabilities,
-  ResultCell,
-} from '../../types';
+import type { SqlJsStatic } from 'sql.js';
+import type { CodeLanguage, IRunRequest, IRunResult, IRunnerCapabilities, ISandboxEnvironment, SqlDatabase } from '../../types';
 import { nowMs } from '../shared/async';
 import { supportsLanguage, type ICodeRunner } from './code-runner';
+import { DEFAULT_MAX_ROWS, executeSqlJob, stripSqlComments, type ISqlJob, type ISqlJobResult } from './sql-sandbox-core';
 
 export const SQLJS_RUNNER_ID = 'sqljs';
 
@@ -31,7 +25,21 @@ export interface ISqlJsCodeRunnerOptions {
   initSqlJsLoader?: () => Promise<SqlJsInitFn>;
   /** 预设示例库脚本（默认使用 `content/sql/datasets.ts`）。 */
   datasets?: ISqlJsDatasets;
+  /** 自定义执行器（测试用）；缺省时浏览器使用 Worker，其余环境在当前线程执行。 */
+  executor?: ISqlExecutor;
+  /** 默认时限（毫秒），请求未指定 timeoutMs 时使用。 */
+  defaultTimeoutMs?: number;
 }
+
+/** 执行 SQL 任务的执行器：Worker 版可以被 terminate 中途终止。 */
+export interface ISqlExecutor {
+  execute(job: ISqlJob): Promise<ISqlJobResult>;
+  /** 终止正在执行的任务；下一次 execute 会重新创建执行环境。 */
+  terminate(): void;
+}
+
+/** 由于 WASM 加载失败而无法执行（交给 Mock 回退）。 */
+class SandboxUnavailableError extends Error {}
 
 /**
  * 基于 `import.meta.env.BASE_URL` 解析本地打包的 `sql-wasm.wasm` 路径：
@@ -76,24 +84,80 @@ const DEFINES_SEED_TABLES = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["'`[]?
  * 4. 单表查询/聚合模块或直接访问 orders.city → 加载 ORDERS_SAMPLE_SQL；
  * 5. 其余默认加载更完整的 SHOP_SAMPLE_SQL。
  */
-export function pickSeedSql(request: Pick<IRunRequest, 'code' | 'sourceKey' | 'setupCode'>, datasets: ISqlJsDatasets): string | null {
-  if (DEFINES_SEED_TABLES.test(request.code)) {
+export function pickSeedSql(
+  request: Pick<IRunRequest, 'code' | 'originalCode' | 'sourceKey' | 'setupCode'>,
+  datasets: ISqlJsDatasets,
+): string | null {
+  // 只看内容原文（去掉注释）：学习者编辑代码、在注释里写了表名，都不能改变示例库
+  const source = stripSqlComments(request.originalCode ?? request.code);
+  if (DEFINES_SEED_TABLES.test(source)) {
     return null;
   }
   if (request.setupCode && request.setupCode.trim().length > 0) {
     return request.setupCode;
   }
-  if (SHOP_SCHEMA_IDENTIFIERS.test(request.code)) {
+  if (SHOP_SCHEMA_IDENTIFIERS.test(source)) {
     return datasets.shopSql;
   }
   const key = request.sourceKey ?? '';
   if (SINGLE_TABLE_SOURCE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
     return datasets.ordersSql;
   }
-  if (/\bfrom\s+orders\b/i.test(request.code) && /\bcity\b/i.test(request.code)) {
+  if (/\bfrom\s+orders\b/i.test(source) && /\bcity\b/i.test(source)) {
     return datasets.ordersSql;
   }
   return datasets.shopSql;
+}
+
+const DATASET_LABELS: Record<ISandboxEnvironment['dataset'], string> = {
+  orders: '单表订单示例库（orders.sql）',
+  shop: '电商示例库（shop.sql）',
+  empty: '空库（代码自己建表）',
+  case: '案例自带的数据',
+};
+
+const DATABASE_NAMES: Record<SqlDatabase, string> = {
+  postgresql: 'PostgreSQL',
+  mysql: 'MySQL',
+  sqlserver: 'SQL Server',
+  duckdb: 'DuckDB',
+  clickhouse: 'ClickHouse',
+};
+
+export function databaseNames(databases: readonly SqlDatabase[] | undefined): string {
+  return (databases ?? []).map((name) => DATABASE_NAMES[name]).join(' / ');
+}
+
+/**
+ * 确定本次运行的初始化脚本与环境说明：
+ * 1. 内容声明了 sqlRun：使用声明的示例库，再依次执行案例数据与前置脚本；
+ * 2. 案例自带 setupCode：只使用案例数据；
+ * 3. 都没有：根据内容原文（不是编辑后的代码）推断示例库。
+ */
+export function resolveSandbox(
+  request: Pick<IRunRequest, 'code' | 'originalCode' | 'sourceKey' | 'setupCode' | 'sqlRun'>,
+  datasets: ISqlJsDatasets,
+): { seedScripts: string[]; environment: Omit<ISandboxEnvironment, 'tables'> } {
+  const setupCode = request.setupCode?.trim() ? request.setupCode : undefined;
+  if (request.sqlRun) {
+    const base =
+      request.sqlRun.dataset === 'orders' ? datasets.ordersSql : request.sqlRun.dataset === 'shop' ? datasets.shopSql : undefined;
+    const seedScripts = [base, setupCode, request.sqlRun.setup].filter((script): script is string => Boolean(script?.trim()));
+    return {
+      seedScripts,
+      environment: {
+        dataset: request.sqlRun.dataset,
+        label: DATASET_LABELS[request.sqlRun.dataset],
+        hasSetup: Boolean(setupCode || request.sqlRun.setup?.trim()),
+      },
+    };
+  }
+  if (setupCode && !DEFINES_SEED_TABLES.test(stripSqlComments(request.originalCode ?? request.code))) {
+    return { seedScripts: [setupCode], environment: { dataset: 'case', label: DATASET_LABELS.case, hasSetup: true } };
+  }
+  const seed = pickSeedSql({ ...request, setupCode: undefined }, datasets);
+  const dataset = seed === null ? 'empty' : seed === datasets.ordersSql ? 'orders' : 'shop';
+  return { seedScripts: seed ? [seed] : [], environment: { dataset, label: DATASET_LABELS[dataset], hasSetup: false } };
 }
 
 /** 将 SQLite 英文底层报错翻译为对学习者友好的中文诊断提示。 */
@@ -153,24 +217,91 @@ export function translateSqliteError(rawMessage: string): string {
   return `SQL 执行出错：${text}`;
 }
 
-function toResultCell(value: SqlValue): ResultCell {
-  if (value === null || typeof value === 'string' || typeof value === 'number') {
-    return value;
-  }
-  return new TextDecoder().decode(value);
-}
-
 async function defaultLoadInitSqlJs(): Promise<SqlJsInitFn> {
   const mod = await import('sql.js');
   const fn = (mod as unknown as { default?: SqlJsInitFn }).default ?? (mod as unknown as SqlJsInitFn);
   return fn;
 }
 
+/** 在当前线程执行（Node 测试与不支持 Worker 的环境）。行与语句之间检查时限，单个长计算无法打断。 */
+class InProcessSqlExecutor implements ISqlExecutor {
+  private readonly getSqlJs: () => Promise<SqlJsStatic>;
+
+  constructor(getSqlJs: () => Promise<SqlJsStatic>) {
+    this.getSqlJs = getSqlJs;
+  }
+
+  async execute(job: ISqlJob): Promise<ISqlJobResult> {
+    let SQL: SqlJsStatic;
+    try {
+      SQL = await this.getSqlJs();
+    } catch (error: unknown) {
+      throw new SandboxUnavailableError(error instanceof Error ? error.message : String(error));
+    }
+    return executeSqlJob(SQL, job);
+  }
+
+  terminate(): void {}
+}
+
+/** 在 Web Worker 中执行：超时或停止时直接销毁 Worker，页面不会被长查询卡住。 */
+class WorkerSqlExecutor implements ISqlExecutor {
+  private worker: Worker | null = null;
+  private nextId = 0;
+  private readonly pending = new Map<number, { resolve: (result: ISqlJobResult) => void; reject: (error: Error) => void }>();
+  private readonly wasmUrl: string;
+
+  constructor(wasmUrl: string) {
+    this.wasmUrl = wasmUrl;
+  }
+
+  private ensureWorker(): Worker {
+    if (this.worker) return this.worker;
+    const worker = new Worker(new URL('./sqljs.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (event: MessageEvent<{ id: number; result?: ISqlJobResult; loadError?: string }>) => {
+      const entry = this.pending.get(event.data.id);
+      if (!entry) return;
+      this.pending.delete(event.data.id);
+      if (event.data.result) entry.resolve(event.data.result);
+      else entry.reject(new SandboxUnavailableError(event.data.loadError ?? 'Worker 未返回结果'));
+    };
+    worker.onerror = (event) => {
+      this.failAll(new SandboxUnavailableError(event.message || 'SQL Worker 启动失败'));
+      this.terminate();
+    };
+    this.worker = worker;
+    return worker;
+  }
+
+  private failAll(error: Error): void {
+    for (const entry of this.pending.values()) entry.reject(error);
+    this.pending.clear();
+  }
+
+  execute(job: ISqlJob): Promise<ISqlJobResult> {
+    const worker = this.ensureWorker();
+    const id = (this.nextId += 1);
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      worker.postMessage({ id, job, wasmUrl: this.wasmUrl });
+    });
+  }
+
+  terminate(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.failAll(new Error('已终止'));
+  }
+}
+
+const DEFAULT_TIMEOUT_MS = 5000;
+
 /**
  * 真·本地 SQL 内存沙盒运行器（基于 sql.js / SQLite WebAssembly）：
- * - 首屏零加载：仅当用户首次点击“运行 SQL”时才动态 `import('sql.js')` 并缓存实例；
- * - 单次隔离：每次执行都在全新的内存库中初始化种子数据并在 `finally` 中 `db.close()`，绝不跨次污染；
- * - 优雅降级：若 WASM 加载异常则返回 `unsupported`，由 `CompositeCodeRunner` 自动无缝回退至 `MockCodeRunner`。
+ * - 示例库由内容声明（sqlRun），未声明时只按内容原文推断，编辑代码不会切换示例库；
+ * - 逐条执行，返回每张结果表与每个写操作的影响行数，并说明使用的示例库与各表初始行数；
+ * - 浏览器中在 Worker 里执行，支持超时与停止；结果表超过上限时截断；
+ * - 每次执行都在全新的内存库中进行，互不污染；WASM 加载失败时返回 unsupported，由组合运行器回退到预设输出。
  */
 export class SqlJsCodeRunner implements ICodeRunner {
   readonly id = SQLJS_RUNNER_ID;
@@ -185,6 +316,8 @@ export class SqlJsCodeRunner implements ICodeRunner {
   private readonly customLocateFile: ((file: string) => string) | undefined;
   private readonly initSqlJsLoader: () => Promise<SqlJsInitFn>;
   private readonly datasets: ISqlJsDatasets;
+  private readonly defaultTimeoutMs: number;
+  private executor: ISqlExecutor | null;
   private sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
   constructor(options: ISqlJsCodeRunnerOptions = {}) {
@@ -195,6 +328,8 @@ export class SqlJsCodeRunner implements ICodeRunner {
       ordersSql: ORDERS_SAMPLE_SQL,
       shopSql: SHOP_SAMPLE_SQL,
     };
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.executor = options.executor ?? null;
   }
 
   supports(language: CodeLanguage): boolean {
@@ -203,6 +338,10 @@ export class SqlJsCodeRunner implements ICodeRunner {
 
   supportsRealExecution(language: CodeLanguage): boolean {
     return this.supports(language);
+  }
+
+  dispose(): void {
+    this.executor?.terminate();
   }
 
   private getSqlJs(): Promise<SqlJsStatic> {
@@ -221,123 +360,100 @@ export class SqlJsCodeRunner implements ICodeRunner {
     return this.sqlJsPromise;
   }
 
+  /** 浏览器（且没有自定义加载器）时使用 Worker，否则在当前线程执行。 */
+  private getExecutor(): ISqlExecutor {
+    if (this.executor) return this.executor;
+    const canUseWorker =
+      typeof Worker !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      this.customLocateFile === undefined &&
+      this.initSqlJsLoader === defaultLoadInitSqlJs;
+    this.executor = canUseWorker
+      ? new WorkerSqlExecutor(new URL(resolveSqlWasmUrl(this.baseUrl), document.baseURI).href)
+      : new InProcessSqlExecutor(() => this.getSqlJs());
+    return this.executor;
+  }
+
   async run(request: IRunRequest): Promise<IRunResult> {
     const startedAt = nowMs();
-    const elapsed = (): number => Math.max(0, Math.round(nowMs() - startedAt));
+    const base = { stdout: '', stderr: '', simulated: false, runnerId: this.id };
+    const finish = (result: Omit<IRunResult, 'durationMs' | 'simulated' | 'runnerId' | 'stdout' | 'stderr'> & Partial<IRunResult>): IRunResult => ({
+      ...base,
+      ...result,
+      durationMs: Math.max(0, Math.round(nowMs() - startedAt)),
+    });
 
-    if (request.signal?.aborted) {
-      return {
-        status: 'cancelled',
-        stdout: '',
-        stderr: '',
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
-        message: '运行已取消',
-      };
-    }
+    if (request.signal?.aborted) return finish({ status: 'cancelled', message: '运行已取消' });
 
     if (!this.supports(request.language)) {
-      return {
-        status: 'unsupported',
-        stdout: '',
-        stderr: '',
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
-        message: `SQL 沙盒不支持执行 ${request.language} 代码`,
-      };
+      return finish({ status: 'unsupported', message: `SQL 沙盒不支持执行 ${request.language} 代码` });
     }
 
-    const trimmed = request.code.trim();
-    if (trimmed.length === 0) {
-      return {
+    if (request.sqlRun?.mode === 'other-database') {
+      const names = databaseNames(request.sqlRun.databases);
+      return finish({
+        status: 'unsupported',
+        message: `这段代码适用于 ${names}，本地沙盒是 SQLite，不会执行；请在 ${names} 中运行，或改用本页的 SQLite 写法。`,
+      });
+    }
+
+    if (request.code.trim().length === 0) {
+      return finish({
         status: 'error',
-        stdout: '',
         stderr: 'Empty SQL query',
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
         message: 'SQL 语句为空：请输入至少一条查询或建表语句后再运行。',
-      };
+      });
     }
 
-    let SQL: SqlJsStatic;
-    try {
-      SQL = await this.getSqlJs();
-    } catch (error: unknown) {
-      const detail = error instanceof Error ? error.message : String(error);
-      return {
-        status: 'unsupported',
-        stdout: '',
-        stderr: '',
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
-        message: `本地 SQL WebAssembly 沙盒未能加载（${detail}），将尝试回退预设输出`,
-      };
+    const { seedScripts, environment } = resolveSandbox(request, this.datasets);
+    const timeoutMs = request.timeoutMs ?? this.defaultTimeoutMs;
+    const job: ISqlJob = { code: request.code, seedScripts, environment, maxRows: DEFAULT_MAX_ROWS, deadline: Date.now() + timeoutMs };
+    const executor = this.getExecutor();
+
+    type Outcome = { kind: 'done'; result: ISqlJobResult } | { kind: 'timeout' } | { kind: 'cancelled' } | { kind: 'unavailable'; detail: string };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: (() => void) | undefined;
+    const outcome = await new Promise<Outcome>((resolve) => {
+      timer = setTimeout(() => resolve({ kind: 'timeout' }), timeoutMs);
+      onAbort = () => resolve({ kind: 'cancelled' });
+      request.signal?.addEventListener('abort', onAbort, { once: true });
+      executor.execute(job).then(
+        (result) => resolve({ kind: 'done', result }),
+        (error: unknown) => resolve({ kind: 'unavailable', detail: error instanceof Error ? error.message : String(error) }),
+      );
+    });
+    clearTimeout(timer);
+    if (onAbort) request.signal?.removeEventListener('abort', onAbort);
+
+    if (outcome.kind === 'timeout' || outcome.kind === 'cancelled') {
+      executor.terminate();
+      return outcome.kind === 'timeout'
+        ? finish({ status: 'timeout', message: `运行超时：超过 ${Math.round(timeoutMs / 1000)} 秒仍未结束，已停止执行。请检查是否有无限递归或过大的连接。` })
+        : finish({ status: 'cancelled', message: '已停止运行' });
+    }
+    if (outcome.kind === 'unavailable') {
+      return finish({ status: 'unsupported', message: `本地 SQL WebAssembly 沙盒未能加载（${outcome.detail}），将尝试回退预设输出` });
     }
 
-    if (request.signal?.aborted) {
-      return {
-        status: 'cancelled',
-        stdout: '',
-        stderr: '',
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
-        message: '运行已取消',
-      };
+    const { results, environment: usedEnvironment, error, timedOut } = outcome.result;
+    const tables = results.filter((step) => step.table);
+    const last = tables[tables.length - 1]?.table;
+    const common = {
+      results,
+      ...(usedEnvironment ? { environment: usedEnvironment } : {}),
+      ...(last ? { table: last } : {}),
+    };
+    if (timedOut) {
+      return finish({ ...common, status: 'timeout', message: `运行超时：超过 ${Math.round(timeoutMs / 1000)} 秒仍未结束，已停止执行。` });
     }
-
-    const db = new SQL.Database();
-    try {
-      db.run('PRAGMA foreign_keys = ON;');
-      const seedSql = pickSeedSql(request, this.datasets);
-      if (seedSql) {
-        db.run(seedSql);
-      }
-
-      const queryResults = db.exec(request.code);
-      const lastResult = queryResults[queryResults.length - 1];
-      if (lastResult) {
-        const table: IResultTable = {
-          columns: [...lastResult.columns],
-          rows: lastResult.values.map((row) => row.map(toResultCell)),
-        };
-        return {
-          status: 'success',
-          stdout: '',
-          stderr: '',
-          table,
-          durationMs: elapsed(),
-          simulated: false,
-          runnerId: this.id,
-        };
-      }
-
-      const modified = db.getRowsModified();
-      return {
-        status: 'success',
-        stdout: `SQL 语句执行完成（受影响行数：${modified}）\n`,
-        stderr: '',
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
-      };
-    } catch (error: unknown) {
-      const rawError = error instanceof Error ? error.message : String(error);
-      return {
-        status: 'error',
-        stdout: '',
-        stderr: rawError,
-        durationMs: elapsed(),
-        simulated: false,
-        runnerId: this.id,
-        message: translateSqliteError(rawError),
-      };
-    } finally {
-      db.close();
+    if (error) {
+      const where = error.statementIndex === 0 ? '准备示例数据时出错' : `第 ${error.statementIndex} 条语句出错`;
+      return finish({ ...common, status: 'error', stderr: error.message, message: `${where}：${translateSqliteError(error.message)}` });
     }
+    if (!last) {
+      const modified = results.reduce((sum, step) => sum + (step.rowsAffected ?? 0), 0);
+      return finish({ ...common, status: 'success', stdout: `SQL 语句执行完成（受影响行数：${modified}）\n` });
+    }
+    return finish({ ...common, status: 'success' });
   }
 }

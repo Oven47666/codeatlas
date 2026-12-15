@@ -607,6 +607,16 @@ export function validateContent(input: IValidationInput): IValidationReport {
     }
     lesson.codeSnippets.forEach((snippet, j) => {
       snippet.variants.forEach((variant, k) => {
+        // 已发布的最小要求知识点：每段 SQL 都要声明在浏览器沙盒中的运行方式（示例库、可运行 / 预期报错 / 其他数据库）
+        if (variant.language === 'sql' && !variant.sqlRun && lesson.contentStatus === 'published' && mvpLessonIds.has(lesson.id)) {
+          report({
+            severity: 'error',
+            stage: 'pedagogy',
+            file,
+            location: describePath(catalog, ['lessons', index, 'codeSnippets', j, 'variants', k]),
+            message: '最小要求路线的 SQL 示例必须声明 sqlRun：使用哪个示例库，以及可运行、预期报错（写明报错片段）还是只适用于其他数据库',
+          });
+        }
         const missing = findUnexplainedLines(variant);
         if (missing.length > 0) {
           pedagogyIssue(

@@ -55,6 +55,10 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'top_orders.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             lineNotes: [
               { line: 1, why: '只取需要的三列，结果更清楚，传输的数据也更少。', ifRemoved: '语句没有了 SELECT 关键字，执行时报语法错误。' },
               {
@@ -113,6 +117,11 @@ export const queryLessons: ILesson[] = [
             id: 'bad',
             label: '引用别名（PostgreSQL）',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'other-database',
+              databases: ['postgresql'],
+            },
             language: 'sql',
             code: code`
               SELECT id, amount * 0.9 AS discounted
@@ -129,6 +138,10 @@ export const queryLessons: ILesson[] = [
             id: 'good',
             label: '重复表达式',
             kind: 'good',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id, amount * 0.9 AS discounted
@@ -163,6 +176,10 @@ export const queryLessons: ILesson[] = [
             id: 'limit-offset',
             label: 'MySQL / PostgreSQL / SQLite',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               -- 每页 10 行，取第 3 页（跳过前 20 行）
@@ -176,6 +193,11 @@ export const queryLessons: ILesson[] = [
             id: 'offset-fetch',
             label: 'SQL 标准 / SQL Server',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'other-database',
+              databases: ['sqlserver', 'postgresql'],
+            },
             language: 'sql',
             code: code`
               -- SQL:2008 标准写法，PostgreSQL 也支持
@@ -307,6 +329,10 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'in_between.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             lineNotes: [
               {
                 line: 1,
@@ -358,6 +384,10 @@ export const queryLessons: ILesson[] = [
             id: 'bad',
             label: '省略括号',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id, city, status
@@ -382,6 +412,10 @@ export const queryLessons: ILesson[] = [
             id: 'good',
             label: '用括号写明意图',
             kind: 'good',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id, city, status
@@ -414,6 +448,10 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'like.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               -- % 匹配任意个字符，_ 恰好匹配一个字符
@@ -560,6 +598,10 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'amount_level.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             lineNotes: [
               { line: 1, why: 'SELECT 开始列出要输出的列，先取订单编号。', ifRemoved: '语句没有了 SELECT 关键字，执行时报语法错误。' },
               { line: 2, why: '同时输出原始金额，方便核对分档是否正确。', ifRemoved: '结果只剩编号和档位，无法核对分档对不对。' },
@@ -624,6 +666,10 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'status_cn.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id,
@@ -661,6 +707,10 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'custom_sort.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id, city, status
@@ -701,6 +751,10 @@ export const queryLessons: ILesson[] = [
             id: 'bad',
             label: '先写宽泛阈值 >= 100',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id,
@@ -730,6 +784,10 @@ export const queryLessons: ILesson[] = [
             id: 'good',
             label: '按阈值从严到宽排列',
             kind: 'good',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id,
@@ -836,27 +894,29 @@ export const queryLessons: ILesson[] = [
     title: '常用内置函数：字符串、数值、日期与空值处理',
     summary: '字符串拼接与截取、四舍五入、日期计算，以及 COALESCE / NULLIF 处理空值；同时标出三种数据库的写法差异。',
     keyTakeaway: '数值函数与 COALESCE、NULLIF 基本通用，字符串拼接与日期函数的方言差异最大：写跨库 SQL 时先查清目标数据库的写法。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '内置函数像厨房里的削皮刀和定时器：查出数据顺手把大小写统一、把金额四舍五入、把日期往前推 7 天、把空值换成默认值。只是不同数据库（PostgreSQL / MySQL / SQLite）给字符串拼接和日期工具起了不同的名字。',
-      definition: '对单行字段做即时加工的标量函数，涵盖文本处理（UPPER/LENGTH/拼接）、数值舍入（ROUND）、日期加减与截断，以及跨库通用的空值处理组合 COALESCE 与 NULLIF。',
+      analogy: '内置函数像流水线上的加工机器：每个零件从左边进去，加工好从右边出来，一进一出。不同数据库的机器大同小异，但个别型号（日期、拼接）的按钮位置完全不同，换一家工厂要先看说明书。',
+      definition: '内置函数逐行加工数据：字符串函数（UPPER、LENGTH、SUBSTR、REPLACE、拼接）、数值函数（ROUND、CEIL、FLOOR、ABS）、日期函数、空值函数（COALESCE、NULLIF）与类型转换 CAST。数值与空值函数基本通用，字符串拼接与日期函数的方言差异最大。',
     },
-    keyTerms: ['sql-term-query', 'sql-term-alias', 'sql-term-null', 'sql-term-execution-order'],
+    keyTerms: ['sql-term-function', 'sql-term-coalesce', 'sql-term-dialect', 'sql-term-cast'],
     depthGuide: [
-      { topic: 'COALESCE 给空值兜底，NULLIF(分母, 0) 防止除以零报错', depth: 'master', note: '三大数据库完全通用，几乎每张业务报表都会用到' },
-      { topic: '整数相除截断陷阱（5 / 7 = 0）与显式转小数（* 1.0 或 CAST）', depth: 'master', note: '计算转化率、占比时必检项' },
-      { topic: '字符串拼接（|| vs CONCAT）与日期加减的三大数据库方言差异', depth: 'understand', note: '记住差异最集中在字符串和日期，跨库前先核对目标方言' },
-      { topic: '各数据库完整的正则提取、时区转换与格式化占位符（%Y vs YYYY）', depth: 'lookup', note: '无需死背，用到时对照官方文档或速查表' },
-      { topic: '把一段 PostgreSQL 日期统计表达式改写为 MySQL / SQLite 等价写法', depth: 'delegate', note: '明确告知 AI 目标数据库与版本号，并用 2–3 条跨年/闰年样例运行核对' },
+      { topic: 'COALESCE 兜底、NULLIF 避免除以零', depth: 'master' },
+      { topic: 'ROUND 放在计算的最后一步，整数相除先乘以 1.0', depth: 'master' },
+      { topic: '写日期 SQL 前先确认目标数据库', depth: 'master' },
+      { topic: '在 WHERE 中对列使用函数会让索引失效', depth: 'understand' },
+      { topic: '各数据库的日期、字符串函数清单', depth: 'lookup', note: '用时查本节对照表与官方文档' },
+      { topic: '把日期计算翻译成另一种数据库的写法', depth: 'delegate', note: '让 AI 翻译后，用跨月、跨年的日期手算验证' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'sql-case-when', relation: '上一课用 CASE 做条件分支，本课补充字符串、数值、日期与空值的专用函数' },
-        { lessonId: 'sql-data-types', relation: 'COALESCE 与 NULLIF 直接建立在 NULL 语义之上，日期函数也取决于各库的时间类型' },
+        { lessonId: 'sql-case-when', relation: '函数和 CASE 一样，都是在 SELECT 中逐行加工' },
+        { lessonId: 'sql-data-types', relation: '整数除法、日期文本等问题都源于类型' },
       ],
       usedIn: [
-        { scenario: '在聚合查询里用 COALESCE(SUM(amount), 0) 处理空结果集与 ROUND 保留两位小数', lessonId: 'sql-aggregate-functions' },
-        { scenario: '把日期截断到月份再配合 GROUP BY 统计月度趋势', lessonId: 'sql-group-by' },
-        { scenario: '系统掌握 PostgreSQL、MySQL、SQLite 之间的完整方言对照', lessonId: 'sql-dialect-differences' },
+        { scenario: '阶段综合实战：用 ROUND 与小数除法计算可售天数', caseId: 'sql-case-restock-list' },
+        { scenario: '聚合函数把多行汇总成一个值', lessonId: 'sql-aggregate-functions' },
+        { scenario: '按函数加工后的值（如月份）分组统计', lessonId: 'sql-group-by' },
       ],
     },
     difficulty: 'beginner',
@@ -878,6 +938,10 @@ export const queryLessons: ILesson[] = [
             id: 'pg-sqlite',
             label: 'PostgreSQL / SQLite',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT id,
@@ -906,6 +970,11 @@ export const queryLessons: ILesson[] = [
             id: 'mysql',
             label: 'MySQL',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'other-database',
+              databases: ['mysql'],
+            },
             language: 'sql',
             code: code`
               SELECT id,
@@ -942,6 +1011,11 @@ export const queryLessons: ILesson[] = [
             id: 'postgresql',
             label: 'PostgreSQL',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'other-database',
+              databases: ['postgresql'],
+            },
             language: 'sql',
             code: code`
               SELECT CURRENT_DATE                                 AS today,
@@ -955,6 +1029,11 @@ export const queryLessons: ILesson[] = [
             id: 'mysql',
             label: 'MySQL',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'other-database',
+              databases: ['mysql'],
+            },
             language: 'sql',
             code: code`
               SELECT CURDATE()                              AS today,
@@ -967,6 +1046,10 @@ export const queryLessons: ILesson[] = [
             id: 'sqlite',
             label: 'SQLite',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT DATE('now')                                       AS today,
@@ -988,13 +1071,25 @@ export const queryLessons: ILesson[] = [
             id: 'main',
             label: 'null_functions.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             lineNotes: [
-              { line: 1, why: '输出订单编号，方便把转换后的状态与原行一一对应。', ifRemoved: '失去 SELECT 关键字导致语句报语法错误。' },
-              { line: 2, why: 'NULLIF(status, \'paid\') 当状态等于 \'paid\' 时转为 NULL，其余异常状态原样保留。', ifRemoved: '结果少了 abnormal_status 对照列，看不到 NULLIF 的中间效果。' },
-              { line: 3, why: '外层套 COALESCE 把刚才产生的 NULL 替换成中文“正常”，两函数组合简洁地完成状态归一。', ifRemoved: '结果少了最终可读的状态标签列。' },
-              { line: 4, why: '指定从 orders 表取数。', ifRemoved: '数据库不知道 id 与 status 来自哪张表，执行报错。' },
-              { line: 5, why: '精选 2、3、7 号三笔分别代表已支付、已取消与已退款的订单，一屏看全三种分支。', ifRemoved: '返回全表所有订单，焦点不如 3 行代表样本直观。' },
-              { line: 6, why: '按订单号升序排列，保证输出行顺序稳定可复现。', ifRemoved: '结果顺序不再受保证。' },
+              { line: 1, why: '输出订单编号。', ifRemoved: '语句失去 SELECT 关键字，报语法错误。' },
+              {
+                line: 2,
+                why: 'NULLIF：状态等于 paid 时返回 NULL，否则原样返回，于是只有异常状态留了下来。',
+                ifRemoved: '结果少了 abnormal_status 列，其余不变。',
+              },
+              {
+                line: 3,
+                why: '在 NULLIF 外面套一层 COALESCE，把 NULL 换成“正常”，得到一个人能直接读懂的标签。',
+                ifRemoved: '第 2 行末尾多出一个逗号，紧接着就是 FROM，报语法错误。',
+              },
+              { line: 4, why: '数据来自 orders 表。', ifRemoved: 'SQLite 报 no such column: id：数据库不知道这些列来自哪张表。' },
+              { line: 5, why: '只看 2、3、7 三笔订单：一笔正常、一笔已取消、一笔已退款。', ifRemoved: '7 笔订单全部输出，其中 5 笔的标签是“正常”。' },
+              { line: 6, why: '按编号排序，让结果顺序固定。', ifRemoved: '结果的行顺序不再有保证。' },
             ],
             language: 'sql',
             code: code`
@@ -1045,45 +1140,27 @@ export const queryLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请针对指定的目标数据库方言（如 SQLite / PostgreSQL 17 / MySQL 8）编写包含文本加工、日期范围与比率计算的 SQL 查询：1) 计算百分比或客单价时，分子必须显式乘 1.0 或 CAST 为 NUMERIC，分母必须用 NULLIF(denom, 0) 防止除零崩溃；2) WHERE 条件列禁止套函数（如 YEAR(order_date) = 2026 改写为左闭右开范围过滤以保留索引）；3) 严禁混用不同方言的字符串拼接或日期函数。',
+      specPrompt: '目标数据库是 PostgreSQL 17。请写一条查询：输出每笔订单的编号、城市、会员价（金额乘以 0.88 后保留一位小数）、订单编码（城市 || \'-\' || 编号），以及订单日期所在月份的第一天。要求：只用 PostgreSQL 支持的函数；比率计算若出现除法，分母用 NULLIF(分母, 0) 保护；最后说明这条 SQL 换到 MySQL 8 需要修改哪几处。',
       commonAiTraps: [
-        'AI 经常在不确认方言的情况下混写 MySQL 的 DATE_FORMAT / DATEDIFF 与 PostgreSQL 的 DATE_TRUNC，放到另一个库直接报 no such function',
-        'AI 在 WHERE 子句里喜欢写 WHERE strftime(\'%Y\', order_date) = \'2026\' 或 YEAR(created_at) = 2026，导致数据库无法走日期列索引被迫全表扫描',
+        'AI 在 MySQL 中用 || 拼接字符串，结果变成 0 且不报错；或在 PostgreSQL 中写出 MySQL 的 DATE_FORMAT',
+        'AI 计算比率时直接整数相除，PostgreSQL 与 SQLite 中得到 0',
       ],
-      reviewChecklist: [
-        '检查除法表达式是否同时做了“防整数截断（* 1.0 / CAST）”与“防除零（NULLIF(分母, 0)）”',
-        '检查字符串拼接与日期函数与当前运行的数据库方言完全一致',
-        '检查 WHERE 条件左侧的索引列没有被函数包裹（尽量改写成等价范围比较）',
-      ],
+      reviewChecklist: ['确认每个日期、字符串函数都属于目标数据库', '检查除法是否会遇到整数除法和分母为 0', 'WHERE 中是否对列套了函数，能否改写成对常量计算'],
     },
     debugChallenge: {
-      title: '找出这条计算各城市“已支付订单占比”的 SQLite/PostgreSQL 查询里的整数除法与除零暗坑',
+      title: '为什么算出来的“已支付订单占比”是 0',
       language: 'sql',
       buggyCode: code`
-        -- 期望输出每个城市的已支付占比（如 0.50 表示 50%），无订单时不崩溃
-        SELECT city,
-               ROUND(
-                   SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) / COUNT(*),
-                   2
-               ) AS paid_rate
-        FROM orders
-        GROUP BY city
-        ORDER BY city;
+        SELECT (SELECT COUNT(*) FROM orders WHERE status = 'paid')
+               / (SELECT COUNT(*) FROM orders) AS paid_rate;
       `,
-      hint: '在 PostgreSQL 和 SQLite 里，整数 1 除以整数 2 等于 0.5 还是 0？如果某组被过滤或分母表达式为 0 会怎样？',
+      hint: '两个 COUNT(*) 的结果都是整数。在 SQLite 和 PostgreSQL 中，5 / 7 等于多少？',
       fixedCode: code`
-        SELECT city,
-               ROUND(
-                   SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) * 1.0 / NULLIF(COUNT(*), 0),
-                   2
-               ) AS paid_rate
-        FROM orders
-        GROUP BY city
-        ORDER BY city;
+        SELECT ROUND((SELECT COUNT(*) FROM orders WHERE status = 'paid') * 1.0
+                     / (SELECT COUNT(*) FROM orders), 2) AS paid_rate;
       `,
       explanation:
-        '在 PostgreSQL 与 SQLite 中，两个整数相除会直接向零截断小数：上海 2 笔订单里有 1 笔已支付，1 / 2 算出来是 0（0.00）而不是 0.50！把分子乘以 1.0（或 CAST AS NUMERIC）转为小数，并用 NULLIF(分母, 0) 兜底防除零，才既精确又安全。',
+        '两个整数相除，SQLite 和 PostgreSQL 执行的是整数除法，5 / 7 的小数部分被直接丢掉，结果是 0；MySQL 中却是 0.7143，同一条 SQL 在不同数据库得到不同结果。先乘以 1.0 把其中一个数变成小数，再用 ROUND 保留两位，结果是 0.71。',
     },
     checklist: [
       { id: 'concat-dialect', text: '能在三种数据库中写出字符串拼接' },

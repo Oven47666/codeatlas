@@ -41,10 +41,11 @@ function StarterCode({ caseStudy }: { caseStudy: ICaseStudy }) {
       code: caseStudy.starterCode.code,
       sourceKey,
       setupCode: caseStudy.setupCode?.code,
+      sqlRun: caseStudy.starterCode.sqlRun,
     }),
-    [caseStudy.starterCode.language, caseStudy.starterCode.code, caseStudy.setupCode?.code, sourceKey],
+    [caseStudy.starterCode.language, caseStudy.starterCode.code, caseStudy.starterCode.sqlRun, caseStudy.setupCode?.code, sourceKey],
   );
-  const { state, isLive, run, reset } = useCodeRun(source);
+  const { state, isLive, run, stop, reset } = useCodeRun(source);
   const [editing, setEditing] = useState(false);
   const [draftCode, setDraftCode] = useState(caseStudy.starterCode.code);
 
@@ -78,6 +79,7 @@ function StarterCode({ caseStudy }: { caseStudy: ICaseStudy }) {
               live
               language={caseStudy.starterCode.language}
               onRun={() => run(editing ? draftCode : caseStudy.starterCode.code)}
+              onStop={stop}
             />
           </>
         }
@@ -94,9 +96,10 @@ function StarterCode({ caseStudy }: { caseStudy: ICaseStudy }) {
             setDraftCode(caseStudy.starterCode.code);
             reset();
           }}
+          onStop={stop}
         />
       )}
-      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} />}
+      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} sqlRun={caseStudy.starterCode.sqlRun} />}
     </div>
   );
 }
@@ -109,10 +112,11 @@ function SolutionCode({ caseStudy }: { caseStudy: ICaseStudy }) {
       sourceKey: `case:${caseStudy.id}`,
       preset: caseStudy.expectedOutput,
       setupCode: caseStudy.setupCode?.code,
+      sqlRun: caseStudy.solutionCode.sqlRun,
     }),
-    [caseStudy.id, caseStudy.solutionCode.language, caseStudy.solutionCode.code, caseStudy.expectedOutput, caseStudy.setupCode?.code],
+    [caseStudy.id, caseStudy.solutionCode.language, caseStudy.solutionCode.code, caseStudy.solutionCode.sqlRun, caseStudy.expectedOutput, caseStudy.setupCode?.code],
   );
-  const { state, isLive, canRun, run, reset } = useCodeRun(source);
+  const { state, isLive, canRun, run, stop, reset } = useCodeRun(source);
   return (
     <div className="overflow-hidden rounded-lg border border-line">
       <CodeBlock
@@ -127,11 +131,12 @@ function SolutionCode({ caseStudy }: { caseStudy: ICaseStudy }) {
               live={isLive}
               language={caseStudy.solutionCode.language}
               onRun={() => run()}
+              onStop={isLive ? stop : undefined}
             />
           ) : undefined
         }
       />
-      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} />}
+      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} sqlRun={caseStudy.solutionCode.sqlRun} />}
     </div>
   );
 }

@@ -55,6 +55,10 @@ export const joinLessons: ILesson[] = [
             id: 'main',
             label: 'orders_with_customer.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             lineNotes: [
               {
                 line: 1,
@@ -111,6 +115,10 @@ export const joinLessons: ILesson[] = [
             id: 'bad',
             label: '逗号连接，漏写条件',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT COUNT(*)      AS row_count,
@@ -129,6 +137,10 @@ export const joinLessons: ILesson[] = [
             id: 'good',
             label: 'JOIN … ON',
             kind: 'good',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT COUNT(*)      AS row_count,
@@ -156,6 +168,10 @@ export const joinLessons: ILesson[] = [
             id: 'main',
             label: 'order_lines.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT o.id                         AS order_id,
@@ -194,6 +210,10 @@ export const joinLessons: ILesson[] = [
             id: 'main',
             label: 'category_sales.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT p.category,
@@ -232,6 +252,10 @@ export const joinLessons: ILesson[] = [
             id: 'main',
             label: 'join_grain_audit.sql',
             kind: 'good',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             filename: 'join_grain_audit.sql',
             code: code`
@@ -398,6 +422,10 @@ export const joinLessons: ILesson[] = [
             id: 'main',
             label: 'customer_orders.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             lineNotes: [
               { line: 1, why: '以客户为单位输出，每位客户一行。', ifRemoved: '语句没有了 SELECT 关键字，执行时报语法错误。' },
               {
@@ -472,6 +500,10 @@ export const joinLessons: ILesson[] = [
             id: 'bad',
             label: '条件写在 WHERE',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT c.name, o.id AS order_id
@@ -497,6 +529,10 @@ export const joinLessons: ILesson[] = [
             id: 'good',
             label: '条件写在 ON',
             kind: 'good',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT c.name, o.id AS order_id
@@ -534,6 +570,10 @@ export const joinLessons: ILesson[] = [
             id: 'left-join',
             label: 'LEFT JOIN … IS NULL',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT c.id, c.name, c.signup_date
@@ -551,6 +591,10 @@ export const joinLessons: ILesson[] = [
             id: 'not-exists',
             label: 'NOT EXISTS',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT c.id, c.name, c.signup_date
@@ -577,6 +621,10 @@ export const joinLessons: ILesson[] = [
             id: 'main',
             label: 'left_join_audit.sql',
             kind: 'good',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             language: 'sql',
             filename: 'left_join_audit.sql',
             code: code`

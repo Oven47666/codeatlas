@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CODE_VARIANT_KINDS, PRESET_OUTPUT_STATUSES, SNIPPET_LAYOUTS } from '../code';
+import { CODE_VARIANT_KINDS, PRESET_OUTPUT_STATUSES, SNIPPET_LAYOUTS, SQL_DATABASES, SQL_RUN_MODES, SQL_SANDBOX_DATASETS } from '../code';
 import type { ICodeSnippet } from '../code';
 import {
   addIssue,
@@ -49,13 +49,47 @@ export const presetOutputSchema = z
 
 const filenameSchema = z.string().regex(/^[\w.-]+$/, '文件名只能包含字母、数字、下划线、点与连字符');
 
+/** SQL 代码在浏览器沙盒中的运行方式：运行方式与必填字段一一对应。 */
+export const sqlRunSchema = z
+  .strictObject({
+    dataset: z.enum(SQL_SANDBOX_DATASETS),
+    mode: z.enum(SQL_RUN_MODES),
+    expectedError: z.string().trim().min(3, '预期报错片段至少 3 个字符').optional(),
+    databases: z.array(z.enum(SQL_DATABASES)).min(1, '至少标注一种适用的数据库').optional(),
+    setup: z.string().trim().min(1).optional(),
+  })
+  .superRefine((spec, ctx) => {
+    if (spec.mode === 'expected-error' && !spec.expectedError) {
+      addIssue(ctx, ['expectedError'], 'expected-error 模式必须写明预期报错片段，用来确认示例是“因为对的原因而失败”');
+    }
+    if (spec.mode !== 'expected-error' && spec.expectedError) {
+      addIssue(ctx, ['expectedError'], `只有 expected-error 模式才能填写预期报错，当前为 ${spec.mode}`);
+    }
+    if (spec.mode === 'other-database' && !spec.databases) {
+      addIssue(ctx, ['databases'], 'other-database 模式必须标注适用的数据库');
+    }
+    if (spec.mode !== 'other-database' && spec.databases) {
+      addIssue(ctx, ['databases'], `只有 other-database 模式才能标注其他数据库，当前为 ${spec.mode}`);
+    }
+    if (spec.mode === 'other-database' && spec.setup) {
+      addIssue(ctx, ['setup'], 'other-database 模式不会在沙盒中执行，不需要前置脚本');
+    }
+  });
+
 const codeFileShape = {
   language: codeLanguageSchema,
   code: codeSchema,
   filename: filenameSchema.optional(),
+  sqlRun: sqlRunSchema.optional(),
 };
 
-export const codeFileSchema = z.strictObject(codeFileShape);
+function refineSqlRunLanguage(file: { language: string; sqlRun?: unknown }, ctx: IssueSink): void {
+  if (file.sqlRun !== undefined && file.language !== 'sql') {
+    addIssue(ctx, ['sqlRun'], `只有 SQL 代码才能声明 sqlRun，当前语言为 ${file.language}`);
+  }
+}
+
+export const codeFileSchema = z.strictObject(codeFileShape).superRefine(refineSqlRunLanguage);
 
 export const codeVariantSchema = z
   .strictObject({
@@ -69,6 +103,7 @@ export const codeVariantSchema = z
     lineNotes: z.array(lineNoteSchema).min(1, '逐行解析至少需要一条').optional(),
   })
   .superRefine((variant, ctx) => {
+    refineSqlRunLanguage(variant, ctx);
     const lineCount = variant.code.split(/\r?\n/).length;
     if (variant.lineNotes) refineLineNotes(variant.lineNotes, lineCount, ctx, ['lineNotes']);
     if (!variant.highlightLines) return;

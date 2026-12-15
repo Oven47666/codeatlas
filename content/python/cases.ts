@@ -1069,16 +1069,18 @@ export const cases: ICaseStudy[] = [
     requirements: [
       '读取除“商品”以外的所有工作表，合并为一张明细表，并新增“区域”列记录来源工作表名',
       '商品编码去除首尾空格并统一为大写；删除完全重复的订单行',
-      '单价无法解析为数字时，用“商品”表中的标准单价补全，并统计补全了多少行',
+      '单价无法解析为数字时，用“商品”表中的标准单价补全；分别统计原本缺价、实际补全与补全后仍缺价的行数',
+      '补全后仍有缺价的订单（例如商品编码在商品表中不存在）时，列出这些订单号并停止生成正式报表',
       '计算金额（数量 × 单价）与月份（YYYY-MM）',
       '生成区域 × 月份的金额透视表，以及按品类的金额汇总（降序）',
       '把明细、区域月度、品类汇总写入 report.xlsx 的三个工作表，所有表头加粗',
-      '在终端输出清洗后行数、补全单价行数、总金额与各品类金额',
+      '在终端输出清洗后行数、原缺价 / 补全 / 待处理行数、总金额与各品类金额',
     ],
     hints: [
       'pd.ExcelFile 可以先拿到全部工作表名，再用 read_excel 的 sheet_name 传入列表一次读取多个工作表',
       '读取时用 dtype={"单价": str} 保留原始文本，再用 pd.to_numeric(errors="coerce") 转换',
       '与商品表 merge 时传入 validate="many_to_one"，防止商品表中的重复编码放大订单行数',
+      '“补全了几行”不等于“原来缺几行”：商品表里查不到的编码，补全后仍是缺失值，要用补全后的 isna() 再数一次',
       'pivot_table 的 fill_value=0 可以把没有销售的区域月份补成 0',
       '用 pandas 写出数据后，再用 openpyxl 的 load_workbook 打开文件设置样式',
     ],
@@ -1163,6 +1165,16 @@ export const cases: ICaseStudy[] = [
 
         missing_price = orders["单价"].isna()
         orders.loc[missing_price, "单价"] = orders.loc[missing_price, "标准单价"]
+        still_missing = orders["单价"].isna()
+        filled = int((missing_price & ~still_missing).sum())
+        print(
+            f"清洗后 {len(orders)} 行；原缺价 {int(missing_price.sum())} 行，"
+            f"补全 {filled} 行，待处理 {int(still_missing.sum())} 行"
+        )
+        if still_missing.any():
+            pending = "、".join(orders.loc[still_missing, "订单号"])
+            raise SystemExit(f"以下订单的单价无法补全，已停止生成正式报表：{pending}")
+
         orders["金额"] = orders["数量"] * orders["单价"]
         orders["月份"] = orders["下单日期"].dt.strftime("%Y-%m")
 
@@ -1183,7 +1195,6 @@ export const cases: ICaseStudy[] = [
             ws.column_dimensions["A"].width = 14
         wb.save("report.xlsx")
 
-        print(f"清洗后 {len(orders)} 行，补全单价 {int(missing_price.sum())} 行")
         print(f"总金额 {orders['金额'].sum():.2f} 元")
         for category, amount in by_category.itertuples(index=False):
             print(f"{category} {amount:.2f}")
@@ -1191,13 +1202,21 @@ export const cases: ICaseStudy[] = [
     },
     expectedOutput: {
       status: 'success',
-      stdout: '清洗后 7 行，补全单价 1 行\n总金额 3287.00 元\n耳机 1798.00\n键盘 1194.00\n鼠标 295.00\n',
+      stdout: '清洗后 7 行；原缺价 1 行，补全 1 行，待处理 0 行\n总金额 3287.00 元\n耳机 1798.00\n键盘 1194.00\n鼠标 295.00\n',
     },
     reviewNotes: [
       '先统一商品编码再去重：E003 的“ k-01”在清洗后与 K-01 一致，能正确关联到商品表；顺序反过来就会漏掉匹配。',
       '单价以文本读取后再统一转换，“暂无”这类值变成 NaN 后才能被识别和补全；直接按数字读取时整列可能被识别为 object 类型。',
       'merge 时的 validate="many_to_one" 是一道保险：商品表一旦出现重复编码，脚本会立刻报错，而不是生成金额翻倍的错误报表。',
       '把每一步写成代码而不是在 Excel 中手工处理，下个月只需替换源文件重新运行，结果可复现、可审计。',
+      '“补全了几行”必须在补全之后重新数：只用补全前的缺价行数当作“已补全”，商品编码查不到时报告会谎称已补全，总金额却悄悄少了一单。仍有缺价时停止生成报表，比交出一份少算了钱的正式报表更安全。',
+    ],
+    dirtyDataScenarios: [
+      {
+        name: '缺价订单的商品编码在商品表中不存在',
+        description: '把 E004 的商品编码从 H-03 改成 X-99，它的单价仍是“暂无”，商品表里也查不到标准单价。',
+        expectedBehavior: '输出“原缺价 1 行，补全 0 行，待处理 1 行”，列出 E004，并停止生成 report.xlsx；不能报告“已补全 1 行”，也不能交出少算了 E004 的总金额。',
+      },
     ],
     tags: ['pandas', 'Excel', '数据清洗', '报表自动化'],
   },

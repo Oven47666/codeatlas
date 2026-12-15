@@ -107,7 +107,20 @@ const POINTS_ROWS = code`
 `;
 
 const POINTS_FIX = code`
-  -- 修正：12 月 11 日的双倍积分活动已取消，撤销这两条记录
+  -- ① 预检：用与删除完全相同的条件查一遍，确认正好是这 2 条
+  SELECT id, member_id, points, reason, created_on
+  FROM point_logs
+  WHERE reason = '双倍积分活动' AND created_on = '2026-12-11';
+
+  -- ② 演练：在事务中删除，看一眼删除后的流水条数，再撤销，确认撤销后数据完好
+  BEGIN;
+  DELETE FROM point_logs
+  WHERE reason = '双倍积分活动' AND created_on = '2026-12-11';
+  SELECT COUNT(*) AS logs_after_delete FROM point_logs;
+  ROLLBACK;
+  SELECT COUNT(*) AS logs_after_rollback FROM point_logs;
+
+  -- ③ 确认无误后正式执行并提交
   BEGIN;
   DELETE FROM point_logs
   WHERE reason = '双倍积分活动' AND created_on = '2026-12-11';
@@ -663,7 +676,8 @@ export const cases: ICaseStudy[] = [
     ],
     reviewNotes: [
       '积分余额不单独存一列，而是由流水汇总得出：流水是事实，余额是计算结果。撤销错发的积分，只需处理对应的流水。',
-      '删除前先用完全相同的 WHERE 条件 SELECT 一遍，确认正好是那 2 条。真实系统里更常见的做法是追加一条负数的“冲正”流水，保留完整的审计记录。',
+      '删除前先用完全相同的 WHERE 条件 SELECT 一遍，确认正好是那 2 条；再在事务中演练一次：删除后流水从 6 条变成 4 条，ROLLBACK 后又回到 6 条，说明撤销有效，最后才正式提交。运行参考答案时，页面会按顺序列出每一步的结果。',
+      '真实系统里更常见的做法是追加一条负数的“冲正”流水，而不是删除原记录，这样能保留完整的审计记录。',
       'level IN (...) 的 CHECK 约束挡住了“VIP”这类不存在的等级，手机号上的 UNIQUE 约束挡住了重复注册。',
       '积分列没有命名为 change：CHANGE 是 MySQL 的保留字，用作列名会在 MySQL 中报语法错误。',
     ],
@@ -683,17 +697,18 @@ export const cases: ICaseStudy[] = [
       '输出月份（YYYY-MM）、品类、销售额',
       '计算品类销售额占当月总销售额的百分比，保留一位小数',
       '计算品类在当月的销售额排名，并列时名次相同',
-      '给出同一品类上个月的销售额，没有上月数据时为空',
+      '给出同一品类上一个自然月的销售额：上个月没有销售时为空，不能拿更早月份的数据顶替；上个月有记录但销售额为 0 时显示 0',
       '按月份升序、当月排名升序排列',
     ],
     hints: [
       '先用 CTE 把明细汇总到“月份 × 品类”粒度，再在外层计算窗口指标',
       '当月占比：SUM(revenue) OVER (PARTITION BY 月份)',
       '允许并列的排名用 RANK()',
-      '上月销售额：LAG(revenue) OVER (PARTITION BY 品类 ORDER BY 月份)',
+      '上月销售额不要直接用 LAG：LAG 取的是“上一条记录”，中间缺一个月时会拿到更早月份的数。把汇总结果按“品类相同、月份等于本月减一个月”自连接（LEFT JOIN）一次',
+      'SQLite 中“本月减一个月”可以写成 strftime(\'%Y-%m\', 月份 || \'-01\', \'-1 month\')',
     ],
     relatedLessonIds: ['sql-cte', 'sql-window-functions', 'sql-window-ranking', 'sql-window-lag-lead'],
-    techStack: ['PostgreSQL（SQLite 中把 to_char 换成 strftime(\'%Y-%m\', …)，MySQL 中换成 DATE_FORMAT）'],
+    techStack: ['SQLite（本页沙盒可直接运行）；PostgreSQL 中月份写成 to_char(日期, \'YYYY-MM\')，MySQL 中写成 DATE_FORMAT(日期, \'%Y-%m\')'],
     setupCode: SHOP_SETUP,
     starterCode: {
       language: 'sql',
@@ -713,23 +728,27 @@ export const cases: ICaseStudy[] = [
       filename: 'category_monthly.sql',
       code: code`
         WITH monthly_category AS (
-            SELECT to_char(o.order_date, 'YYYY-MM')  AS order_month,
+            SELECT strftime('%Y-%m', o.order_date)  AS order_month,
                    p.category,
                    SUM(oi.quantity * oi.unit_price) AS revenue
             FROM orders AS o
             JOIN order_items AS oi ON oi.order_id = o.id
             JOIN products    AS p  ON p.id = oi.product_id
             WHERE o.status = 'paid'
-            GROUP BY to_char(o.order_date, 'YYYY-MM'), p.category
+            GROUP BY strftime('%Y-%m', o.order_date), p.category
         )
-        SELECT order_month,
-               category,
-               revenue,
-               ROUND(revenue * 100.0 / SUM(revenue) OVER (PARTITION BY order_month), 1) AS month_share_pct,
-               RANK() OVER (PARTITION BY order_month ORDER BY revenue DESC)             AS rank_in_month,
-               LAG(revenue) OVER (PARTITION BY category ORDER BY order_month)           AS prev_month_revenue
-        FROM monthly_category
-        ORDER BY order_month, rank_in_month;
+        SELECT cur.order_month,
+               cur.category,
+               cur.revenue,
+               ROUND(cur.revenue * 100.0 / SUM(cur.revenue) OVER (PARTITION BY cur.order_month), 1) AS month_share_pct,
+               RANK() OVER (PARTITION BY cur.order_month ORDER BY cur.revenue DESC)                 AS rank_in_month,
+               prev.revenue                                                                         AS prev_month_revenue
+        FROM monthly_category AS cur
+        -- 按自然月对齐：只取“本月减一个月”那一行，上个月没有销售时为空
+        LEFT JOIN monthly_category AS prev
+               ON prev.category = cur.category
+              AND prev.order_month = strftime('%Y-%m', cur.order_month || '-01', '-1 month')
+        ORDER BY cur.order_month, rank_in_month;
       `,
     },
     expectedOutput: {
@@ -748,9 +767,23 @@ export const cases: ICaseStudy[] = [
     },
     reviewNotes: [
       '按成交单价而不是商品表的当前价格计算，商品调价后历史报表才不会变化。',
-      '三个窗口函数的 PARTITION BY 各不相同：占比与排名按月份分区，上月对比按品类分区，这是一条查询里同时回答多个问题的关键。',
+      '占比与排名都按月份分区（PARTITION BY order_month），一条查询里同时回答了两个问题。',
+      '上月对比没有用 LAG：LAG 取的是同一品类的“上一条记录”。如果音频 11 月卖了 899 元、12 月没有已付订单、次年 1 月卖了 700 元，LAG 会把 11 月的 899 当成 1 月的“上月”，环比就错了。按“月份等于本月减一个月”自连接，上个月没有记录时得到空值，才符合“上一个自然月”的定义。',
+      'PostgreSQL 中可以把月份保留为日期类型：date_trunc(\'month\', order_date) 与 date_trunc(\'month\', order_date) - INTERVAL \'1 month\' 对齐；MySQL 中用 DATE_FORMAT 与 DATE_SUB。',
       '配件 10 月没有销售，11 月的上月销售额为空而不是 0；如果报表要求显示 0，需要先用“月份 × 品类”的完整组合 LEFT JOIN 汇总结果。',
       '音频 12 月没有销售，结果中也就没有这一行。要发现“销量归零”的品类，同样需要补全组合后再比较。',
+    ],
+    dirtyDataScenarios: [
+      {
+        name: '中间缺了一个月',
+        description: '音频 11 月卖出 899 元，12 月没有已付订单，次年 1 月卖出 700 元。',
+        expectedBehavior: '1 月的上月销售额为空，而不是把 11 月的 899 元当成上月；用 LAG 的写法会在这里出错。',
+      },
+      {
+        name: '上个月有记录但销售额为 0',
+        description: '12 月有一笔音频订单的成交价为 0 元（例如赠品），次年 1 月卖出 700 元。',
+        expectedBehavior: '1 月的上月销售额显示 0，而不是空值：上个月“有记录、金额为 0”与“没有记录”是两回事。',
+      },
     ],
     tags: ['窗口函数', '品类分析', '月度复盘'],
   },
@@ -768,12 +801,14 @@ export const cases: ICaseStudy[] = [
       '输出步骤序号、步骤名称与人数',
       '计算每一步相对于注册人数的整体转化率，以及相对于上一步的步骤转化率，均保留一位小数',
       '第一步没有上一步，步骤转化率为空',
+      '另外单独计算“11 月支付过的客户中，12 月再次支付的比例”，写明分母是 11 月支付客户数，并给出数据截止日期',
     ],
     hints: [
       '先用 LEFT JOIN 按客户统计订单数与已支付订单数，没下过单的客户也要保留',
       '“已支付订单数”可以用 COUNT(CASE WHEN status = \'paid\' THEN 1 END)',
       '次月留存可以用 INTERSECT 求两个月已支付客户的交集',
       '用 UNION ALL 把各步骤拼成一张表，再用 FIRST_VALUE 与 LAG 计算转化率',
+      '漏斗的“次月留存”除以注册人数、除以复购人数，都不是“11 月客户的次月再支付率”；后者的分母是 11 月支付过的客户',
     ],
     relatedLessonIds: ['sql-cte', 'sql-conditional-aggregation', 'sql-set-operations', 'sql-window-frames'],
     techStack: ['SQL（PostgreSQL / SQLite 通用写法；MySQL 需 8.0.31 及以上版本以支持 INTERSECT）'],
@@ -795,6 +830,22 @@ export const cases: ICaseStudy[] = [
       language: 'sql',
       filename: 'funnel.sql',
       code: code`
+        -- 补充指标：11 月支付过的客户中，12 月再次支付的比例（分母是 11 月支付客户数）
+        WITH nov_paid AS (
+            SELECT DISTINCT customer_id FROM orders
+            WHERE status = 'paid' AND order_date >= '2026-11-01' AND order_date < '2026-12-01'
+        ),
+        dec_paid AS (
+            SELECT DISTINCT customer_id FROM orders
+            WHERE status = 'paid' AND order_date >= '2026-12-01' AND order_date < '2027-01-01'
+        )
+        SELECT (SELECT COUNT(*) FROM nov_paid)                                                  AS nov_paid_customers,
+               (SELECT COUNT(*) FROM nov_paid WHERE customer_id IN (SELECT customer_id FROM dec_paid)) AS paid_again_in_dec,
+               ROUND((SELECT COUNT(*) FROM nov_paid WHERE customer_id IN (SELECT customer_id FROM dec_paid)) * 100.0
+                     / (SELECT COUNT(*) FROM nov_paid), 1)                                      AS repeat_pct,
+               (SELECT MAX(order_date) FROM orders)                                             AS data_through;
+
+        -- 转化漏斗
         WITH customer_stats AS (
             SELECT c.id,
                    COUNT(o.id)                                   AS all_orders,
@@ -845,7 +896,8 @@ export const cases: ICaseStudy[] = [
     },
     reviewNotes: [
       '王五唯一的 11 月订单被取消了，但他在 12 月完成了支付，所以“下单”与“支付”都算他；漏斗按客户去重，而不是按订单计数。',
-      '复购到次月留存的流失最值得关注：11 月支付的 3 位客户中只有李四在 12 月再次支付。',
+      '漏斗中“次月留存”的 20.0%（1/5）是相对注册人数，50.0%（1/2）是相对复购人数，两个数都没错；但“11 月客户的次月再支付率”要以 11 月支付过的 3 位客户为分母：只有李四在 12 月再次支付，约 33.3%（1/3）。同一个“1 人”，分母不同含义就不同，报告里要写清分母。',
+      '示例数据的最后一笔订单是 12 月 8 日，12 月还没有结束，33.3% 只是“截至 12 月 8 日”的观察值，不能当成整月留存率。',
       'FIRST_VALUE 与 LAG 都基于 ORDER BY step 定义的窗口；漏斗表只有几行，窗口函数的开销可以忽略。',
       '真实业务中的“注册”往往来自独立的事件表，人数口径（是否剔除测试账号、是否限定注册时间段）要和业务方事先对齐。',
     ],
@@ -862,13 +914,16 @@ export const cases: ICaseStudy[] = [
       '商城要上线商品评价功能：买家可以对已购买的商品打分并写评价，评价需要审核后才能展示。商品详情页会频繁查询“某商品最近 3 条已审核的评价”。上线前请完成表结构设计，并确保这条高频查询既不全表扫描，也不需要额外排序。',
     requirements: [
       '评价关联订单、商品与客户，三者都要有外键约束',
+      '只能评价这笔订单里真实买过的商品，评价人必须是这笔订单的买家：两条规则都由数据库约束保证，而不是靠应用程序自觉',
       '评分只能是 1～5 的整数，评价内容与状态不能为空',
       '同一笔订单中的同一件商品只能评价一次',
       '为“某商品最近 3 条已审核评价”的查询设计索引',
       '用执行计划证明查询走了索引，并且不再出现 USE TEMP B-TREE FOR ORDER BY',
     ],
     hints: [
-      '“只能评价一次”用 UNIQUE (order_id, product_id) 表达',
+      '“只能评价一次”用 UNIQUE (order_id, product_id) 表达；它只能防重复，挡不住“评价没买过的商品”',
+      '“买过这件商品”可以用复合外键 FOREIGN KEY (order_id, product_id) REFERENCES order_items (order_id, product_id) 表达',
+      '“评价人是买家”可以先给 orders 建唯一索引 (id, customer_id)，再用 FOREIGN KEY (order_id, customer_id) 引用它',
       '联合索引的列顺序：先放等值条件的列，再放排序列',
       '索引按 created_at 升序存储，数据库可以反向扫描来满足 ORDER BY created_at DESC',
       '优化前先执行一次 EXPLAIN QUERY PLAN，记录 SCAN 与 USE TEMP B-TREE，对比优化后的结果',
@@ -880,7 +935,8 @@ export const cases: ICaseStudy[] = [
       language: 'sql',
       filename: 'reviews.sql',
       code: `${code`
-        -- TODO 1：补全约束（外键、评分范围、非空、同一订单中的同一商品只能评价一次）
+        -- TODO 1：补全约束（外键、评分范围、非空、同一订单中的同一商品只能评价一次、
+        --         只能评价这笔订单里买过的商品、评价人必须是订单的买家）
         CREATE TABLE reviews (
             id          INTEGER PRIMARY KEY,
             order_id    INTEGER,
@@ -900,6 +956,9 @@ export const cases: ICaseStudy[] = [
       language: 'sql',
       filename: 'reviews.sql',
       code: `${code`
+        -- 让“订单号 + 买家”成为可以被外键引用的组合，用来校验评价人就是买家
+        CREATE UNIQUE INDEX ux_orders_id_customer ON orders (id, customer_id);
+
         CREATE TABLE reviews (
             id          INTEGER PRIMARY KEY,
             order_id    INTEGER     NOT NULL REFERENCES orders (id),
@@ -910,7 +969,11 @@ export const cases: ICaseStudy[] = [
             status      VARCHAR(20) NOT NULL DEFAULT 'pending'
                         CHECK (status IN ('pending', 'approved', 'rejected')),
             created_at  TIMESTAMP   NOT NULL,
-            UNIQUE (order_id, product_id)
+            UNIQUE (order_id, product_id),
+            -- 评价的必须是这笔订单里真实买过的商品
+            FOREIGN KEY (order_id, product_id) REFERENCES order_items (order_id, product_id),
+            -- 写评价的必须是这笔订单的买家
+            FOREIGN KEY (order_id, customer_id) REFERENCES orders (id, customer_id)
         );
       `}\n\n${REVIEW_ROWS}\n\n${code`
         -- 等值条件列在前，排序列在后
@@ -929,6 +992,11 @@ export const cases: ICaseStudy[] = [
         name: '恶意刷评：同一订单同一商品重复提交评价或越界打分',
         description: '接口重试或异常请求试图对 (order_id=101, product_id=1) 插入第二条评价，或传入 rating=0 / rating=6。',
         expectedBehavior: '数据库底层 UNIQUE (order_id, product_id) 与 CHECK (rating BETWEEN 1 AND 5) 约束直接拒绝脏写入。',
+      },
+      {
+        name: '评价没买过的商品、替别人的订单写评价',
+        description: '订单 102 只买了降噪耳机（商品 3），却提交了对静音键盘（商品 1）的评价；或者客户 1 为客户 2 的订单 102 写评价。',
+        expectedBehavior: '复合外键 (order_id, product_id) → order_items 与 (order_id, customer_id) → orders 拒绝写入，SQLite 报 FOREIGN KEY constraint failed。',
       },
       {
         name: '未审核评价混入详情页与高并发排序慢查询',
@@ -951,9 +1019,9 @@ export const cases: ICaseStudy[] = [
     reviewNotes: [
       '执行计划中只剩一行 SEARCH：通过索引定位到“商品 1 + approved”的连续区间，并按 created_at 倒序读取前 3 条，不需要排序。去掉 EXPLAIN QUERY PLAN 执行查询，返回 id 为 7、6、1 的三条评价。',
       '把 status 放在 product_id 之后、created_at 之前：两个等值条件都能用上索引，排序列紧随其后，顺序才对得上。若写成 (product_id, created_at, status)，status 只能在扫描时逐行过滤。',
-      'UNIQUE (order_id, product_id) 本身也会创建一个索引，可以加速“查询某订单的评价”；与订单明细表使用相同的组合，保证评价的一定是真实购买过的“订单—商品”。',
+      'UNIQUE (order_id, product_id) 本身也会创建一个索引，可以加速“查询某订单的评价”，但它只防重复：订单 102 只买了商品 3，只有唯一约束时，照样能写入一条对商品 1 的评价。真正保证“评价的是买过的商品”的，是引用订单明细表的复合外键 (order_id, product_id)。',
       '没有把商品名称、客户姓名冗余进评价表，展示时通过 JOIN 获取，符合第三范式；如果详情页压力很大，再考虑缓存或冗余字段。',
-      'customer_id 可以由 order_id 推导出来，严格来说存在冗余；保留它是为了高效地查询“我的评价”，需要在写入时保证与订单的客户一致。',
+      'customer_id 可以由 order_id 推导出来，严格来说存在冗余；保留它是为了高效地查询“我的评价”。冗余字段必须由约束保证一致：先给 orders 建唯一索引 (id, customer_id)，再让评价用复合外键 (order_id, customer_id) 引用它，写错买家就会被拒绝。PostgreSQL 与 MySQL 同样支持这种写法。',
     ],
     tags: ['表设计', '索引', '执行计划'],
   },

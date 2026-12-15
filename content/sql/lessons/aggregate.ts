@@ -11,27 +11,30 @@ export const aggregateLessons: ILesson[] = [
     title: '聚合函数：COUNT、SUM、AVG、MIN、MAX',
     summary: '聚合函数把多行数据汇总为一个值。重点掌握 COUNT 的三种写法，以及聚合函数遇到 NULL 和空结果集时的行为。',
     keyTakeaway: '除 COUNT(*) 外，聚合函数都会忽略 NULL；对空结果集求 SUM 得到的是 NULL 而不是 0，需要用 COALESCE 兜底。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '聚合函数像店长打烊后盘账：不用把几百张小票一张张念出来，直接报出“今天一共几单（COUNT）、总营收多少（SUM）、均价多少（AVG）、最高最低各多少（MAX/MIN）”。但要留心：没填评分的小票不会被算进平均分的分母里。',
-      definition: '把多行数据压缩为单个汇总值的五类标准函数：COUNT(*)、COUNT(列)、COUNT(DISTINCT 列)、SUM、AVG、MIN、MAX。除 COUNT(*) 外均自动忽略 NULL，且空结果集上 SUM/AVG 返回 NULL。',
+      analogy: '聚合函数像收银员：把一摞小票交给她，她不会一张张念给你听，只告诉你“一共几张、总金额多少、最贵的一张多少钱”。没打分的那几张评价单，她算平均分时会直接跳过。',
+      definition: 'COUNT、SUM、AVG、MIN、MAX 把多行汇总成一个值，执行顺序是先 WHERE 过滤、再聚合。除 COUNT(*) 外，聚合函数都会跳过 NULL；没有任何行时 COUNT 返回 0，SUM 等返回 NULL，需要用 COALESCE 兜底。聚合函数不能写在 WHERE 中。',
     },
-    keyTerms: ['sql-term-aggregate', 'sql-term-null', 'sql-term-grain', 'sql-term-alias'],
+    keyTerms: ['sql-term-aggregate', 'sql-term-distinct', 'sql-term-null', 'sql-term-subquery'],
     depthGuide: [
-      { topic: 'COUNT(*)、COUNT(列) 与 COUNT(DISTINCT 列) 的本质区别', depth: 'master', note: '分别统计总行数、非空行数、去重非空值个数' },
-      { topic: 'AVG 跳过 NULL 与空结果集 SUM 返回 NULL（需 COALESCE(..., 0) 兜底）', depth: 'master', note: '业务口径里“未评分算跳过还是算 0 分”决定公式完全不同' },
-      { topic: '单表整体聚合与表粒度（一行代表什么）的关系', depth: 'understand', note: '先确认订单表是一行一单还是一行一商品，再下笔写 COUNT/SUM' },
-      { topic: 'STRING_AGG / GROUP_CONCAT 与统计类聚合函数（STDDEV、PERCENTILE）', depth: 'lookup', note: '做文本拼接汇总或分位数统计时按目标数据库查阅' },
-      { topic: '把一段多指标 KPI 需求翻译成单次扫描汇总查询', depth: 'delegate', note: '让 AI 写出聚合 SQL 后，专门造一组含 NULL 与 0 行命中的样例核对边界结果' },
+      { topic: 'COUNT(*)、COUNT(列)、COUNT(DISTINCT 列) 的区别', depth: 'master' },
+      { topic: '聚合跳过 NULL，空结果集上 SUM 返回 NULL', depth: 'master' },
+      { topic: '先 WHERE 过滤再聚合，聚合函数不能写进 WHERE', depth: 'master' },
+      { topic: '累加器如何逐行计算出聚合结果', depth: 'understand' },
+      { topic: 'STRING_AGG、GROUP_CONCAT 等其他聚合函数', depth: 'lookup', note: '各数据库名称不同，用时查文档' },
+      { topic: '把口头的指标定义翻译成聚合 SQL', depth: 'delegate', note: '让 AI 写完后，先确认它对缺失值的处理是否符合业务口径' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'sql-select-basics', relation: '聚合依然先执行 FROM 和 WHERE 过滤，再把留下的行汇总成结果' },
-        { lessonId: 'sql-builtin-functions', relation: '常配合 COALESCE 给空聚合兜底、ROUND 保留两位小数' },
+        { lessonId: 'sql-select-basics', relation: 'WHERE 先过滤，聚合在过滤之后计算' },
+        { lessonId: 'sql-data-types', relation: 'NULL 在聚合中被跳过' },
       ],
       usedIn: [
-        { scenario: '下一课配合 GROUP BY 按城市、品类分别汇总，再用 HAVING 筛选组', lessonId: 'sql-group-by' },
-        { scenario: '配合 CASE WHEN 写出一条查询同时输出多个业务口径的条件聚合', lessonId: 'sql-conditional-aggregation' },
-        { scenario: '阶段综合实战：汇总每个城市的订单数、总营收与客单价', caseId: 'sql-case-city-sales' },
+        { scenario: 'GROUP BY 让每一组分别聚合', lessonId: 'sql-group-by' },
+        { scenario: '阶段综合实战：城市销售日报', caseId: 'sql-case-city-sales' },
+        { scenario: '在聚合函数里写 CASE，一次算出多个口径', lessonId: 'sql-conditional-aggregation' },
+        { scenario: '用子查询把聚合结果当作筛选条件', lessonId: 'sql-subqueries' },
       ],
     },
     difficulty: 'beginner',
@@ -53,6 +56,28 @@ export const aggregateLessons: ILesson[] = [
             id: 'main',
             label: 'paid_overview.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
+            lineNotes: [
+              { line: 1, why: 'COUNT(*) 数出已支付订单的行数：5。', ifRemoved: '语句失去 SELECT 关键字，报语法错误。' },
+              {
+                line: 2,
+                why: 'COUNT(DISTINCT city) 数出不同城市的个数：北京有两笔，所以是 4 个城市。',
+                ifRemoved: '结果少了 city_count 列。',
+              },
+              { line: 3, why: '已支付订单的金额总和 734.40。', ifRemoved: '结果少了 total_amount 列。' },
+              { line: 4, why: '平均金额，ROUND 保留两位小数：146.88。', ifRemoved: '结果少了 avg_amount 列。' },
+              { line: 5, why: '最小金额 85.50。', ifRemoved: '结果少了 min_amount 列。' },
+              { line: 6, why: '最大金额 230.00。这是最后一列，后面不能再有逗号。', ifRemoved: '第 5 行末尾多出一个逗号，紧接着就是 FROM，报语法错误。' },
+              { line: 7, why: '数据来自 orders 表。', ifRemoved: 'SQLite 报 no such column: city：数据库不知道这些列来自哪张表。' },
+              {
+                line: 8,
+                why: '先过滤出已支付的订单，再做聚合。',
+                ifRemoved: '已取消、已退款的订单也被统计进来：变成 7 单、944.40 元，最小金额变成 60.00。',
+              },
+            ],
             language: 'sql',
             code: code`
               SELECT COUNT(*)              AS order_count,
@@ -85,6 +110,10 @@ export const aggregateLessons: ILesson[] = [
             id: 'main',
             label: 'survey.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               CREATE TABLE survey (user_id INTEGER, score INTEGER);
@@ -117,13 +146,10 @@ export const aggregateLessons: ILesson[] = [
             id: 'main',
             label: 'empty_set.sql',
             kind: 'neutral',
-            lineNotes: [
-              { line: 1, why: 'COUNT(*) 对空结果集返回整数 0，不会返回 NULL。', ifRemoved: '失去 SELECT 关键字导致语句直接报语法错误。' },
-              { line: 2, why: '没有一行满足条件时，SUM(amount) 返回 NULL 而不是 0，直接拿去算加减会把整条公式传染成 NULL。', ifRemoved: '看不到未兜底时 SUM 返回 NULL 的真实表现。' },
-              { line: 3, why: '用 COALESCE(SUM(amount), 0) 把空结果集的 NULL 稳定转换成 0，报表和下游程序才能放心运算。', ifRemoved: '缺少空结果集的标准兜底写法。' },
-              { line: 4, why: '指定统计的数据来源为 orders 表。', ifRemoved: '数据库找不到 amount 与 city 列，执行报错。' },
-              { line: 5, why: '示例表中没有广州订单，用来故意构造 0 行命中的空结果集场景。', ifRemoved: '会汇总全部 7 笔订单，演示不出空结果集与 NULL 的区别。' },
-            ],
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT COUNT(*)                 AS order_count,
@@ -161,38 +187,27 @@ export const aggregateLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请编写统计订单核心 KPI（订单数、去重城市数、总金额、平均客单价、最大最小金额）的 SQL 聚合查询：1) 显式区分 COUNT(*)、COUNT(列) 与 COUNT(DISTINCT 列)；2) 所有 SUM / AVG 均考虑无匹配行返回 NULL 的场景，必要时用 COALESCE(..., 0) 兜底；3) 若字段存在 NULL，明确注释平均值是“仅统计非空行”还是“缺失按 0 计入分母”。',
+      specPrompt: '请写一条 SQL 统计已支付订单（status = \'paid\'）的订单数、涉及城市数、总金额、客单价（保留两位小数）。要求：1) 用 COUNT(DISTINCT city) 统计城市数；2) 总金额用 COALESCE(SUM(amount), 0)，没有订单时返回 0；3) 不要在 WHERE 中使用聚合函数；4) 说明 AVG 对 NULL 的处理方式，以及在什么口径下应改用 SUM / COUNT(*)。',
       commonAiTraps: [
-        'AI 写当日销售额汇总时直接写 SUM(amount) 而不加 COALESCE，导致零成交日期返回 NULL 并在下游计算同比/环比时整个报表变空',
-        'AI 常忽略 AVG(col) 自动跳过 NULL 的特性，把“未评分用户的 0 分”排除出分母导致平均分虚高',
+        'AI 在 WHERE 中直接写 amount > AVG(amount)，报 misuse of aggregate',
+        'AI 用 AVG 计算含缺失值的指标，却没有说明缺失值被跳过，统计口径与业务预期不一致',
       ],
-      reviewChecklist: [
-        '确认涉及求和的指标在可能返回 0 行时已包上 COALESCE(SUM(...), 0)',
-        '确认 AVG(col) 与业务口径一致：明确缺失值该忽略还是用 COALESCE(col, 0) 计入分母',
-        '确认 COUNT(*) 与 COUNT(DISTINCT pk) 口径清晰，尤其在关联表后没有重复计数',
-      ],
+      reviewChecklist: ['COUNT 用的是 *、列还是 DISTINCT 列，是否符合要回答的问题', '可能为空的 SUM 是否套了 COALESCE', '缺失值的处理口径是否和业务方确认过'],
     },
     debugChallenge: {
-      title: '找出这条“统计全体受访者平均满意度与广州总营收”查询里的两处 NULL 口径错误',
+      title: '为什么“上海与广州的已支付总额”显示为空',
       language: 'sql',
       buggyCode: code`
-        -- 业务口径：广州无订单时总营收应显示 0.00，且与 100 元保底补贴相加；
-        -- 退款订单 amount 保留原值，我们只想统计广州已支付单的应收合计
-        SELECT COUNT(amount)         AS paid_cnt,
-               SUM(amount) + 100     AS revenue_with_subsidy
-        FROM orders
-        WHERE city = '广州' AND status = 'paid';
+        SELECT (SELECT SUM(amount) FROM orders WHERE city = '上海' AND status = 'paid')
+             + (SELECT SUM(amount) FROM orders WHERE city = '广州' AND status = 'paid') AS east_total;
       `,
-      hint: '广州在 orders 表中没有任何订单：SUM(amount) 返回什么？NULL + 100 等于 100 还是 NULL？',
+      hint: '订单表里有广州的订单吗？没有任何行时，SUM 返回什么？任何数加上它会得到什么？',
       fixedCode: code`
-        SELECT COUNT(*)                         AS paid_cnt,
-               COALESCE(SUM(amount), 0) + 100   AS revenue_with_subsidy
-        FROM orders
-        WHERE city = '广州' AND status = 'paid';
+        SELECT COALESCE((SELECT SUM(amount) FROM orders WHERE city = '上海' AND status = 'paid'), 0)
+             + COALESCE((SELECT SUM(amount) FROM orders WHERE city = '广州' AND status = 'paid'), 0) AS east_total;
       `,
       explanation:
-        'WHERE 过滤后结果为 0 行时，SUM(amount) 返回 NULL 而不是 0；NULL + 100 根据空值传染规则依然得到 NULL，连 100 元保底补贴一起消失！必须先用 COALESCE(SUM(amount), 0) 转为 0 再相加，且统计订单笔数用 COUNT(*) 更直接表达“按行计数”。',
+        '示例数据里没有广州的订单，空结果集上的 SUM 返回 NULL 而不是 0；120 加上 NULL 的结果还是 NULL，于是整个总额变成了空。给每个可能为空的 SUM 套上 COALESCE(…, 0)，结果才是 120。',
     },
     checklist: [
       { id: 'count-forms', text: '能说清 COUNT(*)、COUNT(列) 与 COUNT(DISTINCT 列) 的区别' },
@@ -252,6 +267,10 @@ export const aggregateLessons: ILesson[] = [
             id: 'main',
             label: 'city_sales.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             lineNotes: [
               {
                 line: 1,
@@ -323,6 +342,11 @@ export const aggregateLessons: ILesson[] = [
             id: 'bad',
             label: '在 WHERE 中使用聚合',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'expected-error',
+              expectedError: 'misuse of aggregate',
+            },
             language: 'sql',
             code: code`
               SELECT city, SUM(amount) AS total_amount
@@ -340,6 +364,10 @@ export const aggregateLessons: ILesson[] = [
             id: 'good',
             label: '使用 HAVING',
             kind: 'good',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT city, SUM(amount) AS total_amount
@@ -374,6 +402,10 @@ export const aggregateLessons: ILesson[] = [
             id: 'main',
             label: 'grain_precheck.sql',
             kind: 'good',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             filename: 'grain_precheck.sql',
             code: code`

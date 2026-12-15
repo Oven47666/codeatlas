@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { useUrlState } from '@/app/url-state';
 import { cn } from '@/lib/cn';
+import { databaseNames } from '@/adapters/runner/sqljs-code-runner';
+import { Disclosure } from '@/components/ui/Disclosure';
 import type { CodeVariantKind, ICodeSnippet, ICodeVariant } from '@/types';
 import { CodeBlock } from './CodeBlock';
 import { LineNotesPanel, LineNotesToggleButton, lineNoteLines } from './LineNotes';
@@ -22,10 +24,11 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
       code: variant.code,
       sourceKey,
       preset: variant.preset,
+      sqlRun: variant.sqlRun,
     }),
-    [variant.language, variant.code, variant.preset, sourceKey],
+    [variant.language, variant.code, variant.preset, variant.sqlRun, sourceKey],
   );
-  const { state, isLive, canRun, run, reset } = useCodeRun(source);
+  const { state, isLive, canRun, run, stop, reset } = useCodeRun(source);
   const [editing, setEditing] = useState(false);
   const [draftCode, setDraftCode] = useState(variant.code);
   const { state: urlState } = useUrlState();
@@ -73,6 +76,7 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
                   live={isLive}
                   language={variant.language}
                   onRun={() => run(editing ? draftCode : variant.code)}
+                  onStop={isLive ? stop : undefined}
                 />
               )}
             </>
@@ -80,6 +84,21 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
         }
         className="flex-1"
       />
+      {variant.sqlRun?.mode === 'other-database' && (
+        <p className="border-t border-line bg-subtle/40 px-3.5 py-1.5 text-[12.5px] text-ink-muted">
+          这段代码适用于 {databaseNames(variant.sqlRun.databases)}，本站的浏览器沙盒是 SQLite，不会执行它。
+        </p>
+      )}
+      {variant.sqlRun?.setup && (
+        <Disclosure
+          className="border-t border-line"
+          summaryClassName="px-3.5 py-1.5 hover:bg-subtle/60"
+          bodyClassName="border-t border-line"
+          summary={<span className="text-[12.5px] text-ink-muted">运行前会先准备这些数据（点击查看）</span>}
+        >
+          <CodeBlock bare code={variant.sqlRun.setup} language="sql" />
+        </Disclosure>
+      )}
       {notesOpen && lineNotes.length > 0 && (
         <LineNotesPanel code={variant.code} notes={lineNotes} activeIndex={activeNote} onActiveChange={setActiveNote} />
       )}
@@ -92,9 +111,10 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
           onChangeDraft={setDraftCode}
           onRunDraft={() => run(draftCode)}
           onResetDraft={handleResetDraft}
+          onStop={stop}
         />
       )}
-      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} />}
+      {state.phase === 'done' && <RunOutputPanel result={state.result} onClose={reset} sqlRun={variant.sqlRun} />}
       {variant.explanation && (
         <p
           className={cn(

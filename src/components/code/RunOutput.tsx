@@ -1,10 +1,11 @@
-import { LoaderCircle, PencilLine, Play, RotateCcw } from 'lucide-react';
+import { Database, LoaderCircle, PencilLine, Play, RotateCcw, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAdapters } from '@/app/adapters-context';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/cn';
 import { codeLanguageName } from '@/lib/labels';
-import type { CodeLanguage, IPresetOutput, IResultTable, IRunResult, ResultCell } from '@/types';
+import { databaseNames } from '@/adapters/runner/sqljs-code-runner';
+import type { CodeLanguage, IPresetOutput, IResultTable, IRunResult, ISqlRunSpec, IStatementResult, ResultCell } from '@/types';
 
 export interface IRunSource {
   language: CodeLanguage;
@@ -12,6 +13,8 @@ export interface IRunSource {
   sourceKey: string;
   preset?: IPresetOutput | undefined;
   setupCode?: string | undefined;
+  /** 内容声明的 SQL 运行环境（示例库、运行方式）。 */
+  sqlRun?: ISqlRunSpec | undefined;
 }
 
 type RunState = { phase: 'idle' } | { phase: 'running' } | { phase: 'done'; result: IRunResult };
@@ -26,14 +29,17 @@ export function useCodeRun(source: IRunSource | null): {
   isLive: boolean;
   canRun: boolean;
   run: (overrideCode?: string) => void;
+  stop: () => void;
   reset: () => void;
 } {
   const { runner } = useAdapters();
   const [state, setState] = useState<RunState>({ phase: 'idle' });
   const controller = useRef<AbortController | null>(null);
 
+  // 只适用于其他数据库的 SQL 不在本地沙盒执行，只能回放作者写好的输出
   const isLive = Boolean(
     source &&
+      source.sqlRun?.mode !== 'other-database' &&
       (runner.supportsRealExecution
         ? runner.supportsRealExecution(source.language)
         : runner.supports(source.language) && runner.capabilities.realExecution),
@@ -42,7 +48,10 @@ export function useCodeRun(source: IRunSource | null): {
 
   useEffect(() => {
     setState({ phase: 'idle' });
-    return () => controller.current?.abort();
+    return () => {
+      controller.current?.abort();
+      controller.current = null;
+    };
   }, [source?.sourceKey]);
 
   const run = (overrideCode?: string): void => {
@@ -58,29 +67,49 @@ export function useCodeRun(source: IRunSource | null): {
         originalCode: source.code,
         ...(source.preset ? { preset: source.preset } : {}),
         ...(source.setupCode ? { setupCode: source.setupCode } : {}),
+        ...(source.sqlRun ? { sqlRun: source.sqlRun } : {}),
         sourceKey: source.sourceKey,
         signal: current.signal,
       })
       .then((result) => {
-        if (!current.signal.aborted) setState({ phase: 'done', result });
+        // 用户点“停止”时同一个控制器被中止，运行器返回“已停止”的结果，照常展示；
+        // 切换到其他片段或重新运行时控制器已被替换，旧结果直接丢弃
+        if (controller.current === current) setState({ phase: 'done', result });
       });
   };
 
-  return { state, isLive, canRun, run, reset: () => setState({ phase: 'idle' }) };
+  const stop = (): void => controller.current?.abort();
+
+  return { state, isLive, canRun, run, stop, reset: () => setState({ phase: 'idle' }) };
 }
 
 export function RunButton({
   running,
   onRun,
+  onStop,
   live = false,
   language,
 }: {
   running: boolean;
   onRun: () => void;
+  /** 提供时，运行中按钮变为“停止”。 */
+  onStop?: () => void;
   live?: boolean;
   language?: CodeLanguage;
 }) {
   const idleText = live ? `运行 ${language ? codeLanguageName(language) : '代码'}` : '模拟运行';
+  if (running && onStop) {
+    return (
+      <button
+        type="button"
+        onClick={onStop}
+        className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-danger hover:bg-danger-soft"
+      >
+        <Square size={12} aria-hidden />
+        停止
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -125,6 +154,7 @@ export function LiveTrialEditor({
   onChangeDraft,
   onRunDraft,
   onResetDraft,
+  onStop,
 }: {
   language: CodeLanguage;
   originalCode: string;
@@ -133,6 +163,7 @@ export function LiveTrialEditor({
   onChangeDraft: (next: string) => void;
   onRunDraft: () => void;
   onResetDraft: () => void;
+  onStop?: () => void;
 }) {
   const modified = draftCode !== originalCode;
   const langLabel = codeLanguageName(language);
@@ -150,7 +181,7 @@ export function LiveTrialEditor({
         <div className="flex items-center gap-2">
           <Badge tone="mvp">本地沙盒试运行区</Badge>
           {modified && <Badge tone="accent">已修改</Badge>}
-          <span className="text-ink-faint">每次运行均在全新隔离内存库中执行，互不污染（Ctrl/Cmd + Enter 快捷运行）</span>
+          <span className="text-ink-faint">每次运行都从同一个示例库重新开始，修改代码不会切换示例库（Ctrl/Cmd + Enter 快捷运行）</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -162,15 +193,26 @@ export function LiveTrialEditor({
             <RotateCcw size={12} aria-hidden />
             恢复示例代码
           </button>
-          <button
-            type="button"
-            onClick={onRunDraft}
-            disabled={running}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-mvp px-2.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
-          >
-            {running ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : <Play size={13} aria-hidden />}
-            {running ? '运行中' : `运行 ${langLabel}`}
-          </button>
+          {running && onStop ? (
+            <button
+              type="button"
+              onClick={onStop}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-danger px-2.5 text-xs font-medium text-white hover:opacity-90"
+            >
+              <Square size={12} aria-hidden />
+              停止
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRunDraft}
+              disabled={running}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-mvp px-2.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {running ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : <Play size={13} aria-hidden />}
+              {running ? '运行中' : `运行 ${langLabel}`}
+            </button>
+          )}
         </div>
       </div>
       <textarea
@@ -228,9 +270,47 @@ export function ResultTable({ table }: { table: IResultTable }) {
   );
 }
 
-/** 输出面板：stdout / 表格 / stderr；必须显示“模拟输出”标识。 */
-export function RunOutputPanel({ result, onClose }: { result: IRunResult; onClose?: () => void }) {
+function statementSummary(sql: string): string {
+  const oneLine = sql.replace(/--[^\n]*/g, ' ').replace(/\s+/g, ' ').trim();
+  return oneLine.length > 60 ? `${oneLine.slice(0, 60)}…` : oneLine;
+}
+
+/** 多条语句：按执行顺序列出每张结果表与写操作的影响行数。 */
+function StatementResults({ results }: { results: IStatementResult[] }) {
+  return (
+    <ol className="space-y-2 px-3 pb-2">
+      {results.map((step) => (
+        <li key={step.index} className="rounded-md border border-line">
+          <p className="flex flex-wrap items-baseline gap-x-2 border-b border-line bg-subtle/50 px-2.5 py-1 text-[12px]">
+            <span className="font-medium text-ink">第 {step.index} 条</span>
+            <code className="font-mono text-ink-muted">{statementSummary(step.sql)}</code>
+            {step.rowsAffected !== undefined && <span className="ml-auto text-ink">影响 {step.rowsAffected} 行</span>}
+            {!step.table && step.rowsAffected === undefined && <span className="ml-auto text-ink-faint">已执行</span>}
+          </p>
+          {step.table && <ResultTable table={step.table} />}
+          {step.truncated && <p className="px-3 pb-1.5 text-[11.5px] text-ink-muted">结果超过 500 行，只显示前 500 行</p>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** 输出面板：示例库说明 / 每条语句的结果 / stdout / stderr；必须显示“模拟输出”标识。 */
+export function RunOutputPanel({
+  result,
+  onClose,
+  sqlRun,
+}: {
+  result: IRunResult;
+  onClose?: () => void;
+  /** 内容声明的 SQL 运行方式，用于说明“预期报错”与“适用于其他数据库”。 */
+  sqlRun?: ISqlRunSpec | undefined;
+}) {
   const failed = result.status !== 'success';
+  const steps = result.results ?? [];
+  const showSteps = steps.length > 1 || steps.some((step) => step.rowsAffected !== undefined || step.truncated);
+  const expectedErrorMet =
+    sqlRun?.mode === 'expected-error' && result.status === 'error' && Boolean(sqlRun.expectedError && result.stderr.includes(sqlRun.expectedError));
   return (
     <div className="border-t border-line bg-surface" role="region" aria-label="运行输出">
       <div className="flex items-center gap-2 px-3 py-2 text-xs">
@@ -261,16 +341,42 @@ export function RunOutputPanel({ result, onClose }: { result: IRunResult; onClos
           </button>
         )}
       </div>
+      {result.environment && (
+        <p className="flex flex-wrap items-center gap-x-1.5 px-3 pb-2 text-[12px] text-ink-muted">
+          <Database size={12} aria-hidden />
+          <span className="text-ink">{result.environment.label}</span>
+          {result.environment.tables.length > 0 && (
+            <span>· 运行前 {result.environment.tables.map((table) => `${table.name} ${table.rows} 行`).join('、')}</span>
+          )}
+          {result.environment.hasSetup && <span>· 已执行本示例的前置脚本</span>}
+        </p>
+      )}
+      {sqlRun?.mode === 'expected-error' && (
+        <p className={cn('mx-3 mb-2 rounded-md px-2.5 py-1.5 text-[12.5px]', expectedErrorMet ? 'bg-mvp-soft text-ink' : 'bg-subtle text-ink-muted')}>
+          {expectedErrorMet
+            ? `这是故意写错的示例，报错原因与预期一致（${sqlRun.expectedError}）。`
+            : `这是故意写错的示例，预期报错包含“${sqlRun.expectedError ?? ''}”。`}
+        </p>
+      )}
+      {sqlRun?.mode === 'other-database' && result.simulated && (
+        <p className="mx-3 mb-2 rounded-md bg-subtle px-2.5 py-1.5 text-[12.5px] text-ink-muted">
+          这段代码适用于 {databaseNames(sqlRun.databases)}，下面是作者提供的结果，不是本地 SQLite 沙盒的运行结果。
+        </p>
+      )}
       {result.message && <p className="px-3 pb-2 text-[12.5px] text-ink-muted">{result.message}</p>}
-      {result.stdout && (
+      {result.stdout && !showSteps && (
         <pre className="scrollbar-thin overflow-x-auto px-3 pb-3 font-mono text-[12.5px] leading-relaxed whitespace-pre text-ink">
           {result.stdout.replace(/\n$/, '')}
         </pre>
       )}
-      {result.table && (
-        <div className="pb-2">
-          <ResultTable table={result.table} />
-        </div>
+      {showSteps ? (
+        <StatementResults results={steps} />
+      ) : (
+        result.table && (
+          <div className="pb-2">
+            <ResultTable table={result.table} />
+          </div>
+        )
       )}
       {result.stderr && (
         <pre className="scrollbar-thin overflow-x-auto border-t border-line bg-danger-soft px-3 py-2.5 font-mono text-[12.5px] leading-relaxed whitespace-pre text-danger">

@@ -54,6 +54,10 @@ export const relationalLessons: ILesson[] = [
             id: 'main',
             label: 'schema.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             lineNotes: [
               { line: 1, why: '新建客户表，括号里逐列定义它有哪些栏目。', ifRemoved: '下面几行的列定义失去所属的语句，执行时报语法错误。' },
               { line: 2, why: '主键回答“这一行是谁”：每位客户一个不重复的编号。', ifRemoved: '订单表的外键失去可以引用的唯一编号，两位同名同城的客户也无法区分。' },
@@ -108,6 +112,10 @@ export const relationalLessons: ILesson[] = [
             id: 'bad',
             label: '抄进订单表',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               -- 每笔订单都重复存储客户的姓名和城市
@@ -125,6 +133,18 @@ export const relationalLessons: ILesson[] = [
             id: 'good',
             label: '外键引用',
             kind: 'good',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+              setup: code`
+                CREATE TABLE customers (
+                    id   INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    city TEXT NOT NULL
+                );
+                INSERT INTO customers (id, name, city) VALUES (1, '张三', '上海'), (2, '李四', '北京');
+              `,
+            },
             language: 'sql',
             code: code`
               -- 客户信息只在 customers 表中存一份，订单通过外键引用
@@ -135,6 +155,7 @@ export const relationalLessons: ILesson[] = [
               );
               -- 客户搬家只需修改一行
               UPDATE customers SET city = '杭州' WHERE id = 1;
+              SELECT id, name, city FROM customers WHERE id = 1;
             `,
             explanation: '每个事实只存一次，查询时再通过 JOIN 把订单和客户信息拼起来。',
           },
@@ -151,6 +172,11 @@ export const relationalLessons: ILesson[] = [
             id: 'oltp',
             label: 'OLTP 联机事务处理（PostgreSQL / MySQL）',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'other-database',
+              databases: ['postgresql', 'mysql'],
+            },
             language: 'sql',
             code: code`
               -- OLTP 特征：按行存储、高并发毫秒级点查与短事务写入、遵循范式防数据矛盾
@@ -165,6 +191,10 @@ export const relationalLessons: ILesson[] = [
             id: 'olap',
             label: 'OLAP 联机分析处理（DuckDB / ClickHouse）',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'orders',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               -- OLAP 特征：按列存储（只读查询涉及的 2 列）、擅长跨千万行聚合扫描、常用大宽表或星型模型
@@ -245,24 +275,31 @@ export const relationalLessons: ILesson[] = [
     summary: 'SQLite 零配置、单文件，最适合入门练习；PostgreSQL 与 MySQL 是生产环境中最常见的两种数据库。本节用三者的命令行客户端加载课程示例数据。',
     keyTakeaway:
       '学 SQL 一定要边写边运行：先用 SQLite 把示例数据跑起来，再按工作需要安装 PostgreSQL 或 MySQL；本课程的示例 SQL 在三种数据库中均可执行，方言差异会单独标注。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: 'SQLite 像一本随身带走的纸质账本，打开单个 .db 文件就能直接练；PostgreSQL 和 MySQL 像银行金库里的联网服务，多人同时读写、权限严密。初学先用单文件练熟手，工作时再连远程库，绝不在生产库上练手。',
-      definition: '通过命令行客户端（sqlite3 / psql / mysql）连接本地练习库、导入建表与示例数据脚本（shop.sql / orders.sql），并用行数核对与元命令确认环境与 UTF-8 字符集正常。',
+      analogy: 'SQLite 像一本随身携带的账本：不用去银行开户，账本本身就是全部数据，翻坏了换一本新的重新抄就行。PostgreSQL 和 MySQL 则像银行：数据放在专门的服务器上，很多人通过柜台（客户端）同时办理业务。',
+      definition: 'SQLite 是嵌入式数据库，整个库就是一个文件，适合学习练习；PostgreSQL 与 MySQL 是客户端/服务器数据库，适合多人同时读写的业务系统。用 sqlite3、psql、mysql 等客户端加载 SQL 脚本；以点号或反斜杠开头的命令是客户端命令，不是 SQL。',
     },
-    keyTerms: ['sql-term-table', 'sql-term-query', 'sql-term-primary-key', 'sql-term-foreign-key'],
+    keyTerms: ['sql-term-sqlite', 'sql-term-client', 'sql-term-table'],
     depthGuide: [
-      { topic: '使用本页内嵌 SQL 沙盒或本地 sqlite3 跑通示例脚本并核对表行数', depth: 'master', note: '先跑通再往下学，确认每张表都能查出预期行数' },
-      { topic: '安全铁律：练手只用本地库，连线上库只申请只读账号', depth: 'master', note: '防止把测试语句误发到生产环境' },
-      { topic: 'SQLite、PostgreSQL、MySQL 各自的定位与客户端元命令差异', depth: 'understand', note: '知道 .tables / \\dt / SHOW TABLES 分别对应哪家数据库' },
-      { topic: 'Docker 启动 PostgreSQL / MySQL 容器与 utf8mb4 配置参数', depth: 'lookup', note: '搭建团队本地开发环境时直接复制本课命令' },
-      { topic: '排查本地数据库连接失败、端口占用或中文导入乱码', depth: 'delegate', note: '把完整错误提示和当前客户端版本发给 AI，核对字符集与连接参数' },
+      { topic: '用 sqlite3 打开数据库文件并执行 .read 加载脚本', depth: 'master' },
+      { topic: '加载后核对各表的行数', depth: 'master' },
+      { topic: '认识课程示例数据中的四张表和订单状态', depth: 'master' },
+      { topic: '嵌入式与客户端/服务器数据库的区别', depth: 'understand' },
+      { topic: 'psql 与 mysql 客户端的命令', depth: 'lookup', note: '用时查本节的对照表' },
+      {
+        topic: '在本机安装和配置 PostgreSQL 或 MySQL',
+        depth: 'delegate',
+        note: '让 AI 给出步骤后逐步执行，遇到报错把完整信息交给它；密码由你自己设置和保管',
+      },
     ],
     connections: {
-      buildsOn: [{ lessonId: 'sql-relational-model', relation: '上一课理清了表、主键和外键的关系，本课把包含这四张表的示例库真正跑起来' }],
+      buildsOn: [{ lessonId: 'sql-relational-model', relation: '加载的示例数据，就是上一节讲的客户、订单与订单明细表' }],
       usedIn: [
-        { scenario: '在已加载的练习库里学习各类数据类型与 NULL 规则', lessonId: 'sql-data-types' },
-        { scenario: '使用 orders.sql 与 shop.sql 动手演练每一课的 SELECT 查询', lessonId: 'sql-select-basics' },
-        { scenario: '阶段综合实战：在练习库中建起图书借阅系统表并验证约束', caseId: 'sql-case-library-schema' },
+        { scenario: '在练习库里观察各种数据类型的实际行为', lessonId: 'sql-data-types' },
+        { scenario: '从下一章起，每条查询都在示例数据上运行', lessonId: 'sql-select-basics' },
+        { scenario: '练习库可以随时重建，放心练习修改与删除', lessonId: 'sql-update-delete' },
+        { scenario: '阶段综合实战：为社区图书角设计借阅数据库', caseId: 'sql-case-library-schema' },
       ],
     },
     difficulty: 'beginner',
@@ -336,6 +373,10 @@ export const relationalLessons: ILesson[] = [
             id: 'shop',
             label: 'shop.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             filename: 'shop.sql',
             code: SHOP_SAMPLE_SQL,
@@ -345,6 +386,10 @@ export const relationalLessons: ILesson[] = [
             id: 'orders',
             label: 'orders.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             filename: 'orders.sql',
             code: ORDERS_SAMPLE_SQL,
@@ -361,13 +406,22 @@ export const relationalLessons: ILesson[] = [
             id: 'main',
             label: 'check.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'shop',
+              mode: 'runnable',
+            },
             lineNotes: [
-              { line: 1, why: '给首张表打上字面量标签 \'customers\' 并统计总行数，同时确定整张结果表的列名（table_name, row_count）。', ifRemoved: '后续 UNION ALL 缺少第一段 SELECT，执行直接报语法错误。' },
               {
-                line: 2,
-                endLine: 4,
-                why: '用 UNION ALL 把其余三张表的行数统计纵向拼进同一张结果表，一次运行即可核对全部 4 张表是否导入完整。',
-                ifRemoved: '只能看到 customers 一张表的行数，漏检其他三张表是否导入失败。',
+                line: 1,
+                why: '统计客户表的行数；第一条 SELECT 中的 AS 决定了结果的列名。',
+                ifRemoved: '剩下的语句以 UNION ALL 开头，报语法错误。',
+              },
+              { line: 2, why: '再统计商品表，UNION ALL 把结果追加到上一行的下面。', ifRemoved: '结果少了 products 这一行，其余三行不变。' },
+              { line: 3, why: '统计订单表，应该是 10 行。', ifRemoved: '结果少了 orders 这一行。' },
+              {
+                line: 4,
+                why: '统计订单明细表，应该是 13 行；分号表示整条语句结束。',
+                ifRemoved: '结果少了 order_items 这一行，同时也删掉了结尾的分号，命令行客户端会显示 ...> 等你继续输入。',
               },
             ],
             language: 'sql',
@@ -419,34 +473,35 @@ export const relationalLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请帮我生成在本地快速搭建 SQL 练习环境的命令与验证脚本：1) 优先提供零依赖的 SQLite 或本地 Docker（PostgreSQL 17 / MySQL 8 utf8mb4）启动命令，严禁指向远程生产库；2) 在 SQLite 脚本开头包含 PRAGMA foreign_keys = ON;；3) 附带一条加载后核对所有表行数的验证查询。',
+      specPrompt: '我在 Windows 上学习 SQL，想用 SQLite 命令行工具加载一个 shop.sql 脚本（包含四张表的建表与插入语句）。请给出：1) 下载与安装 sqlite3 的步骤；2) 创建 shop.db 并执行脚本的命令；3) 核对四张表行数的 SQL；4) 想把数据库恢复成初始状态时该怎么做。不要让我连接任何线上数据库。',
       commonAiTraps: [
-        'AI 生成 MySQL 建库语句时常写 DEFAULT CHARSET=utf8（仅 3 字节，存 Emoji 与生僻字直接报错）而非 utf8mb4',
-        'AI 常把 PostgreSQL 的 \\dt 或 MySQL 的 SHOW TABLES 混写到 SQLite 脚本里导致语法报错',
+        'AI 给出的 sqlite3 点命令末尾加了分号，或者把 psql 的 \\dt 当成 SQLite 命令',
+        'AI 在 MySQL 建库示例中使用 utf8 而不是 utf8mb4，导入后部分中文和表情符号变成问号',
       ],
-      reviewChecklist: [
-        '确认练习连接串只指向本地文件或 localhost 隔离容器，没有接触任何测试/生产库写账号',
-        '确认 MySQL 建库和连接参数均显式指定 utf8mb4，避免中文和表情乱码',
-        '确认导入示例脚本后执行了行数对账查询并确认与预期完全吻合',
-      ],
+      reviewChecklist: ['分清哪些是客户端命令（.tables、\\dt），哪些是 SQL 语句', '确认操作对象是本地的练习库，而不是公司的线上数据库', '加载完成后核对各表行数，与预期一致再开始练习'],
     },
     debugChallenge: {
-      title: '找出这段用于本地 MySQL 初始化练习库的命令里的字符集隐患与导入错漏',
-      language: 'bash',
+      title: '为什么这个“重置练习库”的脚本在开启外键检查后执行失败',
+      language: 'sql',
       buggyCode: code`
-        # 期望创建支持中文与 Emoji 的本地练习库并导入 shop.sql
-        mysql -h prod-db.company.internal -u root -p -e "CREATE DATABASE shop DEFAULT CHARACTER SET utf8"
-        mysql -h prod-db.company.internal -u root -p shop < shop.sql
+        PRAGMA foreign_keys = ON;
+
+        DROP TABLE IF EXISTS customers;
+        DROP TABLE IF EXISTS products;
+        DROP TABLE IF EXISTS orders;
+        DROP TABLE IF EXISTS order_items;
       `,
-      hint: '1) -h 指向的机器名是什么？能拿生产主机做练习吗？2) MySQL 里 utf8 和 utf8mb4 有什么区别？',
+      hint: '订单表的 customer_id 引用着客户表。还有订单的时候，客户能先被删掉吗？',
       fixedCode: code`
-        # 仅在本地容器或 localhost 上初始化，且统一使用 4 字节完整 UTF-8（utf8mb4）
-        mysql -h 127.0.0.1 -u root -p -e "CREATE DATABASE IF NOT EXISTS shop DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-        mysql -h 127.0.0.1 -u root -p --default-character-set=utf8mb4 shop < shop.sql
+        PRAGMA foreign_keys = ON;
+
+        DROP TABLE IF EXISTS order_items;
+        DROP TABLE IF EXISTS orders;
+        DROP TABLE IF EXISTS products;
+        DROP TABLE IF EXISTS customers;
       `,
       explanation:
-        '原脚本犯了两条大忌：1) 直接连公司内网生产主机 prod-db.company.internal 做练习，极易误建误删库；练习环境必须锁死在 127.0.0.1 / 本地 SQLite。2) MySQL 的 utf8 只是最多 3 字节的历史子集，存入 4 字节汉字或 Emoji 会报 Incorrect string value，必须统一改为 utf8mb4。',
+        '开启外键检查后，删除一张仍被其他表引用的表，相当于删除所有仍被引用的行，SQLite 报 FOREIGN KEY constraint failed。删除顺序要与依赖方向相反：先删引用别人的“子表”（订单明细、订单），最后删被引用的“父表”（商品、客户）。',
     },
     checklist: [
       { id: 'run-sqlite', text: '能用 sqlite3 打开数据库文件并执行 SQL 脚本' },
@@ -464,27 +519,30 @@ export const relationalLessons: ILesson[] = [
     summary: '整数、定点小数、浮点数、字符串、日期时间与布尔类型怎么选，三种数据库的类型差异，以及 NULL 的三值逻辑。',
     keyTakeaway:
       '金额用 NUMERIC / DECIMAL，不用 FLOAT；时间统一按 UTC 存储；NULL 表示“未知”，与任何值比较的结果都是 NULL，判断时只能用 IS NULL。',
+    // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
-      analogy: '给列选数据类型像给仓库选包装箱：精密金额必须用十进制保险箱（NUMERIC），用二进制纸箱（FLOAT）会少几厘钱；NULL 不是放着“0 元”的箱子，而是压根没贴标签的“未知包裹”，拿它和任何值比等号答案都只能是“不知道”。',
-      definition: '根据业务语义选择整数、定点小数（NUMERIC/DECIMAL）、定/变长文本、布尔与统一 UTC 时间戳类型；理解三种数据库的类型差异，并掌握 NULL 的三值逻辑及 IS NULL / COALESCE 用法。',
+      analogy: '数据类型像收纳盒的格子形状：圆格子放瓶子，方格子放书，放错了要么装不进去，要么取用时出问题。NULL 则像问卷上空着的一格，它不是 0，也不是空字符串，而是“不知道”。',
+      definition: '建表时为每一列声明类型：整数用 INTEGER，金额用 NUMERIC / DECIMAL，文字用 VARCHAR 或 TEXT，日期用 DATE 并按 ISO 8601 书写，时间统一按 UTC 存储。NULL 表示未知，任何值与 NULL 比较都得到未知，WHERE 只保留结果为真的行，判断空值必须用 IS NULL。',
     },
-    keyTerms: ['sql-term-table', 'sql-term-null', 'sql-term-three-valued', 'sql-term-constraint'],
+    keyTerms: ['sql-term-data-type', 'sql-term-numeric', 'sql-term-null', 'sql-term-iso-date'],
     depthGuide: [
-      { topic: '金额用 NUMERIC/DECIMAL（或整型“分”），禁用 FLOAT/DOUBLE', depth: 'master', note: '杜绝 0.1 + 0.2 != 0.3 导致的财务对账差一分钱' },
-      { topic: 'NULL 的三值逻辑：用 IS NULL / IS NOT NULL 与 COALESCE 处理', depth: 'master', note: '永远不写 col = NULL 或 col <> NULL' },
-      { topic: '时间统一按 UTC 存储（PostgreSQL 优先 TIMESTAMPTZ）', depth: 'understand', note: '跨时区部署或夏令时切换时不至于把订单算错日期' },
-      { topic: 'PostgreSQL、MySQL、SQLite 各自的自增主键与类型亲和性细节', depth: 'lookup', note: '跨库迁移建表语句时对照本课方言对比表查阅' },
-      { topic: '将历史业务字段清单映射为严谨的建表列类型方案', depth: 'delegate', note: '让 AI 拟定列类型后，逐项检查金额、时间、布尔与可选列是否允许 NULL' },
+      { topic: '金额用 NUMERIC / DECIMAL，不用 FLOAT', depth: 'master' },
+      { topic: 'NULL 的三值逻辑与 IS NULL', depth: 'master', note: '最常见的静默错误来源之一' },
+      { topic: '日期写成 YYYY-MM-DD，时间统一存 UTC', depth: 'master' },
+      { topic: 'SQLite 的类型亲和性与 STRICT 表', depth: 'understand' },
+      { topic: '三种数据库在自增、布尔、时间类型上的写法', depth: 'lookup', note: '用时查本节的对照表' },
+      { topic: '为一张新表起草所有列的类型', depth: 'delegate', note: '让 AI 起草后，要求它逐列说明理由，重点检查金额、时间和允许为空的列' },
     ],
     connections: {
       buildsOn: [
-        { lessonId: 'sql-relational-model', relation: '每张表由带名称和类型的列组成，本课讲清每一列该选什么类型' },
-        { lessonId: 'sql-practice-env', relation: '可在刚搭好的练习环境里直接测试浮点误差与 NULL 三值运算' },
+        { lessonId: 'sql-relational-model', relation: '为表的每一列选择合适的类型' },
+        { lessonId: 'sql-practice-env', relation: '在 SQLite 中观察类型的实际行为' },
       ],
       usedIn: [
-        { scenario: '在单表查询与 WHERE 中正确筛选 IS NULL 并避开 NOT IN 陷阱', lessonId: 'sql-where-operators' },
-        { scenario: '在建表 DDL 中把数据类型与 NOT NULL / CHECK 约束结合起来', lessonId: 'sql-create-table' },
-        { scenario: '阶段综合实战：为图书借阅系统的每张表挑选精确数据类型', caseId: 'sql-case-library-schema' },
+        { scenario: '阶段综合实战：为借阅库的每一列选择类型', caseId: 'sql-case-library-schema' },
+        { scenario: 'NULL 的三值逻辑决定了 WHERE 的筛选结果', lessonId: 'sql-where-operators' },
+        { scenario: '日期函数与数值函数作用在这些类型上', lessonId: 'sql-builtin-functions' },
+        { scenario: '建表时类型与约束一起写', lessonId: 'sql-create-table' },
       ],
     },
     difficulty: 'beginner',
@@ -506,6 +564,11 @@ export const relationalLessons: ILesson[] = [
             id: 'postgresql',
             label: 'PostgreSQL',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'other-database',
+              databases: ['postgresql'],
+            },
             language: 'sql',
             code: code`
               CREATE TABLE payments (
@@ -523,6 +586,11 @@ export const relationalLessons: ILesson[] = [
             id: 'mysql',
             label: 'MySQL',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'other-database',
+              databases: ['mysql'],
+            },
             language: 'sql',
             code: code`
               CREATE TABLE payments (
@@ -540,6 +608,10 @@ export const relationalLessons: ILesson[] = [
             id: 'sqlite',
             label: 'SQLite',
             kind: 'dialect',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               CREATE TABLE payments (
@@ -566,6 +638,10 @@ export const relationalLessons: ILesson[] = [
             id: 'bad',
             label: '浮点数（PostgreSQL / SQLite）',
             kind: 'bad',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             language: 'sql',
             code: code`
               SELECT CAST(0.1 AS DOUBLE PRECISION) + CAST(0.2 AS DOUBLE PRECISION)       AS float_sum,
@@ -581,6 +657,11 @@ export const relationalLessons: ILesson[] = [
             id: 'good',
             label: '定点小数（PostgreSQL / MySQL）',
             kind: 'good',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'other-database',
+              databases: ['postgresql', 'mysql'],
+            },
             language: 'sql',
             code: code`
               SELECT CAST(0.1 AS DECIMAL(10, 2)) + CAST(0.2 AS DECIMAL(10, 2))       AS numeric_sum,
@@ -604,11 +685,27 @@ export const relationalLessons: ILesson[] = [
             id: 'main',
             label: 'null.sql',
             kind: 'neutral',
+            sqlRun: {
+              dataset: 'empty',
+              mode: 'runnable',
+            },
             lineNotes: [
-              { line: 1, why: '演示 NULL = NULL 的结果仍是 NULL（未知），而不是 TRUE，这就是为什么 WHERE col = NULL 永远查不到行。', ifRemoved: '丢掉 SELECT 关键字导致语句直接语法报错。' },
-              { line: 2, why: 'IS NULL 是判断空值的唯一正确运算符，这里返回真（TRUE / 1）。', ifRemoved: '少了正确判空方式的对照。' },
-              { line: 3, why: '展示“空值传染性”：任何数与 NULL 相加减乘除，结果全部变成 NULL。', ifRemoved: '看不到算术运算遇到 NULL 时的传染现象。' },
-              { line: 4, why: 'COALESCE 返回参数列表中第一个非 NULL 的值，是给空值安全兜底的标准函数。', ifRemoved: '少了最常用的空值兜底解法。' },
+              {
+                line: 1,
+                why: '两个未知值是否相等，结果仍然未知，所以是 NULL 而不是真。',
+                ifRemoved: '这一行带着 SELECT 关键字，删掉后语句以 NULL IS NULL 开头，报语法错误。',
+              },
+              {
+                line: 2,
+                why: '判断是否为空只能用 IS NULL，结果为真（SQLite 显示为 1）。',
+                ifRemoved: '结果少了 null_is_null 列，其余不变。',
+              },
+              { line: 3, why: '任何值与 NULL 运算，结果都是 NULL。', ifRemoved: '结果少了 one_plus_null 列。' },
+              {
+                line: 4,
+                why: 'COALESCE 返回第一个不为 NULL 的参数，这里得到 0。',
+                ifRemoved: '第 3 行末尾的逗号后面没有了内容，结尾的分号也随之删除，SQLite 报 incomplete input（语句不完整）。',
+              },
             ],
             language: 'sql',
             code: code`
@@ -655,49 +752,32 @@ export const relationalLessons: ILesson[] = [
       },
     ],
     aiGuidance: {
-      specPrompt:
-        '请针对 PostgreSQL（并附 SQLite 兼容说明）为电商支付流水表选择精确的列数据类型：1) 所有金额列必须使用 NUMERIC(12, 2) 或以“分”计的 BIGINT，严禁 FLOAT / DOUBLE；2) 时间戳统一使用 TIMESTAMPTZ 按 UTC 存储；3) 明确区分必填列（NOT NULL）与可缺失列（NULL），并对可选列查询统一用 IS NULL / COALESCE 处理。',
-      commonAiTraps: [
-        'AI 生成商品价格或订单金额列时经常随手写 FLOAT 或 DOUBLE，日积月累造成报表对账差几分钱',
-        'AI 常把 VARCHAR(255) 无脑套在所有文本列上，或在判断可空列时写出 WHERE discount <> 0 意外漏掉 discount IS NULL 的行',
-      ],
+      specPrompt: '请为“会员支付记录”设计一张 PostgreSQL 表：支付编号自增主键、会员编号、金额（精确到分）、币种（3 位代码，默认 CNY）、支付时间（带时区）、备注（可为空）、是否退款（默认否）。要求：金额用 NUMERIC(12, 2)，时间用 TIMESTAMPTZ，逐列说明类型与是否允许为空的理由，并给出一条查询“备注为空的记录”的 SQL。',
+      commonAiTraps: ['AI 把金额写成 FLOAT 或 DOUBLE，累加后对账差几分钱', 'AI 用 = NULL 或 <> 某值 来筛选，把 NULL 行悄悄漏掉'],
       reviewChecklist: [
-        '检查建表脚本中没有任何金额/税率/余额字段使用 FLOAT、REAL 或 DOUBLE',
-        '检查所有时间字段约定统一时区（PostgreSQL 用 TIMESTAMPTZ），不混存本地字符串时间',
-        '检查对可空列的过滤与运算全部使用了 IS NULL / IS NOT NULL 或 COALESCE',
+        '金额列是否为 NUMERIC / DECIMAL，时间是否统一了时区',
+        '判断空值是否一律用 IS NULL / IS NOT NULL',
+        '“不等于”条件是否考虑了 NULL 行（必要时加 OR 列 IS NULL）',
       ],
     },
     debugChallenge: {
-      title: '找出这段“统计未填写备注的订单总优惠金额”建表与查询中的两处类型与 NULL 缺陷',
+      title: '为什么“不是张三推荐的客户”只查出了 1 位',
       language: 'sql',
       buggyCode: code`
-        CREATE TABLE invoice_items (
-            id       INTEGER PRIMARY KEY,
-            amount   DOUBLE PRECISION NOT NULL,
-            discount DOUBLE PRECISION,
-            note     TEXT
-        );
-
-        -- 期望找出没有备注的行，并计算折后实付（无折扣按 0 算）
-        SELECT id, amount - discount AS net_amount
-        FROM invoice_items
-        WHERE note = NULL;
+        SELECT id, name, referrer_id
+        FROM customers
+        WHERE referrer_id <> 1
+        ORDER BY id;
       `,
-      hint: '1) 金额列用 DOUBLE PRECISION 会有什么精度问题？2) WHERE note = NULL 能查出几行？3) discount 为 NULL 时，amount - discount 等于多少？',
+      hint: '孙七和张三自己都没有推荐人，referrer_id 是 NULL。NULL <> 1 的结果是真、假还是未知？',
       fixedCode: code`
-        CREATE TABLE invoice_items (
-            id       INTEGER PRIMARY KEY,
-            amount   NUMERIC(12, 2) NOT NULL,
-            discount NUMERIC(12, 2),
-            note     TEXT
-        );
-
-        SELECT id, amount - COALESCE(discount, 0) AS net_amount
-        FROM invoice_items
-        WHERE note IS NULL;
+        SELECT id, name, referrer_id
+        FROM customers
+        WHERE referrer_id <> 1 OR referrer_id IS NULL
+        ORDER BY id;
       `,
       explanation:
-        '原 SQL 踩中三处典型坑：1) 金额列用了二进制浮点 DOUBLE PRECISION，应改为十进制精确类型 NUMERIC(12, 2)；2) WHERE note = NULL 结果恒为 UNKNOWN，永远查不到任何行，必须改为 note IS NULL；3) discount 为 NULL 时 amount - discount 整项被传染成 NULL，必须写成 COALESCE(discount, 0) 兜底。',
+        'NULL 和任何值比较的结果都是“未知”，WHERE 只保留结果为真的行，所以两位没有推荐人的客户被悄悄过滤掉了，只剩李四推荐的赵六。按业务含义，“不是张三推荐的”应该包括没有推荐人的客户，补上 OR referrer_id IS NULL 后得到 3 行。',
     },
     checklist: [
       { id: 'pick-types', text: '能为金额、名称、时间、开关状态选择合适的类型' },
