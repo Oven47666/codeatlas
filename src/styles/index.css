@@ -10,8 +10,12 @@
  */
 @theme inline {
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-    'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji';
+  --font-display:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --font-mono:
     ui-monospace, 'SF Mono', SFMono-Regular, 'Cascadia Code', Menlo, Consolas, 'Liberation Mono',
     'Noto Sans Mono CJK SC', monospace;
@@ -35,83 +39,88 @@
   --color-danger: var(--ca-danger);
   --color-danger-soft: var(--ca-danger-soft);
   --color-code: var(--ca-code);
+  --color-brand: var(--ca-brand);
 
-  --shadow-plate: var(--ca-shadow-plate);
+  --shadow-card: var(--ca-shadow-card);
   --shadow-lift: var(--ca-shadow-lift);
+  --shadow-control: var(--ca-shadow-control);
 }
 
 /*
- * 主题「测绘底图」：每一页是一张印在测绘纸上的图版。
- * 质感全部来自制图：经纬网格、纸张颗粒、等高线（每 5 条一条加粗的计曲线）、刻度尺、图廓双线与印刷对位角标。
- * 浅色是测绘纸，深色是蓝图。所有纹理都是 CSS 渐变或内联 SVG，离线可用。
+ * 主题：Apple 与 Google 的设计语言。
+ * - Apple：毛玻璃顶栏、浅灰底 #F5F5F7、近黑正文、大号紧凑标题、iOS 式分段控件（选中项是带阴影的白色胶囊）。
+ * - Google：浅灰底上一块大圆角白色内容面板（Gmail / Drive 的布局）、胶囊按钮、浅色色块高亮、柔和的双层投影、四色语义色。
+ * - 质感只留两样：底色上极淡的颗粒，首页与页头很淡的四色光晕。全部是 CSS / 内联 SVG，离线可用。
  */
 :root {
-  --ca-canvas: #ebefec;
-  --ca-surface: #fafbf9;
-  --ca-subtle: #e4e9e5;
-  --ca-line: #d5dcd7;
-  --ca-line-strong: #b4beb8;
-  --ca-ink: #172036;
-  --ca-ink-muted: #465069;
-  --ca-ink-faint: #5e6779;
-  --ca-accent: #2b59c3;
-  --ca-accent-soft: #e2e9fa;
-  --ca-mvp: #047857;
-  --ca-mvp-soft: #dcf0e6;
-  --ca-full: #6b3fd0;
-  --ca-full-soft: #ece6fb;
-  --ca-eco: #8f4c07;
-  --ca-eco-soft: #f6ead8;
-  --ca-danger: #b42318;
-  --ca-danger-soft: #fbe6e3;
-  --ca-code: #f3f5f2;
+  --ca-canvas: #f5f5f7;
+  --ca-surface: #ffffff;
+  --ca-subtle: #eeeef1;
+  --ca-line: #e3e3e8;
+  --ca-line-strong: #c7c7cc;
+  --ca-ink: #1d1d1f;
+  --ca-ink-muted: #515154;
+  --ca-ink-faint: #6e6e73;
+  --ca-brand: #2b59c3;
+  --ca-accent: #0067d6;
+  --ca-accent-soft: #e8f0fe;
+  --ca-mvp: #137333;
+  --ca-mvp-soft: #e6f4ea;
+  --ca-full: #8430ce;
+  --ca-full-soft: #f3e8fd;
+  --ca-eco: #a35800;
+  --ca-eco-soft: #fef7e0;
+  --ca-danger: #c5221f;
+  --ca-danger-soft: #fce8e6;
+  --ca-code: #f6f6f8;
 
-  /* 纹理色：网格、等高线、刻度与角标 */
-  --ca-grid: rgb(43 89 195 / 0.045);
-  --ca-grid-major: rgb(43 89 195 / 0.085);
-  --ca-contour: rgb(43 89 195 / 0.16);
-  --ca-tick: rgb(23 32 54 / 0.28);
-  --ca-mark: rgb(23 32 54 / 0.32);
-  --ca-sheet-highlight: rgb(255 255 255 / 0.85);
-  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .12 0 0 0 0 .2 .11 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  /* 四色光晕（蓝、绿、紫、黄），只在首页与页头使用 */
+  --ca-glow-blue: rgb(66 133 244 / 0.16);
+  --ca-glow-green: rgb(52 168 83 / 0.1);
+  --ca-glow-purple: rgb(147 52 230 / 0.12);
+  --ca-glow-yellow: rgb(251 188 4 / 0.1);
+  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .05 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
-  --ca-shadow-plate: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 1px 2px rgb(23 32 54 / 0.05), 0 10px 28px -14px rgb(23 32 54 / 0.22);
-  --ca-shadow-lift: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 2px 4px rgb(23 32 54 / 0.06), 0 18px 40px -16px rgb(23 32 54 / 0.3);
+  --ca-shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.04);
+  --ca-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.05), 0 12px 32px rgb(0 0 0 / 0.08);
+  --ca-shadow-control: 0 1px 2px rgb(0 0 0 / 0.08), 0 2px 6px rgb(0 0 0 / 0.06);
+  --ca-glass: rgb(245 245 247 / 0.72);
 
   --header-height: 3.5rem;
 }
 
 .dark {
-  --ca-canvas: #0b1222;
-  --ca-surface: #111a2d;
-  --ca-subtle: #18233b;
-  --ca-line: #22304c;
-  --ca-line-strong: #34466b;
-  --ca-ink: #e3e9f4;
-  --ca-ink-muted: #a6b1c7;
-  --ca-ink-faint: #7f8ca6;
-  --ca-accent: #8fb0ff;
-  --ca-accent-soft: #1a2647;
-  --ca-mvp: #3ccf98;
-  --ca-mvp-soft: #10302a;
-  --ca-full: #b59cf6;
-  --ca-full-soft: #261f44;
-  --ca-eco: #efb45f;
-  --ca-eco-soft: #30250f;
-  --ca-danger: #f3877c;
-  --ca-danger-soft: #3a1d22;
-  --ca-code: #0d1527;
+  --ca-canvas: #131314;
+  --ca-surface: #1e1f20;
+  --ca-subtle: #2a2b2e;
+  --ca-line: #333538;
+  --ca-line-strong: #4a4c50;
+  --ca-ink: #e8eaed;
+  --ca-ink-muted: #c4c7c5;
+  --ca-ink-faint: #9aa0a6;
+  --ca-brand: #4f7fe0;
+  --ca-accent: #8ab4f8;
+  --ca-accent-soft: #16324f;
+  --ca-mvp: #81c995;
+  --ca-mvp-soft: #173a26;
+  --ca-full: #d7aefb;
+  --ca-full-soft: #3a2552;
+  --ca-eco: #fdd663;
+  --ca-eco-soft: #3d3214;
+  --ca-danger: #f28b82;
+  --ca-danger-soft: #4a1f1c;
+  --ca-code: #191a1b;
 
-  --ca-grid: rgb(143 176 255 / 0.05);
-  --ca-grid-major: rgb(143 176 255 / 0.1);
-  --ca-contour: rgb(143 176 255 / 0.2);
-  --ca-tick: rgb(166 177 199 / 0.35);
-  --ca-mark: rgb(166 177 199 / 0.4);
-  --ca-sheet-highlight: rgb(255 255 255 / 0.04);
-  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .9 0 0 0 0 1 .07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --ca-glow-blue: rgb(138 180 248 / 0.14);
+  --ca-glow-green: rgb(129 201 149 / 0.08);
+  --ca-glow-purple: rgb(215 174 251 / 0.1);
+  --ca-glow-yellow: rgb(253 214 99 / 0.06);
+  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .045 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
-  --ca-shadow-plate: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 30px -14px rgb(0 0 0 / 0.6);
-  --ca-shadow-lift: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 2px 4px rgb(0 0 0 / 0.4), 0 20px 44px -16px rgb(0 0 0 / 0.7);
+  --ca-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --ca-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.35), 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --ca-shadow-control: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --ca-glass: rgb(19 19 20 / 0.72);
 }
 
 @layer base {
@@ -128,7 +137,7 @@
   }
 
   body {
-    @apply survey-canvas text-ink antialiased;
+    @apply app-canvas text-ink antialiased;
     font-feature-settings: 'kern';
   }
 
@@ -141,7 +150,7 @@
   :focus-visible {
     outline: 2px solid var(--ca-accent);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 6px;
   }
 
   ::selection {
@@ -158,111 +167,48 @@
   }
 }
 
-/* ---------- 测绘纹理 ---------- */
+/* ---------- 界面质感 ---------- */
 
-/* 测绘纸：底色 + 纸张颗粒 + 两级经纬网格（主格 120px、细格 24px），用于页面底和抽屉。 */
-@utility survey-canvas {
+/* 页面底：Apple 式浅灰 + 一层极淡的颗粒。 */
+@utility app-canvas {
   background-color: var(--ca-canvas);
-  background-image:
-    var(--ca-grain), linear-gradient(var(--ca-grid-major) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ca-grid-major) 1px, transparent 1px), linear-gradient(var(--ca-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ca-grid) 1px, transparent 1px);
-  background-size:
-    160px 160px,
-    120px 120px,
-    120px 120px,
-    24px 24px,
-    24px 24px;
-}
-
-/* 纸面：纯色纸面 + 颗粒，窄屏下的主内容区用它。 */
-@utility paper {
-  background-color: var(--ca-surface);
   background-image: var(--ca-grain);
 }
 
-/* 图纸：宽屏下的主内容区。纸面带颗粒，四周是地图的图廓双线（外框 1px，向内 5px 再一道细线）。 */
-@utility map-sheet {
+/* 毛玻璃：吸顶栏使用，半透明底色 + 模糊 + 提高饱和度，滚动时内容在下面若隐若现。 */
+@utility glass {
+  background-color: var(--ca-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* 内容面板：Google 网页应用式的大圆角白色面板，浅灰底上只靠极轻的阴影分层。 */
+@utility content-panel {
   background-color: var(--ca-surface);
-  background-image: var(--ca-grain);
+  box-shadow: var(--ca-shadow-card);
+}
+
+/* 卡片：白底、细边、柔和双层投影；可点击的卡片再加 hover:shadow-lift。 */
+@utility card {
+  background-color: var(--ca-surface);
   border: 1px solid var(--ca-line);
-  box-shadow:
-    inset 0 0 0 5px var(--ca-surface),
-    inset 0 0 0 6px var(--ca-line),
-    var(--ca-shadow-plate);
-}
-
-/* 图版：首页学科卡、学习位置卡等重点卡片。 */
-@utility plate {
-  background-color: var(--ca-surface);
-  background-image: var(--ca-grain);
-  border: 1px solid var(--ca-line);
-  box-shadow: var(--ca-shadow-plate);
-}
-
-/* 印刷对位角标：在卡片四角外侧各画一个 L 形短线，只用于少数重点图版。 */
-@utility crop-marks {
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -7px;
-    pointer-events: none;
-    background:
-      linear-gradient(var(--ca-mark), var(--ca-mark)) left top / 11px 1px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) left top / 1px 11px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) right top / 11px 1px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) right top / 1px 11px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) left bottom / 11px 1px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) left bottom / 1px 11px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) right bottom / 11px 1px no-repeat,
-      linear-gradient(var(--ca-mark), var(--ca-mark)) right bottom / 1px 11px no-repeat;
-  }
-}
-
-/* 刻度尺：吸顶栏下沿，每 8px 一道短刻度、每 40px 一道长刻度。宿主元素需已定位（sticky / relative）。 */
-@utility ruler-edge {
-  &::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 7px;
-    pointer-events: none;
-    background-image:
-      linear-gradient(90deg, var(--ca-tick) 1px, transparent 1px), linear-gradient(90deg, var(--ca-tick) 1px, transparent 1px);
-    background-size:
-      8px 3px,
-      40px 7px;
-    background-position:
-      left bottom,
-      left bottom;
-    background-repeat: repeat-x;
-  }
+  box-shadow: var(--ca-shadow-card);
 }
 
 /*
- * 等高线：铺满父元素（父元素需要 relative + isolate，等高线垫在内容下面），颜色取 --ca-contour，
- * 形状来自 contours.svg（作为遮罩，深浅主题共用一份）。
- * 用 --contour-fade 控制渐隐方向，--contour-size / --contour-position 控制取景。
+ * 四色光晕：铺满父元素（父元素需要 relative + isolate），垫在内容下面。
+ * 蓝、紫、绿、黄四团很淡的径向渐变，位置用 --glow-x / --glow-y 微调。
  */
-@utility contour-field {
+@utility glow-field {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: var(--ca-contour);
-  mask-image: url('../assets/textures/contours.svg'), var(--contour-fade, linear-gradient(100deg, transparent 20%, #000 75%));
-  mask-size:
-    var(--contour-size, 1200px 720px),
-    100% 100%;
-  mask-position:
-    var(--contour-position, right top),
-    0 0;
-  mask-repeat: no-repeat;
-  mask-composite: intersect;
+  background:
+    radial-gradient(38% 60% at calc(var(--glow-x, 78%) - 14%) calc(var(--glow-y, 22%) - 4%), var(--ca-glow-blue), transparent 70%),
+    radial-gradient(30% 50% at calc(var(--glow-x, 78%) + 10%) calc(var(--glow-y, 22%) + 6%), var(--ca-glow-purple), transparent 70%),
+    radial-gradient(26% 46% at calc(var(--glow-x, 78%) - 2%) calc(var(--glow-y, 22%) + 30%), var(--ca-glow-green), transparent 70%),
+    radial-gradient(22% 40% at calc(var(--glow-x, 78%) + 16%) calc(var(--glow-y, 22%) - 12%), var(--ca-glow-yellow), transparent 70%);
 }
 
 /* 首页路线：进入页面时从起点向右画出一次，站点依次出现。 */

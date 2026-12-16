@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('inline-flex shrink-0 rounded-md border border-line bg-subtle p-0.5', className)}
+      className={cn('inline-flex shrink-0 rounded-full bg-subtle p-[3px]', className)}
     >
       {options.map((option) => {
         const checked = option.value === value;
@@ -38,10 +38,10 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             title={option.title}
             className={cn(
-              'relative cursor-pointer rounded-[5px] font-medium whitespace-nowrap transition-colors select-none',
+              'relative cursor-pointer rounded-full font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 select-none',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
-              size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-[13px]',
-              checked ? 'bg-surface text-ink shadow-[0_0_0_1px_var(--ca-line)]' : 'text-ink-muted hover:text-ink',
+              size === 'sm' ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1 text-[13px]',
+              checked ? 'bg-surface text-ink shadow-control' : 'text-ink-muted hover:text-ink',
             )}
           >
             <input

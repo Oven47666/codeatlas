@@ -109,7 +109,7 @@ export function AppLayout() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="paper min-w-0 flex-1 overflow-clip outline-none lg:map-sheet lg:my-3 lg:mr-3 lg:min-h-[calc(100dvh-var(--header-height)-1.5rem)] lg:rounded-[18px]"
+          className="min-w-0 flex-1 overflow-clip bg-surface outline-none lg:content-panel lg:mt-2 lg:mr-3 lg:mb-3 lg:min-h-[calc(100dvh-var(--header-height)-1.25rem)] lg:rounded-[24px]"
         >
           <Outlet />
         </main>

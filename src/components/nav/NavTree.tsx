@@ -251,7 +251,7 @@ function LessonNode({
         title={lesson.title}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] leading-5',
+          'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] leading-5 transition-colors',
           active ? 'bg-accent-soft font-medium text-accent' : 'text-ink-muted hover:bg-subtle hover:text-ink',
         )}
       >

@@ -70,19 +70,12 @@ export function HomePage() {
     <PageContainer wide>
       <section className="relative isolate pb-2">
         <div
-          className="contour-field"
+          className="glow-field"
           aria-hidden
-          style={
-            {
-              inset: '-2.5rem -2rem -1rem -2rem',
-              '--contour-size': '1100px 660px',
-              '--contour-position': 'right -60px top -40px',
-              '--contour-fade': 'radial-gradient(ellipse 70% 90% at 92% 20%, #000 25%, transparent 75%)',
-            } as CSSProperties
-          }
+          style={{ inset: '-2.5rem -2rem -1rem -2rem', '--glow-x': '80%', '--glow-y': '24%' } as CSSProperties}
         />
         <div className="max-w-3xl">
-          <h1 className="text-[34px] leading-[1.12] font-bold tracking-[-0.02em] text-ink sm:text-[46px]">
+          <h1 className="font-display text-[34px] leading-[1.1] font-bold tracking-[-0.025em] text-ink sm:text-[48px]">
             先走通最短路线，再补全整张地图
           </h1>
           <HeroRoute />
@@ -108,9 +101,9 @@ export function HomePage() {
             const stats = computeTrackProgress(track, lessons, snapshot);
             const resume = findResumePoint(item, snapshot);
             return (
-              <article key={subject.id} className="plate crop-marks flex flex-col rounded-[14px] p-5">
+              <article key={subject.id} className="card flex flex-col rounded-[20px] p-6 transition-shadow duration-300 hover:shadow-lift">
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-subtle text-ink">
+                  <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
                     <SubjectIcon name={subject.icon} size={20} />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -155,9 +148,9 @@ export function HomePage() {
                     <AppLink
                       to={lessonPath(subject.id, resume.station.lesson.slug)}
                       title={`阶段 ${resume.stageNumber} ${resume.moduleItem.module.title}，第 ${resume.position + 1} 站`}
-                      className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-white hover:opacity-90 dark:text-canvas"
+                      className="inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-medium text-white shadow-control transition-[filter,box-shadow] hover:shadow-lift hover:brightness-110 dark:text-canvas"
                     >
-                      {resume.resumed ? '继续学习' : '开始学习'}
+                      <span className="shrink-0 whitespace-nowrap">{resume.resumed ? '继续学习' : '开始学习'}</span>
                       <span className="max-w-[13rem] truncate font-normal opacity-85">
                         阶段 {resume.stageNumber} · {resume.station.lesson.title}
                       </span>
@@ -167,7 +160,7 @@ export function HomePage() {
                   )}
                   <AppLink
                     to={subjectPath(subject.id)}
-                    className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-[13px] text-ink-muted hover:bg-subtle hover:text-ink"
+                    className="inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-medium text-accent hover:bg-accent-soft"
                   >
                     查看学习路线
                   </AppLink>

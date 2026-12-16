@@ -16,8 +16,8 @@ function HubLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'block rounded-md px-2 py-1.5 text-[13.5px]',
-                isActive ? 'bg-subtle font-medium text-ink' : 'text-ink-muted hover:bg-subtle hover:text-ink',
+                'block rounded-full px-3 py-1.5 text-[13.5px] transition-colors',
+                isActive ? 'bg-accent-soft font-medium text-accent' : 'text-ink-muted hover:bg-subtle hover:text-ink',
               )
             }
           >
@@ -64,7 +64,7 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="目录">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <div className="scrollbar-thin absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line survey-canvas px-3 pt-3 pb-10">
+      <div className="scrollbar-thin absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line app-canvas px-3 pt-3 pb-10">
         <div className="mb-4 flex items-center justify-between">
           <TrackSwitcher size="sm" />
           <button

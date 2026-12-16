@@ -29,7 +29,7 @@ export function isMacPlatform(): boolean {
 export function BrandMark() {
   return (
     <svg viewBox="0 0 24 24" className="size-6 shrink-0" aria-hidden>
-      <rect width="24" height="24" rx="6" className="fill-accent" />
+      <rect width="24" height="24" rx="6.5" className="fill-brand" />
       <path d="M8 6v12" stroke="white" strokeWidth="2" strokeLinecap="round" />
       <circle cx="8" cy="7.5" r="2.3" fill="white" />
       <circle cx="8" cy="16.5" r="2.1" fill="none" stroke="white" strokeWidth="1.6" />
@@ -98,17 +98,17 @@ function SubjectSwitcherDropdown() {
         aria-haspopup="true"
         aria-label="切换学科"
         className={cn(
-          'inline-flex h-8 max-w-[14rem] items-center gap-2 rounded-md border px-2.5 text-[13px] transition-colors',
+          'inline-flex h-8 max-w-[14rem] items-center gap-2 rounded-full pr-2.5 pl-3 text-[13px] transition-[background-color,box-shadow]',
           open || currentItem
-            ? 'border-line-strong bg-surface font-medium text-ink'
-            : 'border-line bg-surface/70 text-ink-muted hover:border-line-strong hover:text-ink',
+            ? 'bg-surface font-medium text-ink shadow-control'
+            : 'bg-surface/80 text-ink-muted shadow-control hover:bg-surface hover:text-ink',
         )}
       >
         {currentItem ? (
           <>
             <SubjectIcon name={currentItem.subject.icon} size={15} className="shrink-0 text-accent" />
             <span className="truncate">{currentItem.subject.name}</span>
-            <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] font-normal text-ink-muted tabular-nums">
+            <span className="shrink-0 rounded-full bg-subtle px-1.5 py-px text-[11px] font-normal text-ink-muted tabular-nums">
               {currentItem.progress.completed}/{currentItem.progress.total}
             </span>
           </>
@@ -116,7 +116,7 @@ function SubjectSwitcherDropdown() {
           <>
             <BookOpen size={15} aria-hidden className="shrink-0 text-ink-muted" />
             <span className="truncate">选择学科</span>
-            <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] font-normal text-ink-faint tabular-nums">
+            <span className="shrink-0 rounded-full bg-subtle px-1.5 py-px text-[11px] font-normal text-ink-faint tabular-nums">
               {totalCompleted}/{totalLessons}
             </span>
           </>
@@ -132,7 +132,7 @@ function SubjectSwitcherDropdown() {
         <div
           role="region"
           aria-label="全部注册学科"
-          className="scrollbar-thin absolute top-full left-0 z-50 mt-1.5 max-h-[min(24rem,calc(100dvh-4.5rem))] w-72 overflow-y-auto rounded-lg border border-line-strong bg-surface p-1.5 shadow-lg"
+          className="scrollbar-thin absolute top-full left-0 z-50 mt-2 max-h-[min(24rem,calc(100dvh-4.5rem))] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-lift"
         >
           <div className="flex items-center justify-between px-2.5 py-1.5 text-[11.5px] text-ink-faint">
             <span>全部学科（{items.length}）</span>
@@ -148,7 +148,7 @@ function SubjectSwitcherDropdown() {
                     onClick={() => setOpen(false)}
                     aria-current={active ? 'true' : undefined}
                     className={cn(
-                      'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors',
+                      'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors',
                       active ? 'bg-accent-soft/70 text-ink' : 'hover:bg-subtle text-ink',
                     )}
                   >
@@ -189,13 +189,13 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
   const shortcut = isMacPlatform() ? '⌘K' : 'Ctrl K';
 
   return (
-    <header className="ruler-edge sticky top-0 z-40 h-(--header-height) border-b border-line bg-canvas/85 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/70">
+    <header className="glass sticky top-0 z-40 h-(--header-height) border-b border-line/70">
       <div className="mx-auto flex h-full max-w-[96rem] items-center gap-2.5 px-3 sm:px-5">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label="打开目录"
-          className="inline-flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink lg:hidden"
+          className="inline-flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-subtle hover:text-ink lg:hidden"
         >
           <Menu size={18} aria-hidden />
         </button>
@@ -210,12 +210,12 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
         <button
           type="button"
           onClick={onOpenSearch}
-          className="ml-auto flex h-8 min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-[13px] text-ink-faint hover:border-line-strong sm:w-60 lg:ml-auto"
+          className="ml-auto flex h-9 min-w-0 items-center gap-2 rounded-full bg-subtle px-3.5 text-[13px] text-ink-faint transition-[background-color,box-shadow] hover:bg-surface hover:shadow-control sm:w-64 lg:ml-auto"
           aria-label={`搜索（快捷键 ${shortcut}）`}
         >
           <Search size={15} aria-hidden className="shrink-0" />
           <span className="hidden truncate sm:inline">搜索知识点、代码与资料</span>
-          <kbd className="ml-auto hidden rounded border border-line px-1.5 font-sans text-[11px] text-ink-faint sm:inline">
+          <kbd className="ml-auto hidden rounded-md bg-surface px-1.5 font-sans text-[11px] text-ink-faint shadow-[0_0_0_1px_var(--ca-line)] sm:inline">
             {shortcut}
           </kbd>
         </button>
@@ -230,7 +230,10 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
               key={hub.to}
               to={hub.to}
               className={({ isActive }) =>
-                cn('rounded-md px-2 py-1 text-[13.5px]', isActive ? 'font-medium text-ink' : 'text-ink-muted hover:text-ink')
+                cn(
+                  'rounded-full px-3 py-1.5 text-[13.5px] transition-colors',
+                  isActive ? 'bg-accent-soft font-medium text-accent' : 'text-ink-muted hover:bg-subtle hover:text-ink',
+                )
               }
             >
               {hub.label}
