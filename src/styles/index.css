@@ -175,11 +175,14 @@
   background-image: var(--ca-grain);
 }
 
-/* 毛玻璃：吸顶栏使用，半透明底色 + 模糊 + 提高饱和度，滚动时内容在下面若隐若现。 */
+/*
+ * 毛玻璃：吸顶栏使用，半透明底色 + 模糊 + 提高饱和度，滚动时内容在下面若隐若现。
+ * 只写标准属性：同时手写 -webkit- 前缀时，构建压缩会把两者合并成只剩前缀版，Chrome 里模糊就失效了；
+ * Safari 需要的前缀由构建工具按目标浏览器自动补上。
+ */
 @utility glass {
   background-color: var(--ca-glass);
   backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 /* 内容面板：Google 网页应用式的大圆角白色面板，浅灰底上只靠极轻的阴影分层。 */
