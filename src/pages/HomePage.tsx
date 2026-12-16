@@ -169,6 +169,26 @@ export function HomePage() {
           ))}
         </ul>
       </section>
+
+      <section aria-labelledby="home-review" className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="home-review" className="text-[15px] font-semibold text-ink">
+            课程内容审阅
+          </h2>
+          <p className="mt-1 text-[13.5px] text-ink-muted">
+            2026 年 12 月 16 日 · Python 与 SQL 的 27 项审阅发现、修订建议和验证方法
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-[14px] font-medium text-accent">
+          <a href={`${import.meta.env.BASE_URL}CodeAtlas-review.html`} className="inline-flex items-center gap-1 hover:underline">
+            查看交互报告
+            <ArrowRight size={16} aria-hidden />
+          </a>
+          <a href={`${import.meta.env.BASE_URL}CodeAtlas-review.md`} download className="hover:underline">
+            下载 Markdown
+          </a>
+        </div>
+      </section>
     </PageContainer>
   );
 }

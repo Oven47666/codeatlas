@@ -7,7 +7,8 @@
 - **离线可用**：构建产物不依赖任何外部 CDN；视频默认显示为信息卡片，只在点击后才加载外部播放器。
 - **内容可扩展**：一个学科就是 `content/` 下的一个目录，新增学科不需要修改任何页面组件。
 
--** 在线 ** ：  https://oven47666.github.io/codeatlas/
+[在线学习](https://oven47666.github.io/codeatlas/) · [课程内容审阅（交互版）](https://oven47666.github.io/codeatlas/CodeAtlas-review.html) · [审阅报告（Markdown）](public/CodeAtlas-review.md)
+
 技术栈：Vite + React 19 + TypeScript（strict）+ Tailwind CSS 4 + Zod + Fuse.js + Shiki + lucide-react。
 
 ## 快速开始
