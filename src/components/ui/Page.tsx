@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 const SITE_NAME = 'CodeAtlas';
@@ -32,10 +32,22 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 border-b border-line pb-6 md:flex-row md:items-end md:justify-between">
+    <header className="relative isolate mb-8 flex flex-col gap-4 border-b border-line pb-6 md:flex-row md:items-end md:justify-between">
+      <div
+        className="contour-field"
+        aria-hidden
+        style={
+          {
+            inset: '-2.5rem -2rem 0 -2rem',
+            '--contour-size': '1000px 600px',
+            '--contour-position': 'right -80px top -120px',
+            '--contour-fade': 'radial-gradient(ellipse 60% 100% at 100% 0%, #000 20%, transparent 70%)',
+          } as CSSProperties
+        }
+      />
       <div className="min-w-0">
         {meta && <div className="mb-3 flex flex-wrap items-center gap-2">{meta}</div>}
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink sm:text-[32px]">{title}</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] text-ink sm:text-[34px]">{title}</h1>
         {description && <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-ink-muted">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}

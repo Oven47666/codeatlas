@@ -1,5 +1,5 @@
 import { ArrowRight, Flag, Hammer } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { AppLink } from '@/app/AppLink';
 import { describeProgress, ProgressMeter } from '@/components/progress/ProgressMeter';
 import { PRIORITY_COLOR_VARS } from '@/components/ui/Badge';
@@ -28,7 +28,18 @@ export function LessonGuide({ guide }: { guide: ILessonGuide }) {
   }, [position, module.id]);
 
   return (
-    <nav aria-label="学习位置" className="mb-9 rounded-xl border border-line bg-surface">
+    <nav aria-label="学习位置" className="plate relative isolate mb-9 overflow-clip rounded-[14px]">
+      <div
+        className="contour-field"
+        aria-hidden
+        style={
+          {
+            '--contour-size': '960px 576px',
+            '--contour-position': 'right -120px center',
+            '--contour-fade': 'linear-gradient(90deg, transparent 30%, #000 95%)',
+          } as CSSProperties
+        }
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] text-ink-muted">
           <AppLink to={subjectPath(subject.id)} className="hover:text-accent">

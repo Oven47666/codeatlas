@@ -35,51 +35,83 @@
   --color-danger: var(--ca-danger);
   --color-danger-soft: var(--ca-danger-soft);
   --color-code: var(--ca-code);
+
+  --shadow-plate: var(--ca-shadow-plate);
+  --shadow-lift: var(--ca-shadow-lift);
 }
 
+/*
+ * 主题「测绘底图」：每一页是一张印在测绘纸上的图版。
+ * 质感全部来自制图：经纬网格、纸张颗粒、等高线（每 5 条一条加粗的计曲线）、刻度尺、图廓双线与印刷对位角标。
+ * 浅色是测绘纸，深色是蓝图。所有纹理都是 CSS 渐变或内联 SVG，离线可用。
+ */
 :root {
-  --ca-canvas: #f6f7f9;
-  --ca-surface: #ffffff;
-  --ca-subtle: #eef0f4;
-  --ca-line: #e2e5eb;
-  --ca-line-strong: #c9ced8;
-  --ca-ink: #1b1f27;
-  --ca-ink-muted: #4a5163;
-  --ca-ink-faint: #7a8293;
+  --ca-canvas: #ebefec;
+  --ca-surface: #fafbf9;
+  --ca-subtle: #e4e9e5;
+  --ca-line: #d5dcd7;
+  --ca-line-strong: #b4beb8;
+  --ca-ink: #172036;
+  --ca-ink-muted: #465069;
+  --ca-ink-faint: #5e6779;
   --ca-accent: #2b59c3;
-  --ca-accent-soft: #e7edfb;
+  --ca-accent-soft: #e2e9fa;
   --ca-mvp: #047857;
-  --ca-mvp-soft: #e1f4ec;
+  --ca-mvp-soft: #dcf0e6;
   --ca-full: #6b3fd0;
-  --ca-full-soft: #efe9fc;
-  --ca-eco: #9a5208;
-  --ca-eco-soft: #fbefdf;
+  --ca-full-soft: #ece6fb;
+  --ca-eco: #8f4c07;
+  --ca-eco-soft: #f6ead8;
   --ca-danger: #b42318;
-  --ca-danger-soft: #fdecea;
-  --ca-code: #fafbfc;
+  --ca-danger-soft: #fbe6e3;
+  --ca-code: #f3f5f2;
+
+  /* 纹理色：网格、等高线、刻度与角标 */
+  --ca-grid: rgb(43 89 195 / 0.045);
+  --ca-grid-major: rgb(43 89 195 / 0.085);
+  --ca-contour: rgb(43 89 195 / 0.16);
+  --ca-tick: rgb(23 32 54 / 0.28);
+  --ca-mark: rgb(23 32 54 / 0.32);
+  --ca-sheet-highlight: rgb(255 255 255 / 0.85);
+  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .12 0 0 0 0 .2 .11 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+
+  --ca-shadow-plate: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 1px 2px rgb(23 32 54 / 0.05), 0 10px 28px -14px rgb(23 32 54 / 0.22);
+  --ca-shadow-lift: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 2px 4px rgb(23 32 54 / 0.06), 0 18px 40px -16px rgb(23 32 54 / 0.3);
+
   --header-height: 3.5rem;
 }
 
 .dark {
-  --ca-canvas: #13161c;
-  --ca-surface: #191c23;
-  --ca-subtle: #21252e;
-  --ca-line: #2a2f39;
-  --ca-line-strong: #3b414d;
-  --ca-ink: #e6e8ed;
-  --ca-ink-muted: #aab0bd;
-  --ca-ink-faint: #7d8494;
-  --ca-accent: #85a5f2;
-  --ca-accent-soft: #1e2842;
+  --ca-canvas: #0b1222;
+  --ca-surface: #111a2d;
+  --ca-subtle: #18233b;
+  --ca-line: #22304c;
+  --ca-line-strong: #34466b;
+  --ca-ink: #e3e9f4;
+  --ca-ink-muted: #a6b1c7;
+  --ca-ink-faint: #7f8ca6;
+  --ca-accent: #8fb0ff;
+  --ca-accent-soft: #1a2647;
   --ca-mvp: #3ccf98;
-  --ca-mvp-soft: #133129;
+  --ca-mvp-soft: #10302a;
   --ca-full: #b59cf6;
-  --ca-full-soft: #2a2242;
+  --ca-full-soft: #261f44;
   --ca-eco: #efb45f;
-  --ca-eco-soft: #33270f;
+  --ca-eco-soft: #30250f;
   --ca-danger: #f3877c;
-  --ca-danger-soft: #3a1c1a;
-  --ca-code: #161920;
+  --ca-danger-soft: #3a1d22;
+  --ca-code: #0d1527;
+
+  --ca-grid: rgb(143 176 255 / 0.05);
+  --ca-grid-major: rgb(143 176 255 / 0.1);
+  --ca-contour: rgb(143 176 255 / 0.2);
+  --ca-tick: rgb(166 177 199 / 0.35);
+  --ca-mark: rgb(166 177 199 / 0.4);
+  --ca-sheet-highlight: rgb(255 255 255 / 0.04);
+  --ca-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .9 0 0 0 0 1 .07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+
+  --ca-shadow-plate: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 1px 2px rgb(0 0 0 / 0.35), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+  --ca-shadow-lift: 0 1px 0 0 var(--ca-sheet-highlight) inset, 0 2px 4px rgb(0 0 0 / 0.4), 0 20px 44px -16px rgb(0 0 0 / 0.7);
 }
 
 @layer base {
@@ -96,8 +128,14 @@
   }
 
   body {
-    @apply bg-canvas text-ink antialiased;
+    @apply survey-canvas text-ink antialiased;
     font-feature-settings: 'kern';
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   :focus-visible {
@@ -117,6 +155,134 @@
   samp {
     font-variant-ligatures: none;
     font-feature-settings: 'liga' 0, 'calt' 0;
+  }
+}
+
+/* ---------- 测绘纹理 ---------- */
+
+/* 测绘纸：底色 + 纸张颗粒 + 两级经纬网格（主格 120px、细格 24px），用于页面底和抽屉。 */
+@utility survey-canvas {
+  background-color: var(--ca-canvas);
+  background-image:
+    var(--ca-grain), linear-gradient(var(--ca-grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ca-grid-major) 1px, transparent 1px), linear-gradient(var(--ca-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ca-grid) 1px, transparent 1px);
+  background-size:
+    160px 160px,
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+}
+
+/* 纸面：纯色纸面 + 颗粒，窄屏下的主内容区用它。 */
+@utility paper {
+  background-color: var(--ca-surface);
+  background-image: var(--ca-grain);
+}
+
+/* 图纸：宽屏下的主内容区。纸面带颗粒，四周是地图的图廓双线（外框 1px，向内 5px 再一道细线）。 */
+@utility map-sheet {
+  background-color: var(--ca-surface);
+  background-image: var(--ca-grain);
+  border: 1px solid var(--ca-line);
+  box-shadow:
+    inset 0 0 0 5px var(--ca-surface),
+    inset 0 0 0 6px var(--ca-line),
+    var(--ca-shadow-plate);
+}
+
+/* 图版：首页学科卡、学习位置卡等重点卡片。 */
+@utility plate {
+  background-color: var(--ca-surface);
+  background-image: var(--ca-grain);
+  border: 1px solid var(--ca-line);
+  box-shadow: var(--ca-shadow-plate);
+}
+
+/* 印刷对位角标：在卡片四角外侧各画一个 L 形短线，只用于少数重点图版。 */
+@utility crop-marks {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--ca-mark), var(--ca-mark)) left top / 11px 1px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) left top / 1px 11px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) right top / 11px 1px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) right top / 1px 11px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) left bottom / 11px 1px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) left bottom / 1px 11px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) right bottom / 11px 1px no-repeat,
+      linear-gradient(var(--ca-mark), var(--ca-mark)) right bottom / 1px 11px no-repeat;
+  }
+}
+
+/* 刻度尺：吸顶栏下沿，每 8px 一道短刻度、每 40px 一道长刻度。宿主元素需已定位（sticky / relative）。 */
+@utility ruler-edge {
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 7px;
+    pointer-events: none;
+    background-image:
+      linear-gradient(90deg, var(--ca-tick) 1px, transparent 1px), linear-gradient(90deg, var(--ca-tick) 1px, transparent 1px);
+    background-size:
+      8px 3px,
+      40px 7px;
+    background-position:
+      left bottom,
+      left bottom;
+    background-repeat: repeat-x;
+  }
+}
+
+/*
+ * 等高线：铺满父元素（父元素需要 relative + isolate，等高线垫在内容下面），颜色取 --ca-contour，
+ * 形状来自 contours.svg（作为遮罩，深浅主题共用一份）。
+ * 用 --contour-fade 控制渐隐方向，--contour-size / --contour-position 控制取景。
+ */
+@utility contour-field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--ca-contour);
+  mask-image: url('../assets/textures/contours.svg'), var(--contour-fade, linear-gradient(100deg, transparent 20%, #000 75%));
+  mask-size:
+    var(--contour-size, 1200px 720px),
+    100% 100%;
+  mask-position:
+    var(--contour-position, right top),
+    0 0;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
+}
+
+/* 首页路线：进入页面时从起点向右画出一次，站点依次出现。 */
+@keyframes route-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes station-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

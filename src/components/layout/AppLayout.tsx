@@ -106,7 +106,11 @@ export function AppLayout() {
       <AppNoticeBar />
       <div className="mx-auto flex max-w-[96rem]">
         <Sidebar />
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="paper min-w-0 flex-1 overflow-clip outline-none lg:map-sheet lg:my-3 lg:mr-3 lg:min-h-[calc(100dvh-var(--header-height)-1.5rem)] lg:rounded-[18px]"
+        >
           <Outlet />
         </main>
       </div>

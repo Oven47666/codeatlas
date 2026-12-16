@@ -189,7 +189,7 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
   const shortcut = isMacPlatform() ? '⌘K' : 'Ctrl K';
 
   return (
-    <header className="sticky top-0 z-40 h-(--header-height) border-b border-line bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/75">
+    <header className="ruler-edge sticky top-0 z-40 h-(--header-height) border-b border-line bg-canvas/85 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/70">
       <div className="mx-auto flex h-full max-w-[96rem] items-center gap-2.5 px-3 sm:px-5">
         <button
           type="button"

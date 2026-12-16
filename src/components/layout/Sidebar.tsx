@@ -32,7 +32,7 @@ function HubLinks({ onNavigate }: { onNavigate?: () => void }) {
 /** 桌面端左侧栏。 */
 export function Sidebar() {
   return (
-    <aside className="scrollbar-thin sticky top-(--header-height) hidden h-[calc(100dvh-var(--header-height))] w-72 shrink-0 overflow-y-auto border-r border-line px-3 pt-5 pb-10 lg:block">
+    <aside className="scrollbar-thin sticky top-(--header-height) hidden h-[calc(100dvh-var(--header-height))] w-72 shrink-0 overflow-y-auto px-3 pt-5 pb-10 lg:block">
       <div className="mb-5 xl:hidden">
         <HubLinks />
       </div>
@@ -64,7 +64,7 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="目录">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
-      <div className="scrollbar-thin absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line bg-canvas px-3 pt-3 pb-10">
+      <div className="scrollbar-thin absolute inset-y-0 left-0 flex w-[min(20rem,88vw)] flex-col overflow-y-auto border-r border-line survey-canvas px-3 pt-3 pb-10">
         <div className="mb-4 flex items-center justify-between">
           <TrackSwitcher size="sm" />
           <button

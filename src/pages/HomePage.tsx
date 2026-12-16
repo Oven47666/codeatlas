@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { useProgressSnapshot } from '@/app/adapters-context';
 import { AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
@@ -11,9 +11,46 @@ import { SubjectIcon } from '@/components/ui/SubjectIcon';
 import { computeTrackProgress } from '@/core/progress/stats';
 import { getTrackLessons } from '@/features/catalog/catalog-index';
 import { buildNavTree } from '@/features/nav/nav-tree';
+import { cn } from '@/lib/cn';
 import { findResumePoint } from '@/features/nav/resume';
 import { formatMinutes, formatPercent, TRACK_DESCRIPTIONS, TRACK_LABELS } from '@/lib/labels';
 import { lessonPath, ROUTES, subjectPath } from '@/lib/routes';
+
+/** 首页路线示意：起点 → 最小要求 → 全知识，之后是还在测绘的虚线。进入页面时路线从左向右画出一次。 */
+const ROUTE_STOPS = [
+  { title: '起点', caption: '装好环境就出发', ring: 'border-accent' },
+  { title: TRACK_LABELS.mvp, caption: '能独立完成日常任务', ring: 'border-mvp' },
+  { title: TRACK_LABELS.full, caption: '补全原理与生态', ring: 'border-full' },
+] as const;
+
+function HeroRoute() {
+  return (
+    <ol aria-label="学习路线示意" className="relative mt-7 grid max-w-xl grid-cols-3">
+      <span
+        aria-hidden
+        className="absolute top-[7px] right-[calc(33.333%-0.5rem)] left-2 h-[3px] origin-left rounded-full bg-linear-to-r from-accent via-mvp to-full motion-safe:animate-[route-grow_1.1s_cubic-bezier(0.2,0.7,0.1,1)_both]"
+      />
+      <span
+        aria-hidden
+        className="absolute top-[7px] right-0 left-[calc(66.667%+0.75rem)] h-[3px] bg-[repeating-linear-gradient(90deg,var(--ca-line-strong)_0_6px,transparent_6px_12px)] [mask-image:linear-gradient(90deg,#000,transparent)]"
+      />
+      {ROUTE_STOPS.map((stop, index) => (
+        <li key={stop.title} className="relative pr-4">
+          <span
+            aria-hidden
+            className={cn(
+              'block size-[17px] rounded-full border-[3px] bg-surface shadow-[0_0_0_4px_var(--ca-surface)] motion-safe:animate-[station-pop_0.35s_cubic-bezier(0.2,0.8,0.2,1.3)_both]',
+              stop.ring,
+            )}
+            style={{ animationDelay: `${0.2 + index * 0.35}s` }}
+          />
+          <p className="mt-2.5 text-[14px] font-semibold text-ink">{stop.title}</p>
+          <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{stop.caption}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function HomePage() {
   useDocumentTitle(null);
@@ -31,11 +68,26 @@ export function HomePage() {
 
   return (
     <PageContainer wide>
-      <section className="max-w-3xl">
-        <h1 className="text-[32px] leading-[1.15] font-semibold tracking-tight text-ink sm:text-[40px]">
-          先走通最短路线，再补全整张地图
-        </h1>
-        <p className="mt-4 text-[16px] leading-relaxed text-ink-muted">
+      <section className="relative isolate pb-2">
+        <div
+          className="contour-field"
+          aria-hidden
+          style={
+            {
+              inset: '-2.5rem -2rem -1rem -2rem',
+              '--contour-size': '1100px 660px',
+              '--contour-position': 'right -60px top -40px',
+              '--contour-fade': 'radial-gradient(ellipse 70% 90% at 92% 20%, #000 25%, transparent 75%)',
+            } as CSSProperties
+          }
+        />
+        <div className="max-w-3xl">
+          <h1 className="text-[34px] leading-[1.12] font-bold tracking-[-0.02em] text-ink sm:text-[46px]">
+            先走通最短路线，再补全整张地图
+          </h1>
+          <HeroRoute />
+        </div>
+        <p className="mt-8 max-w-3xl text-[16px] leading-relaxed text-ink-muted">
           每个学科都有两条路线：{TRACK_LABELS.mvp}只保留做事必需的核心知识点，{TRACK_LABELS.full}
           补上进阶原理与第三方库生态。两条路线共用同一份学习记录，在一条路线上完成的知识点，另一条路线里同样算作完成。
         </p>
@@ -49,14 +101,14 @@ export function HomePage() {
         <h2 id="home-subjects" className="sr-only">
           学科
         </h2>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           {tree.map((item) => {
             const { subject } = item;
             const lessons = getTrackLessons(index, subject.id, track);
             const stats = computeTrackProgress(track, lessons, snapshot);
             const resume = findResumePoint(item, snapshot);
             return (
-              <article key={subject.id} className="flex flex-col rounded-xl border border-line bg-surface p-5">
+              <article key={subject.id} className="plate crop-marks flex flex-col rounded-[14px] p-5">
                 <div className="flex items-start gap-3">
                   <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-subtle text-ink">
                     <SubjectIcon name={subject.icon} size={20} />
