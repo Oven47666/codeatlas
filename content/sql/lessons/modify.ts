@@ -7,7 +7,8 @@ const COUPONS_DDL = code`
       discount    NUMERIC(10, 2) NOT NULL CHECK (discount > 0),
       min_amount  NUMERIC(10, 2) NOT NULL DEFAULT 0,
       expires_on  DATE           NOT NULL,
-      customer_id INTEGER REFERENCES customers (id)   -- 为空表示所有客户可用
+      customer_id INTEGER,
+      FOREIGN KEY (customer_id) REFERENCES customers (id)   -- 为空表示所有客户可用
   );
 `;
 
@@ -24,12 +25,12 @@ export const modifyLessons: ILesson[] = [
     // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
       analogy: '约束像表格上印好的填写规则：“此栏必填”“编号不能重复”“金额必须大于 0”。不管是谁来填表，填错了都会被当场退回，而不是等到月底对账时才发现。',
-      definition: 'CREATE TABLE 定义表结构，每列写成“列名 类型 约束”。常用约束：PRIMARY KEY、NOT NULL、UNIQUE、CHECK、DEFAULT 与 REFERENCES 外键；多列约束写成表级约束，用 CONSTRAINT 命名。SQLite 默认不检查外键，需要先执行 PRAGMA foreign_keys = ON。',
+      definition: 'CREATE TABLE 定义表结构。每列写成“列名 类型 约束”。表级 FOREIGN KEY 指定引用关系。本站 SQLite 已启用外键检查，其他连接请先检查设置。',
     },
     keyTerms: ['sql-term-ddl', 'sql-term-constraint', 'sql-term-default', 'sql-term-auto-increment'],
     depthGuide: [
       { topic: '为业务表写出主键、非空、唯一、检查与默认值约束', depth: 'master' },
-      { topic: 'SQLite 需要手动开启外键检查', depth: 'master' },
+      { topic: '用 PRAGMA foreign_keys 核对 SQLite 连接是否启用了外键检查', depth: 'master' },
       { topic: '建表语句最后一列后面不能有逗号', depth: 'master' },
       { topic: '约束靠索引和逐行检查实现，UNIQUE 允许多个 NULL', depth: 'understand' },
       { topic: '三种数据库自增主键与约束的写法差异', depth: 'lookup', note: '用时查本节对照表' },
@@ -85,7 +86,8 @@ export const modifyLessons: ILesson[] = [
               { line: 4, why: 'CHECK 约束拒绝 0 元或负数的优惠金额。', ifRemoved: '表中没有优惠金额，这张券不知道能抵扣多少钱。' },
               { line: 5, why: 'DEFAULT 0：插入时不提供使用门槛，就按“无门槛”处理。', ifRemoved: '表中没有使用门槛，满减规则无法表达。' },
               { line: 6, why: '过期日期必填。', ifRemoved: '券永远不会过期，无法实现到期失效。' },
-              { line: 7, why: '外键指向客户表；允许为空，空值表示所有客户都能使用。', ifRemoved: '第 6 行末尾多出一个逗号，紧接着就是右括号，报语法错误。' },
+              { line: 7, why: '允许客户编号为空，空值表示所有客户都能使用。', ifRemoved: '下一行外键将引用未定义的列。' },
+              { line: 8, why: '表级外键保证非空客户编号确实存在，兼容 MySQL 8.0。', ifRemoved: '还需删去前一行尾逗号，之后数据库将不再检查客户编号。' },
             ],
             language: 'sql',
             filename: 'coupons.sql',
@@ -116,7 +118,8 @@ export const modifyLessons: ILesson[] = [
                     discount    NUMERIC(10, 2) NOT NULL CHECK (discount > 0),
                     min_amount  NUMERIC(10, 2) NOT NULL DEFAULT 0,
                     expires_on  DATE           NOT NULL,
-                    customer_id INTEGER REFERENCES customers (id)
+                    customer_id INTEGER,
+                    FOREIGN KEY (customer_id) REFERENCES customers (id)
                 );
               `,
             },
@@ -145,7 +148,8 @@ export const modifyLessons: ILesson[] = [
                     discount    NUMERIC(10, 2) NOT NULL CHECK (discount > 0),
                     min_amount  NUMERIC(10, 2) NOT NULL DEFAULT 0,
                     expires_on  DATE           NOT NULL,
-                    customer_id INTEGER REFERENCES customers (id)
+                    customer_id INTEGER,
+                    FOREIGN KEY (customer_id) REFERENCES customers (id)
                 );
               `,
             },
@@ -162,7 +166,7 @@ export const modifyLessons: ILesson[] = [
       },
       {
         id: 'sql-ddl-sqlite-fk',
-        title: 'SQLite 需要手动开启外键检查',
+        title: '检查 SQLite 连接的外键设置',
         layout: 'single',
         variants: [
           {
@@ -178,7 +182,7 @@ export const modifyLessons: ILesson[] = [
               PRAGMA foreign_keys = ON;   -- 每次打开连接都要执行一次
               PRAGMA foreign_keys;        -- 返回 1 表示已开启
             `,
-            explanation: '出于向后兼容，SQLite 默认不检查外键约束，即使建表时写了 REFERENCES 也会接受指向不存在客户的订单。PostgreSQL 与 MySQL（InnoDB）始终检查。',
+            explanation: '本站已开启外键检查。其他 SQLite 连接先执行 PRAGMA foreign_keys 检查，返回 0 时应在事务外启用。MySQL 8.0 使用表级 FOREIGN KEY 声明。',
             preset: { status: 'success', table: { columns: ['foreign_keys'], rows: [[1]] } },
           },
         ],

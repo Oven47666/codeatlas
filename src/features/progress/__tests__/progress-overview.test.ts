@@ -19,7 +19,7 @@ const index = buildCatalogIndex(assembleCatalog([pythonPackage, sqlPackage]));
 const T0 = '2026-12-14T08:00:00.000Z';
 
 function snapshot(partial: Partial<IProgressSnapshot> = {}): IProgressSnapshot {
-  return { schemaVersion: 1, lessons: {}, visits: {}, reading: {}, bookmarks: {}, notes: {}, updatedAt: T0, ...partial };
+  return { schemaVersion: 1, lessons: {}, visits: {}, reading: {}, reviews: {}, bookmarks: {}, notes: {}, updatedAt: T0, ...partial };
 }
 
 function done(lessonId: string): ILessonProgress {
@@ -163,6 +163,7 @@ describe('导出 → 导入闭环', () => {
       notes: 1,
       visits: 1,
       reading: 1,
+      reviews: 0,
     });
     expect(b.reading).toEqual({ 'sql-group-by': 70 });
     expect(buildSubjectProgress(index, b)).toEqual(buildSubjectProgress(index, a));

@@ -1,3 +1,4 @@
+import { checks } from '@content/quick-checks';
 import type { ILesson } from '@/types';
 import type { IArticleHeading } from '../article/headings';
 
@@ -8,6 +9,7 @@ import type { IArticleHeading } from '../article/headings';
 export const LESSON_SECTIONS = {
   primer: { id: 'lesson-primer', title: '学前导读' },
   explain: { id: 'lesson-explain', title: '图文讲解' },
+  practice: { id: 'lesson-practice', title: '随堂练习' },
   pitfalls: { id: 'lesson-pitfalls', title: '常见误区' },
   aiGuidance: { id: 'lesson-ai-guidance', title: 'AI 协作与排雷卡' },
   code: { id: 'lesson-code', title: '代码示例' },
@@ -45,6 +47,7 @@ export function buildLessonOutline(lesson: ILesson, articleHeadings: readonly IA
   for (const heading of articleHeadings) {
     items.push({ id: heading.id, text: heading.text, level: heading.depth });
   }
+  if (checks[lesson.id]) items.push({ id: LESSON_SECTIONS.practice.id, text: LESSON_SECTIONS.practice.title, level: 1 });
   items.push({ id: LESSON_SECTIONS.pitfalls.id, text: LESSON_SECTIONS.pitfalls.title, level: 1 });
   if (lesson.aiGuidance) {
     items.push({ id: LESSON_SECTIONS.aiGuidance.id, text: LESSON_SECTIONS.aiGuidance.title, level: 1 });

@@ -55,6 +55,7 @@ export interface IProgressStore {
 
   /** 有效笔记（已删除的返回 undefined）。 */
   getNote(lessonId: LessonId): INote | undefined;
+  review(lessonId: LessonId, action: import('../../core/progress/review').ReviewAction): Promise<void>;
   saveNote(lessonId: LessonId, content: string): Promise<void>;
   deleteNote(lessonId: LessonId): Promise<void>;
 

@@ -236,8 +236,8 @@ export const networkLessons: ILesson[] = [
     id: 'py-httpx',
     slug: 'httpx',
     subjectId: 'python',
-    moduleId: 'py-mod-network',
-    order: 2,
+    moduleId: 'py-mod-advanced',
+    order: 6,
     title: 'httpx：同步与异步 HTTP 客户端',
     summary: 'httpx 的同步接口与 requests 几乎一致，同时提供 AsyncClient，可以在 asyncio 中并发发送大量请求。',
     keyTakeaway:

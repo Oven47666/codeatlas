@@ -32,7 +32,7 @@
 
 ### 主键（Primary Key）：回答“这一行是谁”
 
-:term[主键]{id=sql-term-primary-key}用来在表内**唯一定位一行**，数据库会对主键强制施加两条铁律：**绝不允许重复（`UNIQUE`）**，且**绝不允许为空（`NOT NULL`）**。
+:term[主键]{id=sql-term-primary-key}用来**唯一定位一行**。设计时要求唯一且非空。SQLite 普通表有历史例外，文本或复合主键各列应显式加 `NOT NULL`。`INTEGER PRIMARY KEY` 插入 NULL 会自动分配编号，`STRICT` 和 `WITHOUT ROWID` 表也有更严格的规则。
 
 - **单列主键**：如 `customers.id`、`orders.id`。工程上推荐使用**与业务含义无关的自增整数（`BIGINT IDENTITY`）或有序 UUID** 作为代理主键，不要拿手机号、邮箱、身份证号当主键——业务规则一旦允许用户换绑手机号，所有关联表的:term[外键]{id=sql-term-foreign-key}都要被迫级联改写。
 - **联合主键**：如 `order_items` 的 `PRIMARY KEY (order_id, product_id)`，表示“同一笔订单里同一种商品最多出现一行”，数量变化直接记在 `quantity` 列上。

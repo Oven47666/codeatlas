@@ -63,6 +63,15 @@ export interface INote {
   deletedAt: IsoDateTime | null;
 }
 
+/** 随堂练习独立记录，答对题不会自动标记课程完成。 */
+export interface IPracticeReview {
+  stage: number;
+  mistakes: number;
+  due: IsoDateTime | null;
+  starred: boolean;
+  updatedAt: IsoDateTime;
+}
+
 /** 进度快照：持久化、导出备份与云同步的统一载荷。 */
 export interface IProgressSnapshot {
   schemaVersion: typeof PROGRESS_SCHEMA_VERSION;
@@ -71,6 +80,7 @@ export interface IProgressSnapshot {
   visits: Record<LessonId, IsoDateTime>;
   /** 浏览进度：每个知识点读到过的最远位置（0-100，按 10 取整）。只增不减，合并时取较大值。 */
   reading: Record<LessonId, number>;
+  reviews: Record<LessonId, IPracticeReview>;
   bookmarks: Record<string, IBookmark>;
   notes: Record<LessonId, INote>;
   updatedAt: IsoDateTime;
@@ -99,6 +109,7 @@ export interface IImportReport {
   lessons: IMergeCounter;
   visits: IMergeCounter;
   reading: IMergeCounter;
+  reviews: IMergeCounter;
   bookmarks: IMergeCounter;
   notes: IMergeCounter;
 }

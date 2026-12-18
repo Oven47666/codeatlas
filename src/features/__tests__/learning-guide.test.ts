@@ -21,7 +21,7 @@ const T0 = '2026-12-15T08:00:00.000Z';
 const T1 = '2026-12-15T09:00:00.000Z';
 
 function empty(): IProgressSnapshot {
-  return { schemaVersion: 1, lessons: {}, visits: {}, reading: {}, bookmarks: {}, notes: {}, updatedAt: T0 };
+  return { schemaVersion: 1, lessons: {}, visits: {}, reading: {}, reviews: {}, bookmarks: {}, notes: {}, updatedAt: T0 };
 }
 
 function lessonBySlug(subjectId: string, slug: string): ILesson {

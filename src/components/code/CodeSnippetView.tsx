@@ -70,7 +70,7 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
                 />
               )}
               {canRun && isLive && <EditTrialToggleButton active={editing} onToggle={() => setEditing((value) => !value)} />}
-              {canRun && (
+              {canRun && !(editing && variant.language === 'python') && (
                 <RunButton
                   running={state.phase === 'running'}
                   live={isLive}
@@ -108,8 +108,8 @@ function VariantPanel({ snippetId, variant, bare }: { snippetId: string; variant
           originalCode={variant.code}
           draftCode={draftCode}
           running={state.phase === 'running'}
-          onChangeDraft={setDraftCode}
-          onRunDraft={() => run(draftCode)}
+          onChangeDraft={(code) => { setDraftCode(code); reset(); }}
+          onRunDraft={(input) => run(draftCode, input)}
           onResetDraft={handleResetDraft}
           onStop={stop}
         />

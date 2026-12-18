@@ -26,7 +26,7 @@ import {
 
 const CONTENT_DIR = fileURLToPath(new URL('../../../content/', import.meta.url));
 const TEMPLATE_DIR = join(CONTENT_DIR, TEMPLATE_DIR_NAME);
-const TODAY = '2026-12-14';
+const TODAY = '2026-12-18';
 const EXISTING: ISubjectPackage[] = [pythonPackage, sqlPackage];
 
 /** Python、SQL 的全部正文（键为相对 content/ 的路径）。 */

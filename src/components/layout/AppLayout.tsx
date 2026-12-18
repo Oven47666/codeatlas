@@ -53,6 +53,9 @@ const PAGES_WITH_KEYWORD_FILTER: readonly string[] = [ROUTES.cheatsheets, ROUTES
 export function AppLayout() {
   const { pathname } = useLocation();
   const { state, setUrlState } = useUrlState();
+  const [focus, setFocus] = useState(false);
+  const isLesson = /^\/learn\/[^/]+\/[^/]+/.test(pathname);
+  const reading = isLesson && focus;
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [outline, setOutline] = useState<IActiveOutline | null>(null);
@@ -102,10 +105,10 @@ export function AppLayout() {
       >
         跳到正文
       </button>
-      <TopBar onOpenSearch={() => setSearchOpen(true)} onOpenMenu={() => setDrawerOpen(true)} />
+      <TopBar reading={reading} onFocus={isLesson ? () => setFocus(!focus) : undefined} onOpenSearch={() => setSearchOpen(true)} onOpenMenu={() => setDrawerOpen(true)} />
       <AppNoticeBar />
-      <div className="mx-auto flex max-w-[96rem]">
-        <Sidebar />
+      <div className={reading ? 'ca-focus mx-auto flex max-w-[59rem]' : 'mx-auto flex max-w-[96rem]'}>
+        {!reading && <Sidebar />}
         <main
           id="main-content"
           tabIndex={-1}

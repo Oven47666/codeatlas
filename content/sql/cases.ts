@@ -285,7 +285,7 @@ export const cases: ICaseStudy[] = [
             category     VARCHAR(20) NOT NULL,
             stock        INTEGER     NOT NULL,   -- 当前库存
             safety_stock INTEGER     NOT NULL,   -- 安全库存：不高于它就该补货
-            daily_sales  INTEGER     NOT NULL,   -- 近 7 天平均每天卖出的数量
+            daily_sales INTEGER NOT NULL CHECK (daily_sales >= 0), -- 零销量时可售天数未知，同级排最后
             status       VARCHAR(20) NOT NULL    -- on_sale 在售，discontinued 已停售
         );
 
@@ -320,7 +320,7 @@ export const cases: ICaseStudy[] = [
         SELECT id,
                name,
                stock,
-               ROUND(stock * 1.0 / daily_sales, 1) AS days_left,
+               ROUND(stock * 1.0 / NULLIF(daily_sales, 0), 1) AS days_left,
                CASE
                    WHEN stock = 0               THEN '缺货'
                    WHEN stock < daily_sales * 2 THEN '紧急'
@@ -336,7 +336,7 @@ export const cases: ICaseStudy[] = [
                      WHEN stock < daily_sales * 2 THEN 2
                      ELSE 3
                  END,
-                 days_left
+                 CASE WHEN daily_sales = 0 THEN 1 ELSE 0 END, days_left, id
         LIMIT 5;
       `,
     },
@@ -407,7 +407,7 @@ export const cases: ICaseStudy[] = [
     ],
     hints: [
       '先用 WHERE 过滤订单状态，再 GROUP BY city',
-      '客单价可以用 AVG(amount)，也可以用 SUM(amount) / COUNT(*)',
+      '客单价用 ROUND(AVG(amount), 2)，避免整数除法截断小数',
       '筛选聚合结果要用 HAVING 而不是 WHERE',
       'ROUND(x, 2) 保留两位小数',
     ],
@@ -496,7 +496,7 @@ export const cases: ICaseStudy[] = [
     reviewNotes: [
       '先用 WHERE 排除已取消、已退款的订单再分组，统计口径才正确。',
       'HAVING 中重复写 SUM(amount) 而不是引用别名 total_amount，是为了兼容 PostgreSQL；MySQL 与 SQLite 允许在 HAVING 中使用别名。',
-      '金额使用 NUMERIC / DECIMAL 类型存储，避免浮点误差影响财务报表。',
+      'SQLite 的 NUMERIC 不保证精确存储小数。精确对账可以整数分记录金额，展示时再换算成元。',
     ],
     tags: ['分组统计', '报表'],
   },
@@ -915,7 +915,7 @@ export const cases: ICaseStudy[] = [
     requirements: [
       '评价关联订单、商品与客户，三者都要有外键约束',
       '只能评价这笔订单里真实买过的商品，评价人必须是这笔订单的买家：两条规则都由数据库约束保证，而不是靠应用程序自觉',
-      '评分只能是 1～5 的整数，评价内容与状态不能为空',
+      '评分只能是 1～5 的整数，评价内容与状态不能为空。外键核验明细和买家，取消单能否评价需另行约定，本题不校验订单状态',
       '同一笔订单中的同一件商品只能评价一次',
       '为“某商品最近 3 条已审核评价”的查询设计索引',
       '用执行计划证明查询走了索引，并且不再出现 USE TEMP B-TREE FOR ORDER BY',
@@ -964,7 +964,7 @@ export const cases: ICaseStudy[] = [
             order_id    INTEGER     NOT NULL REFERENCES orders (id),
             product_id  INTEGER     NOT NULL REFERENCES products (id),
             customer_id INTEGER     NOT NULL REFERENCES customers (id),
-            rating      INTEGER     NOT NULL CHECK (rating BETWEEN 1 AND 5),
+            rating      INTEGER     NOT NULL CHECK (rating IN (1, 2, 3, 4, 5)),
             content     TEXT        NOT NULL,
             status      VARCHAR(20) NOT NULL DEFAULT 'pending'
                         CHECK (status IN ('pending', 'approved', 'rejected')),

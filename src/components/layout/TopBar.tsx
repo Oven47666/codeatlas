@@ -185,7 +185,7 @@ function SubjectSwitcherDropdown() {
   );
 }
 
-export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; onOpenMenu: () => void }) {
+export function TopBar({ onOpenSearch, onOpenMenu, reading, onFocus }: { reading: boolean; onFocus?: () => void; onOpenSearch: () => void; onOpenMenu: () => void }) {
   const shortcut = isMacPlatform() ? '⌘K' : 'Ctrl K';
 
   return (
@@ -241,6 +241,10 @@ export function TopBar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
           ))}
         </nav>
 
+        {onFocus && <button type="button" onClick={onFocus} aria-pressed={reading} title="隐藏或恢复两侧目录"
+          className="hidden shrink-0 rounded-full border border-line px-3 py-1.5 text-[13px] text-ink-muted hover:bg-subtle aria-pressed:bg-accent-soft aria-pressed:text-accent lg:block">
+          {reading ? '退出专注' : '专注阅读'}
+        </button>}
         <ThemeToggle />
       </div>
     </header>

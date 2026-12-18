@@ -1,24 +1,24 @@
 import { code, type ICaseStudy } from '@/types';
 
 const ORDERS = code`
-  orders = [
-      {"id": "A001", "amount": 59.9, "status": "paid"},
-      {"id": "A002", "amount": 128.0, "status": "cancelled"},
-      {"id": "A003", "amount": 35.5, "status": "paid"},
-      {"id": "A004", "amount": 210.0, "status": "paid"},
-      {"id": "A005", "amount": 18.8, "status": "cancelled"},
-  ]
+  # 一行一笔订单，字段依次是编号、金额和状态。先学文本拆分与循环，下一阶段再用字典。
+  orders = """A001,59.9,paid
+  A002,128.0,cancelled
+  A003,35.5,paid
+  A004,210.0,paid
+  A005,18.8,cancelled"""
 
   paid_count = 0
   paid_total = 0.0
   cancelled_count = 0
-  top_order = None
+  top_order = "无"
+  top_amount = None
 `;
 
 const REPORT = code`
   print(f"已支付 {paid_count} 单，合计 {paid_total:.2f} 元")
   print(f"已取消 {cancelled_count} 单")
-  print(f"最高金额订单：{top_order['id'] if top_order else '无'}")
+  print(f"最高金额订单：{top_order}")
 `;
 
 const TICKETS = code`
@@ -89,6 +89,8 @@ const API_SELF_CHECK = code`
       print(client.get("/products/1").json())
       print(client.get("/products/42").status_code)
       print([p["sku"] for p in client.get("/products", params={"min_price": 100}).json()])
+      for invalid in (-1, 0, 101):
+          assert client.get("/products", params={"limit": invalid}).status_code == 422
 `;
 
 const DASHBOARD_HEADER = code`
@@ -487,8 +489,8 @@ export const cases: ICaseStudy[] = [
       '金额保留两位小数输出',
     ],
     hints: [
-      '计数器与累加变量要在循环外初始化，循环内只做更新',
-      '最高金额订单可以先记为 None，遇到第一笔已支付订单时再赋值',
+      '用 orders.split() 依次取出不含空格的订单行。每行用 row.split(",") 切开，用下标 0、1、2 取出编号、金额、状态。金额需要转成 float。',
+      '最高金额 top_amount 先设为 None。遇到第一笔已支付订单时同时记下金额和编号。',
       '用 if / elif 区分订单状态，避免同一笔订单被重复统计',
     ],
     relatedLessonIds: ['py-control-flow'],
@@ -496,19 +498,31 @@ export const cases: ICaseStudy[] = [
     starterCode: {
       language: 'python',
       filename: 'daily_summary.py',
-      code: `${ORDERS}\n\n# TODO: 遍历 orders，按订单状态更新上面四个统计变量\n\n${REPORT}`,
+      code: `${ORDERS}\n\n${code`
+        for row in orders.split():
+            parts = row.split(",")
+            order_id = parts[0]
+            amount = float(parts[1])
+            status = parts[2]
+            # TODO：按状态更新统计量。这里的输入是简单文本，不含引号、字段内逗号和空格。
+      `}\n\n${REPORT}`,
     },
     solutionCode: {
       language: 'python',
       filename: 'daily_summary.py',
       code: `${ORDERS}\n\n${code`
-        for order in orders:
-            if order["status"] == "paid":
+        for row in orders.split():
+            parts = row.split(",")
+            order_id = parts[0]
+            amount = float(parts[1])
+            status = parts[2]
+            if status == "paid":
                 paid_count += 1
-                paid_total += order["amount"]
-                if top_order is None or order["amount"] > top_order["amount"]:
-                    top_order = order
-            elif order["status"] == "cancelled":
+                paid_total += amount
+                if top_amount is None or amount > top_amount:
+                    top_amount = amount
+                    top_order = order_id
+            elif status == "cancelled":
                 cancelled_count += 1
       `}\n\n${REPORT}`,
     },
@@ -519,7 +533,7 @@ export const cases: ICaseStudy[] = [
     dirtyDataScenarios: [
       {
         name: '当天 0 笔已支付订单（全部取消或为空列表）',
-        description: 'orders 为 [] 或所有订单状态均为 cancelled，没有任何一笔 paid 订单。',
+        description: 'orders 为空字符串或所有订单状态均为 cancelled。',
         expectedBehavior: '不抛 TypeError / KeyError，输出“已支付 0 单，合计 0.00 元”与“最高金额订单：无”。',
       },
       {
@@ -537,15 +551,15 @@ export const cases: ICaseStudy[] = [
       {
         metric: '空数据集稳健性',
         baseline: 'max() 空序列抛 ValueError 或下标越界',
-        target: 'top_order=None 哨兵安全降级输出“无”',
+        target: '没有已支付订单时保留默认的“无”',
       },
     ],
     reviewNotes: [
       '累加变量和计数器必须在循环外初始化，否则每一轮都会被重置为 0。',
-      '用 top_order is None 表示“还没有候选订单”，比把最大金额初始化为 0 更稳妥：遇到金额为负数的退款单时也不会出错。',
+      '先记录最高金额和编号。学完字典后，再把每笔订单改成含 id、amount、status 三个键的字典，用同样的测试核对结果。',
       '状态判断使用 elif，未知状态（例如 refunded）会被自然忽略，不会混入任何一项统计。',
     ],
-    tags: ['循环', '字典', '统计'],
+    tags: ['循环', '字符串', '统计'],
   },
   {
     id: 'py-case-ticket-keywords',
@@ -753,23 +767,31 @@ export const cases: ICaseStudy[] = [
       language: 'python',
       filename: 'archive_logs.py',
       code: `${LOG_ARCHIVE_HEADER}\n\n${code`
+        ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
         moved = []
         for path in sorted(LOG_DIR.glob("app-*.log")):
+            if not path.is_file() or path.is_symlink():
+                continue
             try:
                 log_date = date.fromisoformat(path.stem.removeprefix("app-"))
             except ValueError:
                 print(f"跳过无法识别日期的文件：{path.name}")
                 continue
-            if log_date >= CUTOFF:
+            if path.name != f"app-{log_date.isoformat()}.log" or log_date >= CUTOFF:
                 continue
             target_dir = ARCHIVE_DIR / f"{log_date:%Y-%m}"
             target_dir.mkdir(parents=True, exist_ok=True)
-            path.rename(target_dir / path.name)
+            target = target_dir / path.name
+            if target.exists() or target.is_symlink():
+                print(f"跳过同名文件：{target}")
+                continue
+            path.rename(target)
             moved.append(path.name)
 
         print(f"归档 {len(moved)} 个文件")
         for folder in sorted(ARCHIVE_DIR.iterdir()):
-            print(folder.name, sorted(p.name for p in folder.iterdir()))
+            if folder.is_dir() and not folder.is_symlink():
+                print(folder.name, sorted(p.name for p in folder.iterdir() if p.is_file()))
         print("保留：", sorted(p.name for p in LOG_DIR.iterdir()))
       `}\n`,
     },
@@ -863,7 +885,7 @@ export const cases: ICaseStudy[] = [
       {
         metric: '库存变动可追溯',
         baseline: '在 Excel 中直接改数字，看不出库存是怎么来的',
-        target: '每次变动都有一条不可修改的流水，按流水累加可以重算库存',
+        target: '逐个商品核对：期末库存 = 期初库存 + 本期流水变动量之和。拒绝的销售不得改变库存或增加流水。',
       },
       {
         metric: '非法操作拦截',
@@ -949,16 +971,31 @@ export const cases: ICaseStudy[] = [
         def format_city(city, daily):
             """把一个城市的 daily 数据整理成多行文本。"""
             lines = [f"【{city}】"]
+            if not isinstance(daily, dict):
+                raise ValueError("daily 应为对象")
+            for key in ("time", "temperature_2m_max", "temperature_2m_min"):
+                if not isinstance(daily.get(key), list) or len(daily[key]) != 3:
+                    raise ValueError(f"{key} 日期数异常")
+            probs = daily.get("precipitation_probability_max")
+            if probs is None:
+                probs = [None] * 3
+            if not isinstance(probs, list) or len(probs) != 3:
+                raise ValueError("降水概率长度异常")
             rows = zip(
                 daily["time"],
                 daily["temperature_2m_max"],
                 daily["temperature_2m_min"],
-                daily["precipitation_probability_max"],
+                probs,
                 strict=True,
             )
             for day, high, low, rain in rows:
+                if not isinstance(day, str) or not all(type(t) in (float, int) for t in (high, low)):
+                    raise ValueError("日期或温度字段异常")
+                if rain is not None and (type(rain) not in (float, int) or not 0 <= rain <= 100):
+                    raise ValueError("降水概率异常")
                 tip = "，记得带伞" if rain is not None and rain >= 60 else ""
-                lines.append(f"{day}  {low:.0f}~{high:.0f}°C  降水概率 {rain}%{tip}")
+                chance = "暂无数据" if rain is None else f"{rain}%"
+                lines.append(f"{day}  {low:.0f}~{high:.0f}°C  降水概率 {chance}{tip}")
             return "\n".join(lines)
 
 
@@ -968,7 +1005,7 @@ export const cases: ICaseStudy[] = [
                 for city, (latitude, longitude) in CITIES.items():
                     try:
                         reports.append(format_city(city, fetch_forecast(session, latitude, longitude)))
-                    except requests.RequestException as error:
+                    except (requests.RequestException, KeyError, TypeError, ValueError) as error:
                         failed.append(f"{city}（{type(error).__name__}）")
             print("\n\n".join(reports))
             if failed:
@@ -1160,9 +1197,13 @@ export const cases: ICaseStudy[] = [
                 下单日期=lambda df: pd.to_datetime(df["下单日期"]),
             )
             .drop_duplicates()
-            .merge(products, on="商品编码", how="left", validate="many_to_one")
+            .merge(products, on="商品编码", how="left", validate="many_to_one", indicator=True)
         )
 
+        unknown = orders["_merge"].ne("both") | orders["商品编码"].isna() | orders["品类"].fillna("").str.strip().eq("")
+        if unknown.any():
+            raise SystemExit("未匹配商品或缺品类：" + "、".join(orders.loc[unknown, "订单号"].astype(str)))
+        orders = orders.drop(columns="_merge")
         missing_price = orders["单价"].isna()
         orders.loc[missing_price, "单价"] = orders.loc[missing_price, "标准单价"]
         still_missing = orders["单价"].isna()
@@ -1172,19 +1213,24 @@ export const cases: ICaseStudy[] = [
             f"补全 {filled} 行，待处理 {int(still_missing.sum())} 行"
         )
         if still_missing.any():
-            pending = "、".join(orders.loc[still_missing, "订单号"])
+            pending = "、".join(orders.loc[still_missing, "订单号"].astype(str))
             raise SystemExit(f"以下订单的单价无法补全，已停止生成正式报表：{pending}")
 
-        orders["金额"] = orders["数量"] * orders["单价"]
+        orders["金额分"] = (orders["数量"] * orders["单价"] * 100).round().astype("int64")
+        orders["金额"] = orders["金额分"] / 100
         orders["月份"] = orders["下单日期"].dt.strftime("%Y-%m")
 
-        monthly = orders.pivot_table(index="区域", columns="月份", values="金额", aggfunc="sum", fill_value=0)
+        monthly = orders.pivot_table(index="区域", columns="月份", values="金额分", aggfunc="sum", fill_value=0)
         by_category = (
-            orders.groupby("品类", as_index=False)["金额"].sum().sort_values("金额", ascending=False)
+            orders.groupby("品类", as_index=False)["金额分"].sum().sort_values("金额分", ascending=False)
         )
 
+        if not (orders["金额分"].sum() == monthly.sum().sum() == by_category["金额分"].sum()):
+            raise SystemExit("区域月度、品类与明细金额不一致，停止导出")
+        monthly = monthly / 100
+        by_category["金额"] = by_category.pop("金额分") / 100
         with pd.ExcelWriter("report.xlsx", engine="openpyxl") as writer:
-            orders.drop(columns=["标准单价"]).to_excel(writer, sheet_name="明细", index=False)
+            orders.drop(columns=["标准单价", "金额分"]).to_excel(writer, sheet_name="明细", index=False)
             monthly.to_excel(writer, sheet_name="区域月度")
             by_category.to_excel(writer, sheet_name="品类汇总", index=False)
 
@@ -1234,7 +1280,7 @@ export const cases: ICaseStudy[] = [
       '用 Pydantic 定义请求模型：sku 形如 K-01（一个大写字母、连字符、两位数字），name 长度 1~100，price 大于 0，stock 不小于 0',
       'POST /products 创建商品，成功返回 201；sku 已存在返回 409',
       'GET /products/{id} 查询单个商品，不存在返回 404',
-      'GET /products 支持 min_price 与 limit 查询参数，limit 最大为 100',
+      'GET /products 支持 min_price 与 limit，limit 只允许 1 到 100 的整数',
       '通过依赖注入为每个请求提供独立的数据库会话',
       '用 TestClient 覆盖创建成功、重复创建、校验失败、查询不存在与列表筛选五种情况',
     ],
@@ -1242,8 +1288,8 @@ export const cases: ICaseStudy[] = [
       'Field(pattern=r"^[A-Z]-\\d{2}$") 可以用正则约束字符串格式',
       '响应模型设置 model_config = ConfigDict(from_attributes=True) 后，可以直接返回 ORM 对象',
       '会话依赖写成生成器函数：with Session(engine) as session: yield session，请求结束后自动关闭',
-      'Query(default=20, le=100) 为查询参数设置默认值与上限',
-      '测试时使用内存 SQLite 与 StaticPool，测试之间互不影响且无需清理文件',
+      '用 Annotated[int, Query(ge=1, le=100)] = 20 约束分页大小，测试 -1、0、101 均返回 422',
+      'StaticPool 在同一引擎内共享数据。每个测试单独创建内存引擎，通过依赖覆盖注入会话，结束后清除覆盖并释放引擎。',
     ],
     relatedLessonIds: ['py-pydantic', 'py-fastapi', 'py-sqlalchemy', 'py-pytest'],
     techStack: ['FastAPI', 'Pydantic v2', 'SQLAlchemy 2.0', 'SQLite', 'pytest'],
@@ -1306,7 +1352,7 @@ export const cases: ICaseStudy[] = [
 
 
         @app.get("/products", response_model=list[ProductOut])
-        def list_products(session: SessionDep, min_price: float = 0, limit: Annotated[int, Query(le=100)] = 20):
+        def list_products(session: SessionDep, min_price: float = 0, limit: Annotated[int, Query(ge=1, le=100)] = 20):
             stmt = select(Product).where(Product.price >= min_price).order_by(Product.id).limit(limit)
             return session.scalars(stmt).all()
       `}\n\n${API_SELF_CHECK}\n`,
@@ -1335,7 +1381,7 @@ export const cases: ICaseStudy[] = [
     requirements: [
       '侧边栏提供日期范围（默认最近 30 天）与城市多选筛选',
       '展示销售额、订单数、客单价三个指标卡片，销售额与订单数显示相对上一个等长周期的变化',
-      '折线图展示每日销售额及 7 日移动平均',
+      '折线图展示每日销售额及完整 7 个自然日的移动平均。假设已确认日期范围内数据完整，没有订单的日期计零。缺报须单独核查。',
       '柱状图展示各城市销售额排名，表格展示商品的销量与销售额排行',
       '提供“下载筛选后的明细 CSV”按钮，文件用 Excel 打开中文不乱码',
       '读取数据的函数使用缓存，切换筛选条件时不重复读取文件',
@@ -1343,7 +1389,7 @@ export const cases: ICaseStudy[] = [
     hints: [
       'st.date_input 传入二元组作为默认值时返回日期区间；用户只选了开始日期时返回长度为 1 的元组，需要提示并 st.stop()',
       '上一周期 = 与当前周期等长、紧邻其之前的日期区间',
-      'rolling(7, min_periods=1).mean() 在前几天数据不足 7 天时也能给出均值',
+      '用 date_range 补齐日历，向前多取 6 天，rolling(7) 计算后再裁剪到选择范围',
       'to_csv(...).encode("utf-8-sig") 生成带 BOM 的 UTF-8 文件，Excel 打开不乱码',
     ],
     relatedLessonIds: ['py-streamlit', 'py-visualization'],
@@ -1400,7 +1446,7 @@ export const cases: ICaseStudy[] = [
             st.header("筛选")
             picked = st.date_input(
                 "日期范围",
-                value=(max_day - timedelta(days=29), max_day),
+                value=(max(min_day, max_day - timedelta(days=29)), max_day),
                 min_value=min_day,
                 max_value=max_day,
             )
@@ -1422,8 +1468,13 @@ export const cases: ICaseStudy[] = [
         c2.metric("订单数", len(current), len(current) - len(previous))
         c3.metric("客单价", f"{revenue / len(current):,.1f} 元" if len(current) else "无订单")
 
-        daily = current.groupby("order_date", as_index=False)["amount"].sum()
-        daily["7日均线"] = daily["amount"].rolling(7, min_periods=1).mean()
+        since = max(min_day, start - timedelta(days=6))
+        history = filter_orders(orders, since, end, cities)
+        calendar = pd.date_range(since, end).date
+        sales = history.groupby("order_date")["amount"].sum().reindex(calendar, fill_value=0)
+        daily = sales.rename_axis("order_date").reset_index()
+        daily["7日均线"] = daily["amount"].rolling(7).mean()
+        daily = daily[daily["order_date"] >= start]
         st.plotly_chart(
             px.line(
                 daily,

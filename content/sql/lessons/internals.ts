@@ -74,7 +74,7 @@ export const internalsLessons: ILesson[] = [
       {
         id: 'sql-tx-abort',
         title: '出错后整个事务回滚（PostgreSQL）',
-        description: '接上一段：张三当前余额 300.00。',
+        description: '独立的 PostgreSQL 错误演示。在空库先建表，余额为 500 和 100。本站仅展示预期错误。',
         layout: 'single',
         variants: [
           {
@@ -82,7 +82,9 @@ export const internalsLessons: ILesson[] = [
             label: 'overdraft.sql',
             kind: 'neutral',
             language: 'sql',
+            sqlRun: { mode: 'other-database', dataset: 'empty', databases: ['postgresql'] },
             code: code`
+              ${ACCOUNTS_SETUP}
               BEGIN;
               UPDATE accounts SET balance = balance - 800 WHERE id = 1;   -- 余额不足，违反 CHECK 约束
               UPDATE accounts SET balance = balance + 800 WHERE id = 2;
@@ -109,6 +111,7 @@ export const internalsLessons: ILesson[] = [
             label: 'savepoint.sql',
             kind: 'neutral',
             language: 'sql',
+            sqlRun: { dataset: 'shop', mode: 'runnable' },
             code: code`
               BEGIN;
               INSERT INTO orders (id, customer_id, order_date, status, amount)
@@ -116,7 +119,7 @@ export const internalsLessons: ILesson[] = [
 
               SAVEPOINT before_items;
               INSERT INTO order_items (order_id, product_id, quantity, unit_price)
-              VALUES (111, 2, 0, 59.00);                       -- 数量为 0，违反 CHECK (quantity > 0)
+              VALUES (111, 2, 2, 59.00);  -- 合法但数量填多了，撤销后改成 1
               ROLLBACK TO SAVEPOINT before_items;              -- 只撤销保存点之后的操作
 
               INSERT INTO order_items (order_id, product_id, quantity, unit_price)
@@ -187,8 +190,10 @@ export const internalsLessons: ILesson[] = [
             label: 'PostgreSQL',
             kind: 'dialect',
             language: 'sql',
+            sqlRun: { mode: 'other-database', dataset: 'empty', databases: ['postgresql'] },
             code: code`
-              SHOW default_transaction_isolation;   -- 默认 read committed
+              ${ACCOUNTS_SETUP}
+              SHOW default_transaction_isolation;
 
               BEGIN ISOLATION LEVEL REPEATABLE READ;
               SELECT SUM(balance) FROM accounts;     -- 本事务内多次读取结果一致
@@ -200,8 +205,10 @@ export const internalsLessons: ILesson[] = [
             label: 'MySQL',
             kind: 'dialect',
             language: 'sql',
+            sqlRun: { mode: 'other-database', dataset: 'empty', databases: ['mysql'] },
             code: code`
-              SELECT @@transaction_isolation;       -- InnoDB 默认 REPEATABLE-READ
+              ${ACCOUNTS_SETUP}
+              SELECT @@transaction_isolation;
 
               SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
               START TRANSACTION;
@@ -214,11 +221,13 @@ export const internalsLessons: ILesson[] = [
             label: 'SQLite',
             kind: 'dialect',
             language: 'sql',
+            sqlRun: { mode: 'runnable', dataset: 'empty', setup: ACCOUNTS_SETUP },
             code: code`
               -- SQLite 的事务总是可串行化的，并发写入由数据库级的锁控制
               BEGIN IMMEDIATE;   -- 立即获取写锁，避免稍后升级锁时出现 database is locked
               UPDATE accounts SET balance = balance - 50 WHERE id = 1;
-              COMMIT;
+              ROLLBACK;
+              SELECT * FROM accounts;
             `,
           },
         ],
@@ -227,6 +236,7 @@ export const internalsLessons: ILesson[] = [
       {
         id: 'sql-lost-update',
         title: '丢失更新：两个请求同时扣减库存',
+        description: 'A、B 表示两个连接的执行次序。本站只有一个连接，试跑只能验证算术结果，并未模拟并发锁。',
         layout: 'split',
         variants: [
           {
@@ -234,13 +244,14 @@ export const internalsLessons: ILesson[] = [
             label: '先读后写',
             kind: 'bad',
             language: 'sql',
+            sqlRun: { mode: 'runnable', dataset: 'empty', setup: 'CREATE TABLE inventory(product_id INTEGER PRIMARY KEY, stock INTEGER NOT NULL); INSERT INTO inventory VALUES (1,10);' },
             code: code`
               -- 会话 A                                 -- 会话 B
               SELECT stock FROM inventory WHERE product_id = 1;   -- A 读到 10
                                                         SELECT stock FROM inventory WHERE product_id = 1;   -- B 也读到 10
               UPDATE inventory SET stock = 9 WHERE product_id = 1;   -- A 在程序中算出 10 - 1
                                                         UPDATE inventory SET stock = 9 WHERE product_id = 1;   -- B 同样写入 9
-              -- 卖出两件，库存只减少了 1
+              SELECT stock FROM inventory WHERE product_id = 1; -- 两次覆盖都写 9
             `,
             explanation: '两个会话都基于过期的读取结果计算新值，后写入的覆盖了先写入的。在默认的读已提交级别下，这种情况不会报任何错。',
           },
@@ -249,12 +260,15 @@ export const internalsLessons: ILesson[] = [
             label: '原子更新',
             kind: 'good',
             language: 'sql',
+            sqlRun: { mode: 'runnable', dataset: 'empty', setup: 'CREATE TABLE inventory(product_id INTEGER PRIMARY KEY, stock INTEGER NOT NULL); INSERT INTO inventory VALUES (1,10);' },
             code: code`
               UPDATE inventory
               SET stock = stock - 1
               WHERE product_id = 1
                 AND stock >= 1;
-              -- 影响行数为 0 说明库存不足，由程序提示“已售罄”
+              -- 第二次销售仍在数据库内扣减。结果应为 8。
+              UPDATE inventory SET stock = stock - 1 WHERE product_id = 1 AND stock >= 1;
+              SELECT stock FROM inventory WHERE product_id = 1;
             `,
             explanation: '计算在数据库中完成，UPDATE 会对该行加锁，第二个会话要等第一个提交后再基于最新值扣减。stock >= 1 同时防止超卖。',
           },
@@ -271,7 +285,10 @@ export const internalsLessons: ILesson[] = [
             label: 'PostgreSQL / MySQL 8.0',
             kind: 'neutral',
             language: 'sql',
+            sqlRun: { mode: 'other-database', dataset: 'empty', databases: ['postgresql', 'mysql'] },
             code: code`
+              CREATE TABLE jobs(id INTEGER PRIMARY KEY, payload TEXT, status VARCHAR(16));
+              INSERT INTO jobs VALUES (42, 'report', 'pending');
               BEGIN;
 
               -- 取一条待处理任务并锁住它；已被其他工作进程锁住的行直接跳过
@@ -325,7 +342,7 @@ export const internalsLessons: ILesson[] = [
     order: 3,
     title: 'B+Tree 索引：原理、联合索引与覆盖索引',
     summary: 'B+Tree 让数据库无需扫描全表就能定位数据。理解联合索引的最左前缀原则、覆盖索引，以及索引带来的写入代价。',
-    keyTakeaway: '联合索引 (a, b) 按 a 排序、a 相同再按 b 排序：条件必须从最左列开始用起；查询所需的列都在索引中时，连回表都可以省掉。',
+    keyTakeaway: '联合索引 (a, b) 先按 a 排序，再按 b 排序，优先匹配最左前缀。首列重复度高且统计信息充分时可能发生跳跃扫描，是否利用索引应以执行计划为准。',
     difficulty: 'advanced',
     estimatedMinutes: 45,
     priority: 'advanced',
@@ -386,7 +403,7 @@ export const internalsLessons: ILesson[] = [
               EXPLAIN QUERY PLAN
               SELECT id, amount FROM orders WHERE order_date >= '2026-12-01';
             `,
-            explanation: '索引先按 customer_id 排序，order_date 只在同一客户内部有序；只给出 order_date 时无法在 B+Tree 中定位，只能全表扫描。',
+            explanation: '本例只按日期筛选，通常需要扫描。首列有大量重复值且具备统计信息时，优化器也可能选择跳跃扫描。',
             preset: { status: 'success', table: { columns: ['detail'], rows: [['SCAN orders']] } },
           },
           {

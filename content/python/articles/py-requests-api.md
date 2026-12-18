@@ -48,7 +48,7 @@ print(resp.status_code, data["current"]["temperature_2m"])
 
 1. **查询参数交给 `params`**，不要自己拼接到 URL 上；
 2. **设置 `timeout`**，不让程序无限期地等下去；
-3. **解析之前先 `raise_for_status()`**，状态码不是 2 开头时立即报错。
+3. **解析前先 `raise_for_status()`**，它遇到 4xx 或 5xx 时抛出异常。若只接受 2xx，另行检查 `200 <= resp.status_code < 300`。
 
 `resp` 是一个响应对象，常用的属性如下：
 

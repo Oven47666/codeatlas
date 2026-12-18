@@ -69,17 +69,26 @@ export const aiEngineeringLessons: ILesson[] = [
 
               def backoff_delay(attempt: int, base: float = 0.5, cap: float = 8.0) -> float:
                   # 指数退避 + 随机抖动（Jitter），避免并发客户端在同一毫秒齐刷刷重试
-                  raw = min(cap, base * (2 ** attempt))
-                  return round(raw * (0.8 + 0.4 * random.Random(42 + attempt).random()), 2)
+                  return random.uniform(0, min(cap, base * 2**attempt))
+
+
+              def post_with_retry(client, url, payload):
+                  # 仅用于允许重试的请求。最多四次，每次超时 10 秒。
+                  for attempt in range(4):
+                      response = client.post(url, json=payload, timeout=10)
+                      if response.status_code not in RETRYABLE_STATUS or attempt == 3:
+                          response.raise_for_status()
+                          return response
+                      time.sleep(backoff_delay(attempt))
 
               payload = prepare_payload("ERROR " * 5000, max_output_tokens=256)
               print(len(payload["messages"][0]["content"]), payload["max_tokens"])
-              print([backoff_delay(i) for i in range(4)])
+              print(all(0 <= backoff_delay(i) <= min(8, 0.5 * 2**i) for i in range(8)))
             `,
             explanation: '先在本地截断超长输入并显式声明 max_tokens；遇到 429/5xx 时按指数间隔加随机抖动退避，遇到 400/401 参数或鉴权错误则立即抛出不盲目重试。',
             preset: {
               status: 'success',
-              stdout: '12000 256\n[0.53, 0.82, 1.93, 3.64]\n',
+              stdout: '12000 256\nTrue\n',
             },
           },
         ],
@@ -246,9 +255,10 @@ export const aiEngineeringLessons: ILesson[] = [
             filename: 'ticket_schema.py',
             code: code`
               from typing import Literal
-              from pydantic import BaseModel, Field, ValidationError
+              from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
               class TicketClassification(BaseModel):
+                  model_config = ConfigDict(strict=True, extra="forbid")
                   category: Literal["refund", "logistics", "coupon", "other"]
                   urgency: int = Field(ge=1, le=5)
                   summary: str = Field(min_length=2, max_length=80)
@@ -263,7 +273,7 @@ export const aiEngineeringLessons: ILesson[] = [
               except ValidationError as exc:
                   print("拦截不合规输出，错误字段：", [err["loc"][0] for err in exc.errors()])
             `,
-            explanation: 'Literal 锁死合法分类枚举，Field(ge=1, le=5) 锁死数值区间；即便模型偶发幻觉，也会在边界层被立即拦截并转人工兜底。',
+            explanation: '严格模式拒绝把数字字符串当整数，extra="forbid" 拒绝额外字段。结构有效不代表事实正确，仍需对照原始工单。',
             preset: {
               status: 'success',
               stdout: "refund 4\n拦截不合规输出，错误字段： ['category', 'urgency', 'summary']\n",

@@ -33,26 +33,29 @@ export const cheatsheets: ICheatsheetSection[] = [
             label: 'safe_dml.sql',
             kind: 'good',
             language: 'sql',
+            sqlRun: { mode: 'runnable', dataset: 'shop' },
             code: code`
-              -- 第 1 步：用完全相同的 WHERE 条件做 SELECT 预检，确认命中主键与总行数
+              BEGIN;
+              -- 在同一事务中记下待修改的主键、原值和行数（此处是单连接练习）
               SELECT id, customer_id, status, amount
               FROM orders
               WHERE status = 'cancelled'
                 AND order_date < '2026-11-15';
 
-              -- 第 2 步：开启显式事务执行修改
-              BEGIN;
+              -- 第 2 步：按相同条件修改
 
               UPDATE orders
               SET amount = 0.00
               WHERE status = 'cancelled'
                 AND order_date < '2026-11-15';
 
-              -- 第 3 步：核对受影响行数（与第 1 步预检一致才 COMMIT；不一致立刻 ROLLBACK！）
-              -- ROLLBACK;
-              COMMIT;
+              -- SQLite：核对行数与主键；演练默认回滚
+              SELECT changes() AS changed_rows;
+              SELECT id, amount FROM orders
+              WHERE status = 'cancelled' AND order_date < '2026-11-15';
+              ROLLBACK;
             `,
-            explanation: '养成肌肉记忆：先写 WHERE，先跑 SELECT，再用 BEGIN 包裹 DML；误漏 WHERE 时一条 ROLLBACK 即可全身而退。',
+            explanation: '演练不保留修改。正式执行时在同一事务内逐步核对主键、原值、行数与结果，全部符合预期才能提交。并发写入时使用合适的锁或旧值条件。',
           },
         ],
         tags: ['防删库', 'UPDATE', 'DELETE', '事务', 'ROLLBACK'],
@@ -599,20 +602,22 @@ export const cheatsheets: ICheatsheetSection[] = [
             label: 'DML',
             kind: 'neutral',
             language: 'sql',
+            sqlRun: { mode: 'runnable', dataset: 'shop' },
             code: code`
-              INSERT INTO products (id, name, category, price)    -- 总是写明列名
+              BEGIN;
+              INSERT INTO products (id, name, category, price)
               VALUES (5, '机械键盘', '外设', 399.00);
 
               -- 1. 先用相同条件查询，确认影响范围
-              SELECT COUNT(*) FROM orders WHERE status = 'pending' AND order_date < '2026-11-01';
+              SELECT id, status FROM orders WHERE status = 'cancelled' AND order_date < '2026-11-15';
 
-              -- 2. 在事务中修改，核对影响行数
-              BEGIN;
-              UPDATE orders SET status = 'expired'
-              WHERE status = 'pending' AND order_date < '2026-11-01';
-              COMMIT;   -- 行数不符合预期时改为 ROLLBACK
-
-              DELETE FROM coupons WHERE expires_on < '2026-01-01';   -- 没有 WHERE 会删除整张表
+              -- 2. 修改并检查，最后撤销本次练习
+              UPDATE orders SET status = 'archived'
+              WHERE status = 'cancelled' AND order_date < '2026-11-15';
+              SELECT id, status FROM orders WHERE status = 'archived';
+              DELETE FROM products WHERE id = 5 AND name = '机械键盘';
+              SELECT COUNT(*) AS remaining FROM products WHERE id = 5;
+              ROLLBACK;
             `,
           },
         ],
@@ -1038,27 +1043,55 @@ export const cheatsheets: ICheatsheetSection[] = [
       {
         id: 'sql-cs-transaction',
         title: '事务与行锁',
-        layout: 'single',
+        layout: 'tabs',
         variants: [
           {
             id: 'main',
-            label: '事务',
+            label: '撤销整笔转账',
             kind: 'neutral',
             language: 'sql',
+            sqlRun: { mode: 'runnable', dataset: 'empty', setup: 'CREATE TABLE accounts (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL CHECK(balance >= 0)); INSERT INTO accounts VALUES (1,500),(2,100);' },
             code: code`
-              BEGIN;                                          -- MySQL 也可写 START TRANSACTION
+              BEGIN;
+              SAVEPOINT before_transfer;
               UPDATE accounts SET balance = balance - 200 WHERE id = 1;
-              SAVEPOINT after_debit;
               UPDATE accounts SET balance = balance + 200 WHERE id = 2;
-              ROLLBACK TO SAVEPOINT after_debit;              -- 只撤销保存点之后的修改
-              COMMIT;                                         -- 或 ROLLBACK 撤销整个事务
-
-              UPDATE inventory SET stock = stock - 1
-              WHERE product_id = 1 AND stock >= 1;            -- 原子扣减，避免先读后写导致的丢失更新
-
-              SELECT id FROM jobs WHERE status = 'pending'
-              ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;     -- 任务队列取任务（PostgreSQL / MySQL 8.0）
-            `,
+              ROLLBACK TO SAVEPOINT before_transfer;
+              COMMIT;
+              SELECT id, balance, (SELECT SUM(balance) FROM accounts) AS total FROM accounts ORDER BY id;
+              `,
+              explanation: '先设保存点再扣款。撤销后应为 500 和 100，总额 600。如果把保存点放在扣款后，只会撤回入账，总额会错误地变成 400。',
+              },
+              {
+                id: 'commit', label: '完成转账', kind: 'good', language: 'sql',
+                sqlRun: { mode: 'runnable', dataset: 'empty', setup: 'CREATE TABLE accounts (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL CHECK(balance >= 0)); INSERT INTO accounts VALUES (1,500),(2,100);' },
+                code: code`
+                  BEGIN;
+                  UPDATE accounts SET balance = balance + CASE id WHEN 1 THEN -200 WHEN 2 THEN 200 END
+                  WHERE id IN (1,2) AND (SELECT COUNT(*) FROM accounts WHERE id IN (1,2)) = 2;
+                  COMMIT;
+                  SELECT id, balance, (SELECT SUM(balance) FROM accounts) AS total FROM accounts ORDER BY id;
+                `,
+                explanation: '单连接示例。两个账户必须同时存在。核对结果为 300 和 300，总额仍为 600。实际应用应检查更新行数，异常时回滚。',
+              },
+              {
+                id: 'stock', label: '扣减库存', kind: 'neutral', language: 'sql',
+                sqlRun: { mode: 'runnable', dataset: 'empty', setup: 'CREATE TABLE inventory (product_id INTEGER PRIMARY KEY, stock INTEGER); INSERT INTO inventory VALUES(1,10);' },
+                code: code`
+                  UPDATE inventory SET stock = stock - 1 WHERE product_id = 1 AND stock >= 1;
+                  SELECT stock FROM inventory WHERE product_id = 1;
+                `,
+              },
+              {
+                id: 'queue', label: '行锁 · PostgreSQL / MySQL 8', kind: 'neutral', language: 'sql',
+                sqlRun: { mode: 'other-database', dataset: 'empty', databases: ['postgresql', 'mysql'] },
+                code: code`
+                  -- 需要 jobs(id, status) 表，在同一个事务中领取并处理任务
+                  BEGIN;
+                  SELECT id FROM jobs WHERE status = 'pending'
+                  ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;
+                  ROLLBACK;
+                `,
           },
         ],
         tags: ['事务', 'SAVEPOINT', 'FOR UPDATE'],

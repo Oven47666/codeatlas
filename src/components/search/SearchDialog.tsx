@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { useAdapters } from '@/app/adapters-context';
 import { useCatalog } from '@/app/catalog-context';
 import { useAppNavigate, useUrlState } from '@/app/url-state';
@@ -110,6 +111,9 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const query = state.q;
+  const { pathname } = useLocation();
+  const [, area, subject, lesson] = pathname.split('/');
+  const contextSubject = area === 'learn' ? subject : state.subject ?? undefined;
   const filters = useMemo<ISearchFilters>(
     () => ({ subjectIds, track, contentTypes, difficulties, language: state.lang }),
     [subjectIds, track, contentTypes, difficulties, state.lang],
@@ -136,7 +140,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
 
   const engine = useMemo(() => new SearchEngine([...buildSearchDocuments(index), ...headingDocs]), [index, headingDocs]);
 
-  const results = useMemo(() => engine.search(query, filters), [engine, query, filters]);
+  const results = useMemo(() => engine.search(query, filters, 40, { subject: contextSubject, lesson }), [engine, query, filters, contextSubject, lesson]);
   const hiddenByTrack = useMemo(
     () => (results.length === 0 && filters.track !== 'all' && query.trim() ? engine.countWithoutTrack(query, filters) : 0),
     [engine, results.length, query, filters],

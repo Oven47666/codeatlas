@@ -22,7 +22,8 @@ CREATE TABLE coupons (
     discount    NUMERIC(10, 2) NOT NULL CHECK (discount > 0),
     min_amount  NUMERIC(10, 2) NOT NULL DEFAULT 0,
     expires_on  DATE           NOT NULL,
-    customer_id INTEGER REFERENCES customers (id)
+    customer_id INTEGER,
+    FOREIGN KEY (customer_id) REFERENCES customers (id)
 );
 
 INSERT INTO coupons (id, code, discount, expires_on)
@@ -49,7 +50,7 @@ ORDER BY id;
 
 | 约束 | 写法 | 拦住什么 | SQLite 的报错 |
 | --- | --- | --- | --- |
-| 主键 | `PRIMARY KEY` | 重复或为空的标识 | `UNIQUE constraint failed: 表.列` |
+| 主键 | `PRIMARY KEY` | 重复标识。SQLite 普通表的文本或复合主键请显式加 `NOT NULL` | `UNIQUE constraint failed: 表.列` |
 | 非空 | `NOT NULL` | 缺失值 | `NOT NULL constraint failed: 表.列` |
 | 唯一 | `UNIQUE` | 重复值（`NULL` 除外） | `UNIQUE constraint failed: 表.列` |
 | 检查 | `CHECK (条件)` | 条件不成立的值 | `CHECK constraint failed: 条件或约束名` |
@@ -71,7 +72,7 @@ VALUES (110, 2, 0, 59.00);
 
 ### 外键：SQLite 需要手动开启
 
-`orders.customer_id` 声明了 `REFERENCES customers (id)`，但 SQLite 出于向后兼容的原因，**默认不检查外键**。必须先执行一次 `PRAGMA foreign_keys = ON`（见“代码示例”区的 [SQLite 需要手动开启外键检查](#snippet-sql-ddl-sqlite-fk)）：
+本站 SQLite 每次运行前都已启用外键检查。用 `PRAGMA foreign_keys;` 核对，返回 1 表示开启。自己建连接时若返回 0，先在事务外启用检查，见[检查 SQLite 连接的外键设置](#snippet-sql-ddl-sqlite-fk)。
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -84,7 +85,7 @@ VALUES (111, 99, '2026-12-15', 'paid', 59.00);
 错误：FOREIGN KEY constraint failed
 ```
 
-不存在 99 号客户，订单被拒绝。去掉第一行的 `PRAGMA`，同样的 `INSERT` 在 SQLite 中会悄悄成功，留下一笔“不属于任何人”的订单。PostgreSQL 和 MySQL（InnoDB 引擎）始终检查外键，不需要这一步。
+99 号客户不存在。本站即使去掉第一行，也会拒绝这笔订单。MySQL 8.0 请使用表级 `FOREIGN KEY (customer_id) REFERENCES customers (id)`，避免仅在列后写 `REFERENCES` 而未真正创建外键。
 
 ## 默认值与自增主键
 

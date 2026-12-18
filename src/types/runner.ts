@@ -49,7 +49,9 @@ export interface ISandboxEnvironment {
 }
 
 /** 一次代码运行结果。 */
+export interface ITraceStep { line: number; code: string; variables: Record<string, string> }
 export interface IRunResult {
+  trace?: ITraceStep[];
   status: RunStatus;
   stdout: string;
   stderr: string;

@@ -2,7 +2,7 @@
 
 日常写 Python 脚本，一半以上的时间都在和字符串打交道：清洗表格里的多余空格、切分日志行、拼装报表文本、校验编号格式。学好字符串只需先记住一条底层铁律：**Python 的字符串（`str`）是不可变（immutable）的字符序列。**
 
-所谓“不可变”，是指一旦创建了 `"  上海  "`，内存里的这个对象就永远改不了。下文会逐个介绍 `.strip()`、`.replace()`、`.upper()` 这些“修改”类方法，它们**全部是生成并返回一个全新的字符串**，原变量指向的旧字符串纹丝不动：
+字符串本身不能原地改写。`.strip()`、`.replace()`、`.upper()` 都返回字符串，原字符串仍然不变。可以把结果存起来，也可以直接交给 `print()`。
 
 ```python
 city = "  上海  "
@@ -66,7 +66,7 @@ A1 1024
 
 ## 常用方法逐个看：清洗文本的 10 件工具
 
-处理导出的原始日志或表单文本，90% 的清洗需求靠下面这些字符串:term[方法]{id=py-term-method}完成。方法的写法是 `值.方法名(参数)`，例如 `"abc".upper()`：点号前面是要处理的字符串，括号里是给方法的额外信息（有的方法不需要参数，括号也不能省）。
+处理日志时，经常会用到字符串:term[方法]{id=py-term-method}。写法是 `对象.方法名(参数)`。点号前是提供这个方法的对象，括号里是传给它的参数。`"abc".upper()` 不需要额外参数，括号仍不能省。
 
 下面每个方法都配一段可以直接运行的例子和真实输出，建议边看边在自己电脑上跑一遍。全部学完后，“代码示例”区的 [解析一行导出的订单文本](#snippet-py-str-parse-line) 会把它们串起来用；完整速查见 [常用字符串方法](/cheatsheets#cs-py-cs-str-methods)。
 
@@ -156,7 +156,26 @@ A1024 上海
 
 ### join()：把多段拼成一个字符串
 
-`join` 是 `split` 的反操作，写法有点反直觉：**分隔符写在前面，要拼的列表放在括号里**。`", ".join(cities)` 读作“用逗号加空格，把 `cities` 里的元素连起来”。
+**跟着视频看**　Khan Academy · String methods（英文）　[00:55 点号调用](https://www.youtube.com/watch?v=JJ5Cq6I9lbs&t=55s) · [03:20 拆分 split](https://www.youtube.com/watch?v=JJ5Cq6I9lbs&t=200s) · [04:20 连接 join](https://www.youtube.com/watch?v=JJ5Cq6I9lbs&t=260s) · [Python 中文文档](https://docs.python.org/zh-cn/3/library/stdtypes.html#str.join)
+
+为什么是 `", ".join(cities)`，而不是 `cities.join(", ")`？点号前面的对象决定了可以调用哪些方法。`join` 是字符串的方法，分隔符本身就是一个字符串。把它先存到变量里，写法就熟悉了。
+
+```python
+text = "上海,北京,深圳"
+cities = text.split(",")
+separator = " / "
+print(separator.join(cities))
+```
+
+| 表达式 | 点号前的对象 | 括号里的参数 | 返回值 |
+| --- | --- | --- | --- |
+| `text.split(",")` | 原文本 | 分隔符 | `["上海", "北京", "深圳"]`，列表 |
+| `separator.join(cities)` | 分隔符 | 要连接的各段文字 | `"上海 / 北京 / 深圳"`，字符串 |
+| `cities.join(",")` | 列表 | 分隔符 | 列表没有这个方法，报 `AttributeError` |
+
+分隔符只放在相邻元素之间。参数也可以是字符串本身，例如 `"-".join("ABC")` 得到 `"A-B-C"`。如果想连接的是单词而非字母，先拆成单词列表。试一试，把上面的分隔符换成空串，预测结果再运行。
+
+不指定分隔符的 `split()` 会合并连续空白，所以再用一个空格连接时，不一定能还原原来的空白。
 
 ```python
 cities = ["上海", "北京", "深圳"]
@@ -251,7 +270,7 @@ True False
 
 ### isdigit()：判断是不是全由数字组成
 
-`s.isdigit()` 在字符串**每个字符都是 0–9 的数字**（并且至少有一个字符）时返回 `True`。注意小数点、负号、空格都不是数字：
+`s.isdigit()` 在非空且所有字符都是数字字符时返回 `True`，范围包含上标数字，例如 `"²".isdigit()` 为 `True`。小数点、负号和空格不属于数字字符。
 
 ```python
 print("2024".isdigit())
@@ -269,7 +288,7 @@ False
 False
 ```
 
-**什么时候用**：校验订单号尾号、手机号、验证码这类“只能是数字”的编号，例如 `"A1024"[1:].isdigit()` 为 `True`。要判断能不能转成小数（例如 `"20.5"`），`isdigit` 不够用，应该直接用 `float()` 转换，失败时处理报错，见 [异常处理](/learn/python/exceptions)。
+订单后缀只接受 ASCII 的 0 到 9 时，取 `tail = "A1024"[1:]`，再判断 `tail.isascii() and tail.isdecimal()`。如果想解析小数，请用 `float()` 并处理转换失败，见[异常处理](/learn/python/exceptions)。
 
 ### replace()：替换或删除一段文字
 
@@ -337,7 +356,7 @@ print(len(""))
 
 ### 方法可以连着写
 
-每个方法都返回一个新字符串，所以可以在结果后面接着调用下一个方法，**从左往右依次执行**：
+先看上一步的返回类型。下面三个方法都返回字符串，可以从左到右连写。换成 `raw.split().lower()` 会报错，因为列表没有 `lower()` 方法。
 
 ```python
 raw = "  SKU-K01 \n"
@@ -363,12 +382,12 @@ sku_k01
 | `sub in s` | 有没有这一段 | `"10" in "A1024"` → `True` |
 | `s.startswith(p)` / `s.endswith(x)` | 是不是以它开头 / 结尾 | `"a.csv".endswith(".csv")` → `True` |
 | `s.find(sub)` | 第一次出现的下标，找不到是 `-1` | `"a:b".find(":")` → `1` |
-| `s.isdigit()` | 是不是全是 0–9 数字 | `"20.5".isdigit()` → `False` |
+| `s.isdigit()` | 非空且全是数字字符（含非 ASCII） | `"20.5".isdigit()` → `False` |
 | `s.replace(old, new)` | 全部替换，`new` 为 `""` 即删除 | `"1-2-3".replace("-", "")` → `'123'` |
 | `s.lower()` / `s.upper()` | 英文转小写 / 大写 | `"Ab".lower()` → `'ab'` |
 | `len(s)` | 字符个数（函数，不是方法） | `len("上海")` → `2` |
 
-## f-string：现代 Python 唯一主力格式化写法
+## f-string：把变量和格式写进字符串
 
 在字符串引号前加字母 `f`，花括号 `{表达式:格式说明}` 内就能直接求值，并控制对齐、千分位与小数位（速查表见 [f-string 格式化](/cheatsheets#cs-py-cs-fstring)）：
 

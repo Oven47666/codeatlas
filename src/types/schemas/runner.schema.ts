@@ -25,6 +25,9 @@ export const remoteRunResponseSchema = z.object({
   table: resultTableSchema.optional(),
   results: z.array(statementResultSchema).optional(),
   environment: sandboxEnvironmentSchema.optional(),
+  trace: z.array(z.object({
+    line: z.number().int().positive(), code: z.string(), variables: z.record(z.string(), z.string()),
+  })).max(50).optional(),
   durationMs: z.number().nonnegative(),
   message: z.string().optional(),
 });
