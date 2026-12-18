@@ -246,11 +246,11 @@ export const setupLessons: ILesson[] = [
       hint: '创建了 .venv 却没激活，直接跑 pip install 装到哪儿去了？uv.lock 被用上了吗？',
       fixedCode: code`
         # 严格按仓库中的 uv.lock 锁死版本还原 .venv，并在该虚拟环境内执行脚本
-        uv sync --frozen
-        uv run python main.py
+        uv sync --locked
+        uv run --locked python main.py
       `,
       explanation:
-        '原脚本犯了两个典型错误：1) 创建 .venv 后未激活就直接调用全局 pip 与全局 python；2) 手工 pip install 未加版本号完全绕过了 uv.lock，随时会拉取刚发布的破坏性新版依赖。uv sync --frozen 能保证线上与本地字节级一致。',
+        '只创建环境而未使用它，或绕过锁文件安装包，都会引入偏差。--locked 会在锁文件需要更新时失败，复现时还要核对解释器和平台。',
     },
     checklist: [
       { id: 'explain-venv', text: '能说出虚拟环境解决的两个问题：依赖隔离与环境可复现' },

@@ -30,6 +30,7 @@ export function ResourceHubPage() {
       }),
     [index, state.subject, state.lang, type, status, state.q],
   );
+  const directCount = resources.filter(r => r.status === 'verified' || r.localVideoPath).length;
   const targetId = hash.slice(1);
 
   return (
@@ -38,7 +39,7 @@ export function ResourceHubPage() {
         title="资源中心"
         description="官方文档、精选教程与视频。标注“待核验”的条目还没有人工确认过具体链接，按钮会打开平台搜索页，并附上精准的搜索词。"
       />
-      <HubToolbar placeholder="筛选标题、作者或标签" resultText={`${resources.length} 份`}>
+      <HubToolbar placeholder="筛选标题、作者或标签" resultText={`${directCount} 份可直达 · ${resources.length - directCount} 条搜索线索`}>
         <FilterSelect<LanguageFilter>
           label="语言"
           value={state.lang}
@@ -61,8 +62,8 @@ export function ResourceHubPage() {
           onChange={setStatus}
           options={[
             { value: 'all', label: '全部' },
-            { value: 'verified', label: '已核验' },
-            { value: 'needs_link', label: '待核验' },
+            { value: 'verified', label: '已核验直链' },
+            { value: 'needs_link', label: '搜索线索' },
           ]}
         />
       </HubToolbar>

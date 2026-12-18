@@ -1,0 +1,2 @@
+.ca-focus .lesson-outline { display: none; }
+.code-token[title]:hover { background: var(--ca-accent-soft); cursor: help; text-decoration: underline dotted; }

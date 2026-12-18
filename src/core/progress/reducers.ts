@@ -21,6 +21,7 @@ export function createEmptySnapshot(now: IsoDateTime): IProgressSnapshot {
     lessons: {},
     visits: {},
     reading: {},
+    reviews: {},
     bookmarks: {},
     notes: {},
     updatedAt: now,

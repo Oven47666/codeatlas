@@ -310,6 +310,7 @@ export const modernSqlLessons: ILesson[] = [
             kind: 'good',
             language: 'sql',
             filename: 'pgvector_hybrid.sql',
+            sqlRun: { mode: 'other-database', dataset: 'empty', databases: ['postgresql'] },
             code: code`
               -- 1. 启用向量扩展（只需在库内执行一次）
               CREATE EXTENSION IF NOT EXISTS vector;
@@ -327,7 +328,7 @@ export const modernSqlLessons: ILesson[] = [
               CREATE INDEX idx_kb_chunks_embedding_hnsw
               ON kb_chunks USING hnsw (embedding vector_cosine_ops);
 
-              -- 4. 混合检索：严格限制当前租户与已发布状态，按余弦距离 <=> 升序取最相近的 5 条
+              -- 4. 通过驱动传入同一模型生成的 1536 维查询向量 $1 和租户编号 $2
               SELECT id,
                      content,
                      ROUND((1 - (embedding <=> $1::vector))::numeric, 4) AS cosine_similarity
@@ -378,20 +379,26 @@ export const modernSqlLessons: ILesson[] = [
       title: '找出这条 pgvector 检索 SQL 不走 HNSW 索引且召回最差结果的两处错误',
       language: 'sql',
       buggyCode: code`
-        -- 已建索引：CREATE INDEX idx_chunks_vec ON kb_chunks USING hnsw (embedding vector_l2_ops);
+        -- 此题用独立的三维教学表，不能把三维向量传入上面的 1536 维表。
+        -- 假定练习库的 demo_chunks 向量索引采用 vector_l2_ops。
         SELECT id, content
-        FROM kb_chunks
-        WHERE tenant_id = 42
+        FROM demo_chunks
+        WHERE tenant_id = 42 AND doc_status = 'published'
         ORDER BY embedding <=> '[0.12, -0.05, 0.88]'::vector DESC
         LIMIT 5;
       `,
       hint: '对照索引声明的 vector_l2_ops 与查询使用的 <=> 运算符，再看一眼 ORDER BY 末尾的 DESC！',
       fixedCode: code`
-        -- 方案：索引统一改为 vector_cosine_ops 以匹配 <=> 余弦距离，且距离越小越近必须用 ASC（默认升序）
-        -- CREATE INDEX idx_chunks_vec ON kb_chunks USING hnsw (embedding vector_cosine_ops);
+        CREATE EXTENSION IF NOT EXISTS vector;
+        CREATE TEMP TABLE demo_chunks(id INTEGER, content TEXT, tenant_id INTEGER, doc_status TEXT, embedding vector(3));
+        INSERT INTO demo_chunks VALUES
+            (1, 'A', 42, 'published', '[0.12,-0.05,0.88]'),
+            (2, 'B', 42, 'draft', '[0.2,0.1,0.4]'),
+            (3, 'C', 42, 'published', '[0.9,0.1,0.1]');
+        CREATE INDEX idx_demo_cos ON demo_chunks USING hnsw (embedding vector_cosine_ops);
         SELECT id, content
-        FROM kb_chunks
-        WHERE tenant_id = 42
+        FROM demo_chunks
+        WHERE tenant_id = 42 AND doc_status = 'published'
         ORDER BY embedding <=> '[0.12, -0.05, 0.88]'::vector ASC
         LIMIT 5;
       `,

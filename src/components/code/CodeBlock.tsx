@@ -5,6 +5,20 @@ import { codeLanguageName } from '@/lib/labels';
 import type { CodeLanguage } from '@/types';
 import { CopyButton } from './CopyButton';
 
+const pythonHints = new Map(Object.entries({
+  join: 'str.join · 用点号前的字符串连接括号里的各项，返回 str',
+  split: 'str.split · 将文本切成字符串列表 list', strip: 'str.strip · 去掉两端的字符，返回 str',
+  startswith: 'str.startswith · 检查前缀，返回 bool', find: 'str.find · 返回位置，没找到时为 -1',
+  print: 'print · 内置输出函数，返回 None', len: 'len · 数一数有几个元素，返回 int',
+  cities: 'cities · 城市名称变量，注意检查它是字符串还是列表', replace: 'str.replace · 替换文本，返回 str',
+  float: 'float · 转为浮点数', int: 'int · 转为整数', str: 'str · 字符串类型',
+  range: 'range · 起点包含在内，终点不包含', return: 'return · 结束函数并返回结果',
+  '.': '点号 · 访问左侧对象的属性或方法', '(': '圆括号 · 调用时在这里传入参数',
+}));
+function tokenHint(text: string) {
+  return pythonHints.get(text.trim()) ?? (text.includes('", "') ? '分隔符 · 逗号后还有一个空格' : undefined);
+}
+
 function useHighlightedLines(code: string, language: CodeLanguage): HighlightedLines | null {
   const [result, setResult] = useState<{ key: string; lines: HighlightedLines | null } | null>(null);
   const key = `${language}\u0000${code}`;
@@ -56,10 +70,10 @@ export function CodeBlock({
 
   return (
     <div className={cn('overflow-hidden bg-code', !bare && 'rounded-lg border border-line', className)}>
-      <div className="flex h-9 items-center gap-2 border-b border-line pr-1.5 pl-3">
+      <div className="flex min-h-9 flex-wrap items-center gap-1 border-b border-line py-1 pr-1.5 pl-3">
         <span className="rounded bg-subtle px-1.5 py-px text-[11px] font-medium text-ink-muted">{codeLanguageName(language)}</span>
         {filename && <span className="truncate font-mono text-xs text-ink-muted">{filename}</span>}
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ml-auto flex flex-wrap items-center gap-1">
           {toolbar}
           <CopyButton text={source} />
         </span>
@@ -93,7 +107,7 @@ export function CodeBlock({
                     : line.length === 0
                       ? ' '
                       : line.map((token, tokenIndex) => (
-                          <span key={tokenIndex} className="code-token" style={token.htmlStyle as CSSProperties | undefined}>
+                          <span key={tokenIndex} className="code-token" title={language === 'python' ? tokenHint(token.content) : undefined} style={token.htmlStyle as CSSProperties | undefined}>
                             {token.content}
                           </span>
                         ))}

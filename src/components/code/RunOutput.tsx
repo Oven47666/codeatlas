@@ -1,5 +1,6 @@
 import { Database, LoaderCircle, PencilLine, Play, RotateCcw, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { isBasicPython } from '@/features/lesson/python-support';
 import { useAdapters } from '@/app/adapters-context';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/cn';
@@ -28,7 +29,7 @@ export function useCodeRun(source: IRunSource | null): {
   state: RunState;
   isLive: boolean;
   canRun: boolean;
-  run: (overrideCode?: string) => void;
+  run: (overrideCode?: string, stdin?: string) => void;
   stop: () => void;
   reset: () => void;
 } {
@@ -40,6 +41,7 @@ export function useCodeRun(source: IRunSource | null): {
   const isLive = Boolean(
     source &&
       source.sqlRun?.mode !== 'other-database' &&
+      (source.language !== 'python' || isBasicPython(source.code)) &&
       (runner.supportsRealExecution
         ? runner.supportsRealExecution(source.language)
         : runner.supports(source.language) && runner.capabilities.realExecution),
@@ -54,7 +56,7 @@ export function useCodeRun(source: IRunSource | null): {
     };
   }, [source?.sourceKey]);
 
-  const run = (overrideCode?: string): void => {
+  const run = (overrideCode?: string, stdin?: string): void => {
     if (!source) return;
     controller.current?.abort();
     const current = new AbortController();
@@ -64,6 +66,7 @@ export function useCodeRun(source: IRunSource | null): {
       .run({
         language: source.language,
         code: overrideCode ?? source.code,
+        stdin,
         originalCode: source.code,
         ...(source.preset ? { preset: source.preset } : {}),
         ...(source.setupCode ? { setupCode: source.setupCode } : {}),
@@ -75,6 +78,12 @@ export function useCodeRun(source: IRunSource | null): {
         // 用户点“停止”时同一个控制器被中止，运行器返回“已停止”的结果，照常展示；
         // 切换到其他片段或重新运行时控制器已被替换，旧结果直接丢弃
         if (controller.current === current) setState({ phase: 'done', result });
+      })
+      .catch(() => {
+        if (controller.current === current) setState({ phase: 'done', result: {
+          status:'error', runnerId:runner.id, durationMs:0, simulated:false,
+          stdout:'', stderr:'', message:'运行器暂时不可用，请稍后重试。',
+        } });
       });
   };
 
@@ -161,33 +170,34 @@ export function LiveTrialEditor({
   draftCode: string;
   running: boolean;
   onChangeDraft: (next: string) => void;
-  onRunDraft: () => void;
+  onRunDraft: (stdin?: string) => void;
   onResetDraft: () => void;
   onStop?: () => void;
 }) {
+  const [stdin,setStdin] = useState('');
   const modified = draftCode !== originalCode;
   const langLabel = codeLanguageName(language);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    if (!running && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
-      onRunDraft();
+      onRunDraft(stdin);
     }
   };
 
   return (
     <div className="border-t border-line bg-subtle/35 p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone="mvp">本地沙盒试运行区</Badge>
           {modified && <Badge tone="accent">已修改</Badge>}
-          <span className="text-ink-faint">每次运行都从同一个示例库重新开始，修改代码不会切换示例库（Ctrl/Cmd + Enter 快捷运行）</span>
+          <span className="text-ink-faint">{language === 'python' ? '临时环境，仅支持基础 Python 与内置模块。首次运行需联网。' : '每次从同一个示例库重新开始。'} Ctrl/Cmd + Enter 运行</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={onResetDraft}
-            disabled={!modified && !running}
+            onClick={() => { setStdin(''); onResetDraft(); }}
+            disabled={running || (!modified && !stdin)}
             className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-surface px-2.5 text-xs text-ink-muted hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RotateCcw size={12} aria-hidden />
@@ -205,7 +215,7 @@ export function LiveTrialEditor({
           ) : (
             <button
               type="button"
-              onClick={onRunDraft}
+              onClick={() => onRunDraft(stdin)}
               disabled={running}
               className="inline-flex h-7 items-center gap-1.5 rounded-md bg-mvp px-2.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
             >
@@ -215,7 +225,12 @@ export function LiveTrialEditor({
           )}
         </div>
       </div>
+      {language === 'python' && <details className="mb-2 text-xs text-ink-muted" open={draftCode.includes('input(') || undefined}>
+        <summary className="cursor-pointer">标准输入 · 每个 input() 占一行</summary>
+        <textarea className="mt-1 w-full rounded border border-line bg-surface p-2 font-mono" aria-label="标准输入" disabled={running} value={stdin} onChange={e=>{setStdin(e.target.value); onChangeDraft(draftCode);}} rows={2} />
+      </details>}
       <textarea
+        readOnly={running}
         value={draftCode}
         onChange={(event) => onChangeDraft(event.target.value)}
         onKeyDown={handleKeyDown}
@@ -226,6 +241,25 @@ export function LiveTrialEditor({
       />
     </div>
   );
+}
+
+function TracePlayer({ steps }: { steps: NonNullable<IRunResult['trace']> }) {
+  const [at, setAt] = useState(0);
+  const i = Math.min(at, steps.length - 1);
+  const step = steps[i]!;
+  return <details className="mx-3 mb-3 rounded-lg border border-line p-3 text-[13px]">
+    <summary className="cursor-pointer font-medium text-accent">逐步回看变量 · {steps.length} 步{steps.length === 50 ? '（仅前 50 步）' : ''}</summary>
+    <div className="my-3 flex items-center gap-3">
+      <button className="rounded bg-subtle px-2 py-1 disabled:opacity-40" disabled={!i} onClick={()=>setAt(i-1)}>上一步</button>
+      <span>{i+1} / {steps.length}</span>
+      <button className="rounded bg-accent-soft px-2 py-1 text-accent disabled:opacity-40" disabled={i===steps.length-1} onClick={()=>setAt(i+1)}>下一步</button>
+    </div>
+    <div aria-live="polite">
+      <pre className="mb-2 overflow-x-auto rounded bg-code p-2">第 {step.line} 行 · {step.code}</pre>
+      {Object.entries(step.variables).map(([key,value])=><div key={key} className="flex gap-3 border-t border-line py-1 font-mono break-all"><strong>{key}</strong><span>{value}</span></div>)}
+      {!Object.keys(step.variables).length && <p>这一行后没有可显示的基础变量。</p>}
+    </div>
+  </details>;
 }
 
 function formatCell(value: ResultCell): string {
@@ -331,8 +365,8 @@ export function RunOutputPanel({
             模拟输出
           </Badge>
         ) : (
-          <Badge tone="mvp" title="由本地浏览器内存沙盒真实执行返回">
-            本地真运行 · {result.durationMs}ms
+          <Badge tone="mvp" title="运行环境位于浏览器中">
+            {result.status === 'success' ? '本地运行' : '本地环境'} · {result.durationMs}ms
           </Badge>
         )}
         {onClose && (
@@ -341,6 +375,7 @@ export function RunOutputPanel({
           </button>
         )}
       </div>
+      {!!result.trace?.length && <TracePlayer key={result.trace.length + result.stdout} steps={result.trace} />}
       {result.environment && (
         <p className="flex flex-wrap items-center gap-x-1.5 px-3 pb-2 text-[12px] text-ink-muted">
           <Database size={12} aria-hidden />

@@ -125,6 +125,9 @@ export class CloudSyncProgressStore implements IProgressStore {
   async setBookmark(kind: BookmarkKind, targetId: string, bookmarked: boolean): Promise<void> {
     this.afterWrite(await this.local.setBookmark(kind, targetId, bookmarked));
   }
+  async review(lessonId: LessonId, action: import('../../core/progress/review').ReviewAction): Promise<void> {
+    this.afterWrite(await this.local.review(lessonId, action));
+  }
   async saveNote(lessonId: LessonId, content: string): Promise<void> {
     this.afterWrite(await this.local.saveNote(lessonId, content));
   }

@@ -2,7 +2,9 @@ import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useAdapters, useProgressSnapshot } from '@/app/adapters-context';
-import { AppLink } from '@/app/AppLink';
+import { Practice } from '@/components/lesson/Practice';
+import { checks } from '@content/quick-checks';
+import { AnchorLink, AppLink } from '@/app/AppLink';
 import { useCatalog } from '@/app/catalog-context';
 import { usePublishOutline } from '@/app/outline-context';
 import { useUrlState } from '@/app/url-state';
@@ -97,6 +99,8 @@ function ResourcesSection({ lesson }: { lesson: ILesson }) {
   const videos = resolveRefs(lesson.videos, index.resourceById);
   const references = resolveRefs(lesson.references, index.resourceById);
   const visibleVideos = videos.filter((item) => matchesLanguage(item.resource, state.lang));
+  const direct = visibleVideos.filter(v => v.resource.status === 'verified' || v.resource.localVideoPath);
+  const pending = visibleVideos.filter(v => !direct.includes(v));
   const visibleReferences = references.filter((item) => matchesLanguage(item.resource, state.lang));
   const hidden = videos.length + references.length - visibleVideos.length - visibleReferences.length;
 
@@ -110,15 +114,23 @@ function ResourcesSection({ lesson }: { lesson: ILesson }) {
           </button>
         </p>
       )}
-      {visibleVideos.length > 0 && (
+      {direct.length > 0 && (
         <div>
-          <h3 className="mb-3 text-[15px] font-semibold text-ink">精选视频</h3>
+          <h3 className="mb-3 text-[15px] font-semibold text-ink">视频直达</h3>
           <div className="grid gap-3">
-            {visibleVideos.map(({ resource, focus }) => (
+            {direct.map(({ resource, focus }) => (
               <ResourceCard key={resource.id} resource={resource} focus={focus} />
             ))}
           </div>
         </div>
+      )}
+      {pending.length > 0 && (
+        <details className="mt-4 text-sm text-ink-muted">
+          <summary className="cursor-pointer hover:text-accent">更多视频搜索线索（{pending.length}）· 链接待核验</summary>
+          <div className="mt-3 grid gap-3">
+            {pending.map(({ resource, focus }) => <ResourceCard key={resource.id} resource={resource} focus={focus} />)}
+          </div>
+        </details>
       )}
       {visibleReferences.length > 0 && (
         <div className={visibleVideos.length > 0 ? 'mt-8' : ''}>
@@ -187,6 +199,12 @@ export function LessonPage() {
         {guide && <LessonGuide guide={guide} />}
         <LessonHeader lesson={lesson} tracks={tracks} showBreadcrumb={!guide} />
 
+        {checks[lesson.id] && <nav className="mb-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-accent" aria-label="本课快捷入口">
+          <AnchorLink className="hover:underline" id={LESSON_SECTIONS.explain.id}>读教材</AnchorLink>
+          <AnchorLink className="hover:underline" id={LESSON_SECTIONS.code.id}>看代码</AnchorLink>
+          <AnchorLink className="hover:underline" id={LESSON_SECTIONS.practice.id}>随堂练习</AnchorLink>
+          {hasResources && <AnchorLink className="hover:underline" id={LESSON_SECTIONS.resources.id}>视频与资料</AnchorLink>}
+        </nav>}
         {hasLessonPrimer(lesson) && (
           <section aria-labelledby={LESSON_SECTIONS.primer.id} className="mb-14">
             <SectionHeading
@@ -223,6 +241,7 @@ export function LessonPage() {
           )}
         </section>
 
+        <Practice key={lesson.id} lessonId={lesson.id} />
         <section aria-labelledby={LESSON_SECTIONS.pitfalls.id} className="mt-14">
           <SectionHeading id={LESSON_SECTIONS.pitfalls.id}>{LESSON_SECTIONS.pitfalls.title}</SectionHeading>
           <PitfallList pitfalls={lesson.pitfalls} />
@@ -243,7 +262,7 @@ export function LessonPage() {
         <section aria-labelledby={LESSON_SECTIONS.code.id} className="mt-14">
           <SectionHeading
             id={LESSON_SECTIONS.code.id}
-            aside={<span className="text-[12.5px] text-ink-faint">SQL 支持本地内存沙盒真运行，其余语言回放预设真实输出</span>}
+            aside={<span className="text-[12.5px] text-ink-faint">Python 基础示例与 SQLite 可编辑运行。Python 首次使用需联网加载解释器。</span>}
           >
             {LESSON_SECTIONS.code.title}
           </SectionHeading>
@@ -314,7 +333,7 @@ export function LessonPage() {
         <LessonPager previous={previous} next={next} nextStage={nextStage} />
       </article>
 
-      <aside className="scrollbar-thin sticky top-[calc(var(--header-height)+2.5rem)] hidden max-h-[calc(100dvh-var(--header-height)-4rem)] w-52 shrink-0 self-start overflow-y-auto xl:block">
+      <aside className="lesson-outline scrollbar-thin sticky top-[calc(var(--header-height)+2.5rem)] hidden max-h-[calc(100dvh-var(--header-height)-4rem)] w-52 shrink-0 self-start overflow-y-auto xl:block">
         <LessonToc items={outline} />
       </aside>
     </div>

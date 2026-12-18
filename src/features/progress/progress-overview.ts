@@ -204,6 +204,7 @@ export interface ISnapshotSummary {
   visits: number;
   /** 有浏览进度（读到过某个位置）的知识点数。 */
   reading: number;
+  reviews: number;
 }
 
 /** 快照中各类记录的数量：用于导出说明与导入前的预览。 */
@@ -216,6 +217,7 @@ export function summarizeSnapshot(snapshot: IProgressSnapshot): ISnapshotSummary
     bookmarks: Object.values(snapshot.bookmarks).filter(isActiveBookmark).length,
     notes: Object.values(snapshot.notes).filter(isActiveNote).length,
     visits: Object.keys(snapshot.visits).length,
+    reviews: Object.keys(snapshot.reviews).length,
     reading: Object.values(snapshot.reading).filter((percent) => percent > 0).length,
   };
 }

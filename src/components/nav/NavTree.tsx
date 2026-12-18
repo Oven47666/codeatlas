@@ -279,7 +279,7 @@ function LessonAnchors({ lessonId, onNavigate }: { lessonId: string; onNavigate:
   const activeId = useActiveHeading(items.map((anchor) => anchor.id));
   if (items.length === 0) return null;
   return (
-    <ul className="mt-1 mb-2 space-y-px border-l border-line pl-2" aria-label="本页目录">
+    <ul className="mt-1 mb-2 space-y-px border-l border-line pl-2 xl:hidden" aria-label="本页目录">
       {items.map((anchor) => (
         <li key={anchor.id}>
           <AnchorLink

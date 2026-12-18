@@ -7,6 +7,7 @@ import { createBrowserAdapters } from '@/app/create-browser-adapters';
 import { reportAdapterError } from '@/app/notices';
 import { createAppRouter } from '@/app/router';
 import './styles/index.css';
+import './styles/learning.css';
 
 // 适配器的非致命错误（例如 localStorage 写入失败）不打断学习，在页面顶部提示用户及时导出备份。
 const adapters = createBrowserAdapters(reportAdapterError);

@@ -162,7 +162,6 @@ export const basicsLessons: ILesson[] = [
       },
     ],
     videos: [
-      { resourceId: 'res-py-video-heima-basics', focus: '变量、数据类型与类型转换章节' },
       { resourceId: 'res-cs50p', focus: 'Lecture 0: Functions, Variables' },
       { resourceId: 'res-py-video-hanshunping', focus: '变量、数据类型与运算符章节，原理图示较多' },
     ],
@@ -237,26 +236,26 @@ export const basicsLessons: ILesson[] = [
     title: '字符串：切片、常用方法与格式化输出',
     summary: '字符串是不可变的字符序列：用索引与切片取子串，用 strip、split、join、replace 清洗文本，用 f-string 控制输出格式。',
     keyTakeaway:
-      '字符串不可变，所有“修改”类方法都返回新字符串，必须接住返回值；拼接多个片段用 "分隔符".join(...)，格式化输出统一用 f-string。',
+      '字符串不可变。strip 和 replace 返回字符串，split 返回列表，join 用分隔符连接各项。先看返回类型，再决定下一步如何处理。',
     // 教学设计：通俗解释 → 学前生词 → 学习深度 → 知识关联（见 HOW_TO_ADD_SUBJECT.md 第 10 节）
     plainIntro: {
       analogy: '字符串像一串珠子，每颗珠子是一个字符并且有编号，可以按编号取出一颗或一段。珠串做好就不能改，想“去掉两头的空珠子”只能照着做一串新的，所以每次修改都要用变量接住新的那一串。',
-      definition: 'str 是不可变的字符序列：索引和切片按位置取子串，strip、split、replace 等方法返回新字符串，f-string 负责把变量按格式填进文本。',
+      definition: 'str 是不可变的字符序列。索引和切片按位置取子串，strip 和 replace 返回字符串，split 返回字符串列表，f-string 把变量按格式填进文本。',
     },
     keyTerms: ['py-term-string', 'py-term-index-slice', 'py-term-method', 'py-term-fstring'],
     depthGuide: [
-      { topic: '方法返回新字符串，必须接住返回值', depth: 'master' },
-      { topic: 'strip、split、replace、startswith 四个清洗方法', depth: 'master', note: '处理任何文本数据都离不开它们' },
+      { topic: '判断返回值的类型，并用变量保存、直接使用或继续调用合适的方法', depth: 'master' },
+      { topic: '用 strip 和 replace 清洗，用 split 拆开、join 拼回，用 startswith 判断开头', depth: 'master' },
       { topic: '用 f-string 把变量填进文本', depth: 'master' },
       { topic: '切片的左闭右开与负索引', depth: 'understand', note: '能读懂 s[-4:]、s[:3] 的含义' },
       { topic: '对齐、千分位等格式说明符', depth: 'lookup', note: '需要排版输出时查速查表' },
       { topic: '复杂文本的正则表达式', depth: 'delegate', note: '让 AI 写正则时，同时给出 3 条应该匹配和 3 条不该匹配的样例来验收' },
     ],
     connections: {
-      buildsOn: [{ lessonId: 'py-variables-types', relation: '字符串是五种基础类型之一；从外部读到的数据都是 str，本课学习怎样把它清洗干净' }],
+      buildsOn: [{ lessonId: 'py-variables-types', relation: 'input() 返回 str，要参与数值计算还需转换类型' }],
       usedIn: [
         { scenario: '统计工单关键词之前，先用 strip、split 把文本整理干净', caseId: 'py-case-ticket-keywords' },
-        { scenario: '读写 CSV 文件时按分隔符拆分与拼接字段', lessonId: 'py-csv-json' },
+        { scenario: '含引号、字段内逗号或换行的 CSV 文件，交给 csv 模块解析', lessonId: 'py-csv-json' },
         { scenario: 'pandas 的 .str 方法批量清洗整列文本，用法与本课的字符串方法一一对应', lessonId: 'py-pandas-cleaning' },
       ],
     },
@@ -357,7 +356,7 @@ export const basicsLessons: ILesson[] = [
                   line += city + ", "
               print(line)
             `,
-            explanation: '末尾多出一个分隔符，还得再写代码去掉；而且每次 += 都会创建一个新字符串，片段很多时明显变慢。',
+            explanation: '循环中反复拼接可能产生很多中间字符串，还会在末尾多加一个分隔符。用 join 一次性连接更直接。',
             preset: { status: 'success', stdout: '上海, 北京, 深圳, \n' },
           },
           {
@@ -378,7 +377,6 @@ export const basicsLessons: ILesson[] = [
     ],
     videos: [
       { resourceId: 'res-py-video-corey-strings', focus: '完整观看' },
-      { resourceId: 'res-py-video-heima-basics', focus: '字符串的定义、格式化与常用操作章节' },
     ],
     references: [
       { resourceId: 'res-py-docs-zh', focus: '标准库「内置类型 › 文本序列类型 str」与「格式规格迷你语言」' },
@@ -411,7 +409,7 @@ export const basicsLessons: ILesson[] = [
       ],
     },
     debugChallenge: {
-      title: '找出这段备份文件名清理代码为什么把 "report_log.bak" 的名字啃坏了',
+      title: '为什么 bak_banana_report_ka.bak 去掉前后缀后丢了字母？',
       language: 'python',
       buggyCode: code`
         def clean_backup_name(filename: str) -> str:

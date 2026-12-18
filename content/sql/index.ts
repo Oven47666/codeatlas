@@ -1,3 +1,4 @@
+import { withLectures } from '../lecture-links';
 import { defineSubjectPackage } from '@/types';
 import { cases } from './cases';
 import { cheatsheets } from './cheatsheets';
@@ -19,7 +20,7 @@ import { modules, subject } from './subject';
 export default defineSubjectPackage({
   subject,
   modules,
-  lessons: [
+  ...withLectures([
     ...relationalLessons,
     ...queryLessons,
     ...aggregateLessons,
@@ -30,9 +31,8 @@ export default defineSubjectPackage({
     ...internalsLessons,
     ...pythonLessons,
     ...modernSqlLessons,
-  ],
+  ], resources),
   cases,
   cheatsheets,
   glossary,
-  resources,
 });

@@ -760,7 +760,7 @@ export const advancedLessons: ILesson[] = [
     slug: 'memory-gil',
     subjectId: 'python',
     moduleId: 'py-mod-advanced',
-    order: 6,
+    order: 7,
     title: '内存管理、垃圾回收与 GIL',
     summary: 'CPython 以引用计数为主、分代垃圾回收处理循环引用；GIL 让同一时刻只有一个线程执行 Python 字节码，决定了多线程与多进程的适用场景。',
     keyTakeaway:

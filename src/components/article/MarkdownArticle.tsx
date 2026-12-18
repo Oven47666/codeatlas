@@ -6,6 +6,8 @@ import remarkDirective from 'remark-directive';
 import remarkGfm from 'remark-gfm';
 import type { PluggableList } from 'unified';
 import { AnchorLink, AppLink } from '@/app/AppLink';
+import { isBasicPython } from '@/features/lesson/python-support';
+import { InlinePython } from '@/components/code/InlinePython';
 import { CodeBlock } from '@/components/code/CodeBlock';
 import { InlineTerm } from '@/components/lesson/Pedagogy';
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -134,7 +136,9 @@ export const MarkdownArticle = memo(function MarkdownArticle({
         const language = resolveCodeLanguage(/language-([\w+#-]+)/.exec(className)?.[1]);
         return (
           <div className="not-prose my-5">
-            <CodeBlock code={code ? hastText(code.children) : ''} language={language} />
+            {language === 'python' && code && isBasicPython(hastText(code.children))
+              ? <InlinePython key={hastText(code.children)} code={hastText(code.children).trimEnd()} />
+              : <CodeBlock code={code ? hastText(code.children) : ''} language={language} />}
           </div>
         );
       },

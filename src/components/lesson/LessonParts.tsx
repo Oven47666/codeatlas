@@ -350,7 +350,7 @@ function ReadingHint({ status, readPercent }: { status: LessonStatus; readPercen
           <AnchorLink id={LESSON_SECTIONS.checklist.id} className="mx-0.5 text-accent hover:underline">
             {LESSON_SECTIONS.checklist.title}
           </AnchorLink>
-          或点“已完成”，才算真正学会。
+          或点“已完成”可记录进度。再用随堂练习检验能否独立完成。
         </>
       ) : readPercent > 0 ? (
         `浏览进度自动记录：已读到 ${readPercent}%，读到 ${READ_THROUGH_PERCENT}% 算读完`

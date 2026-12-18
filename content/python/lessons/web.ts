@@ -343,18 +343,18 @@ export const webLessons: ILesson[] = [
 
               with Session(engine) as session:
                   stmt = (
-                      select(Customer.name, func.sum(Order.amount).label("total"))
+                      select(Customer.id, Customer.name, func.sum(Order.amount).label("total"))
                       .join(Customer.orders)
-                      .group_by(Customer.name)
+                      .group_by(Customer.id, Customer.name)
                       .order_by(func.sum(Order.amount).desc())
                   )
-                  for name, total in session.execute(stmt):
-                      print(name, total)
+                  for customer_id, name, total in session.execute(stmt):
+                      print(customer_id, name, total)
             `,
             highlightLines: [9, 23, 29],
             explanation:
               'Mapped[int] 同时声明 Python 类型与列类型；relationship 让 ada.orders 直接得到她的订单列表；select(...).join(...).group_by(...) 对应 SQL 的 SELECT ... JOIN ... GROUP BY。',
-            preset: { status: 'success', stdout: 'ada 180.0\nbob 85.5\n' },
+            preset: { status: 'success', stdout: '1 ada 180.0\n2 bob 85.5\n' },
           },
         ],
         tags: ['DeclarativeBase', 'Mapped', 'select'],

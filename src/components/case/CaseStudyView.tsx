@@ -74,13 +74,13 @@ function StarterCode({ caseStudy }: { caseStudy: ICaseStudy }) {
         toolbar={
           <>
             <EditTrialToggleButton active={editing} onToggle={() => setEditing((value) => !value)} />
-            <RunButton
+            {!editing && <RunButton
               running={state.phase === 'running'}
               live
               language={caseStudy.starterCode.language}
-              onRun={() => run(editing ? draftCode : caseStudy.starterCode.code)}
+              onRun={() => run(caseStudy.starterCode.code)}
               onStop={stop}
-            />
+            />}
           </>
         }
       />
@@ -90,8 +90,8 @@ function StarterCode({ caseStudy }: { caseStudy: ICaseStudy }) {
           originalCode={caseStudy.starterCode.code}
           draftCode={draftCode}
           running={state.phase === 'running'}
-          onChangeDraft={setDraftCode}
-          onRunDraft={() => run(draftCode)}
+          onChangeDraft={(code) => { setDraftCode(code); reset(); }}
+          onRunDraft={(input) => run(draftCode, input)}
           onResetDraft={() => {
             setDraftCode(caseStudy.starterCode.code);
             reset();

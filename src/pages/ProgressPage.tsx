@@ -3,6 +3,7 @@ import { useId, useMemo, useState, type ChangeEvent, type ReactNode } from 'reac
 import { AdapterError, backupFileName, parseBackup, serializeBackup } from '@/adapters';
 import { useAdapters, useProgressSnapshot } from '@/app/adapters-context';
 import { AppLink } from '@/app/AppLink';
+import { ReviewList } from '@/components/lesson/Practice';
 import { useCatalog } from '@/app/catalog-context';
 import { describeProgress, ProgressMeter } from '@/components/progress/ProgressMeter';
 import { Badge, PRIORITY_COLOR_VARS } from '@/components/ui/Badge';
@@ -106,6 +107,7 @@ function SummaryList({ summary }: { summary: ISnapshotSummary }) {
     { label: '收藏', value: `${summary.bookmarks} 个` },
     { label: '笔记', value: `${summary.notes} 篇` },
     { label: '访问记录', value: `${summary.visits} 条` },
+    { label: '随堂练习与词卡', value: `${summary.reviews} 条` },
     { label: '浏览进度', value: `${summary.reading} 条` },
   ];
   return (
@@ -189,6 +191,7 @@ const REPORT_ROWS: readonly { key: keyof Omit<IImportReport, 'mode'>; label: str
   { key: 'notes', label: '笔记' },
   { key: 'visits', label: '访问记录' },
   { key: 'reading', label: '浏览进度' },
+  { key: 'reviews', label: '随堂练习与词卡' },
 ];
 
 function ImportReportTable({ report }: { report: IImportReport }) {
@@ -376,7 +379,7 @@ function ResetPanel() {
       <div>
         <h3 className="text-[15px] font-semibold text-ink">清空学习记录</h3>
         <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">
-          删除本浏览器中的全部学习状态、自检勾选、收藏、笔记与访问记录，无法撤销。清空前建议先导出备份。
+          删除本浏览器中的全部学习状态、自检勾选、随堂练习、词卡、收藏、笔记与访问记录，无法撤销。清空前建议先导出备份。
         </p>
         {done && (
           <p role="status" className="mt-1 text-[13px] font-medium text-mvp">
@@ -438,10 +441,11 @@ export function ProgressPage() {
     <PageContainer wide>
       <PageHeader
         title="学习记录"
-        description="学习状态、自检勾选、收藏与笔记都按知识点只存一份，保存在这个浏览器里，不会上传到任何服务器。"
+        description="学习状态、自检勾选、随堂练习、词卡、收藏与笔记都按知识点只存一份，保存在这个浏览器里，不会上传到任何服务器。"
       />
 
       <div className="space-y-12">
+        <ReviewList />
         <Section
           id="progress-tracks"
           title="学习进度"

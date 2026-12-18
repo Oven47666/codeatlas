@@ -275,7 +275,7 @@ export const glossary: IGlossaryTerm[] = [
     analogy:
       '收银员的算盘：每一档都是十进制，一分钱就是一分钱，不会因为换算成二进制而差出零点几分。',
     definition:
-      'NUMERIC(p, s) / DECIMAL(p, s) 按十进制精确存储与计算，共 p 位数字、其中 s 位小数。金额应使用定点小数，不要用 FLOAT、REAL 这类浮点类型。',
+      'PostgreSQL 的 NUMERIC 和 MySQL 的 DECIMAL 支持十进制定点计算。SQLite 的 NUMERIC 不保证精确存储十进制小数，精确对账可用整数分。',
     example: 'NUMERIC(10, 2)',
     lessonId: 'sql-data-types',
   },

@@ -154,6 +154,7 @@ export class LocalStorageProgressStore extends BaseProgressStore {
       lessons: {},
       visits: {},
       reading: {},
+      reviews: {},
       bookmarks: {},
       notes: {},
       updatedAt: this.nowIso(),

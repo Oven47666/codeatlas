@@ -31,7 +31,8 @@ export const SHOP_SAMPLE_SQL = code`
       name        VARCHAR(20) NOT NULL,
       city        VARCHAR(20) NOT NULL,
       signup_date DATE        NOT NULL,
-      referrer_id INTEGER REFERENCES customers (id)   -- 推荐人，同样是一位客户
+      referrer_id INTEGER,
+      FOREIGN KEY (referrer_id) REFERENCES customers (id)
   );
 
   CREATE TABLE products (
@@ -43,18 +44,21 @@ export const SHOP_SAMPLE_SQL = code`
 
   CREATE TABLE orders (
       id          INTEGER PRIMARY KEY,
-      customer_id INTEGER        NOT NULL REFERENCES customers (id),
+      customer_id INTEGER NOT NULL,
       order_date  DATE           NOT NULL,
       status      VARCHAR(20)    NOT NULL,
-      amount      NUMERIC(10, 2) NOT NULL
+      amount      NUMERIC(10, 2) NOT NULL,
+      FOREIGN KEY (customer_id) REFERENCES customers (id)
   );
 
   CREATE TABLE order_items (
-      order_id   INTEGER        NOT NULL REFERENCES orders (id),
-      product_id INTEGER        NOT NULL REFERENCES products (id),
+      order_id   INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
       quantity   INTEGER        NOT NULL CHECK (quantity > 0),
       unit_price NUMERIC(10, 2) NOT NULL,
-      PRIMARY KEY (order_id, product_id)
+      PRIMARY KEY (order_id, product_id),
+      FOREIGN KEY (order_id) REFERENCES orders (id),
+      FOREIGN KEY (product_id) REFERENCES products (id)
   );
 
   INSERT INTO customers (id, name, city, signup_date, referrer_id) VALUES

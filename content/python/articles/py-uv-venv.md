@@ -61,7 +61,7 @@ dependencies = [
 | `uv.lock` | 全部依赖的精确版本与哈希 | 只由 uv 自动生成 | 是 |
 | `.venv/` | 实际安装好的包 | 只由 uv 自动生成 | 否 |
 
-同事克隆仓库后执行 `uv sync`，uv 会严格按照 `uv.lock` 安装，得到与你完全一致的环境。
+用 `uv sync --locked` 在锁文件过期时停止，随后用 `uv run --locked python main.py` 运行。锁文件约束依赖版本，平台和 Python 版本也应记录，不保证不同机器上逐字节相同。
 
 :::tip{title="不用逐个激活虚拟环境"}
 `uv run <命令>` 会先确认 `.venv` 与锁文件一致，再在虚拟环境中执行命令。日常开发直接用 `uv run python main.py`、`uv run pytest` 即可，不需要记住不同系统下的激活命令。

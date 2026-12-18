@@ -1,3 +1,4 @@
+import { applyReview, type ReviewAction } from '../../core/progress/review';
 import { mergeProgressSnapshots } from '../../core/progress/merge';
 import {
   applyBookmark,
@@ -108,6 +109,10 @@ export abstract class BaseProgressStore implements IProgressStore {
   getNote(lessonId: LessonId): INote | undefined {
     const note = this.snapshot.notes[lessonId];
     return isActiveNote(note) ? note : undefined;
+  }
+
+  async review(lessonId: LessonId, action: ReviewAction): Promise<void> {
+    await this.apply((snapshot, now) => applyReview(snapshot, lessonId, action, now));
   }
 
   async saveNote(lessonId: LessonId, content: string): Promise<void> {

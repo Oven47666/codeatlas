@@ -63,6 +63,13 @@ export const progressSnapshotSchema = z
     visits: z.record(z.string(), isoDateTimeSchema),
     // 旧版本的快照与备份没有这个字段，读取时视为空
     reading: z.record(z.string(), z.number().int().min(0).max(100)).default({}),
+    reviews: z.record(entityIdSchema, z.object({
+      stage: z.number().int().min(0).max(4),
+      mistakes: z.number().int().nonnegative(),
+      due: isoDateTimeSchema.nullable(),
+      starred: z.boolean(),
+      updatedAt: isoDateTimeSchema,
+    })).default({}),
     bookmarks: z.record(z.string(), bookmarkSchema),
     notes: z.record(z.string(), noteSchema),
     updatedAt: isoDateTimeSchema,

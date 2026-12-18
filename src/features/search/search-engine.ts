@@ -58,6 +58,27 @@ function mergeRanges(ranges: readonly MatchRange[]): MatchRange[] {
   return merged;
 }
 
+const terms: Record<string, string> = {
+  字符串拼接: 'join', 列表转字符串: 'join', 用逗号连接: 'join', 拼接字符串: 'join',
+  切割字符串: 'split', 字符串分割: 'split', 字符串转列表: 'split', 去空格: 'strip',
+};
+export type SearchContext = { subject?: string; lesson?: string };
+
+function priority(doc: ISearchDocument, term: string, ctx: SearchContext): number {
+  const here = ctx.subject && doc.subjectIds.includes(ctx.subject);
+  const local = here && doc.target.kind === 'lesson' && doc.target.lessonSlug === ctx.lesson;
+  const name = doc.title.trim().toLowerCase();
+  const word = term.toLowerCase();
+  const exact = name === word || name.startsWith(word + '()') || name.startsWith(word + '：');
+  if (here && exact) return 0;
+  if (local && name.includes(word)) return 1;
+  if (here && (name.includes(word) || doc.keywords.some(k => k.toLowerCase() === word))) return 2;
+  if (exact) return 3;
+  if (local) return 4;
+  if (here && doc.excerpt.toLowerCase().includes(word)) return 5;
+  return 6;
+}
+
 /** 离线检索引擎：Fuse 负责模糊匹配，过滤条件在匹配之后应用。 */
 export class SearchEngine {
   private readonly fuse: Fuse<ISearchDocument>;
@@ -66,8 +87,12 @@ export class SearchEngine {
     this.fuse = new Fuse([...docs], FUSE_OPTIONS);
   }
 
-  search(query: string, filters: ISearchFilters, limit = 40): ISearchResult[] {
-    const trimmed = query.trim();
+  search(query: string, filters: ISearchFilters, limit = 40, ctx: SearchContext = {}): ISearchResult[] {
+    const raw = query.trim();
+    const method = /^(?:str\.|\.)(\w+)(?:\(\))?$|^(\w+)\(\)$/i.exec(raw);
+    const trimmed = method?.[1] ?? method?.[2] ?? (Object.hasOwn(terms, raw) ? terms[raw]! : raw);
+    const context = { ...ctx, subject: filters.subjectIds.length === 1 ? filters.subjectIds[0] :
+      (method || Object.hasOwn(terms, raw)) ? 'python' : ctx.subject };
     if (trimmed.length === 0) return [];
     const results: ISearchResult[] = [];
     for (const hit of this.fuse.search(trimmed)) {
@@ -78,9 +103,9 @@ export class SearchEngine {
         // 单字符的零散命中对中文意义不大，只保留连续两个字符以上的区间。
         .filter(([start, end]) => end > start);
       results.push({ doc: hit.item, score: hit.score ?? 1, titleRanges: mergeRanges(titleRanges) });
-      if (results.length >= limit) break;
+
     }
-    return results;
+    return results.sort((a, b) => priority(a.doc, trimmed, context) - priority(b.doc, trimmed, context)).slice(0, limit);
   }
 
   /** 统计某个查询在不考虑轨道筛选时会多出多少结果（用于“切换到全部轨道可看到 N 条”的提示）。 */

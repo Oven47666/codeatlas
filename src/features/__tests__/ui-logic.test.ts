@@ -24,6 +24,7 @@ function snapshot(partial: Partial<IProgressSnapshot> = {}): IProgressSnapshot {
     lessons: {},
     visits: {},
     reading: {},
+    reviews: {},
     bookmarks: {},
     notes: {},
     updatedAt: '2026-12-14T00:00:00.000Z',
